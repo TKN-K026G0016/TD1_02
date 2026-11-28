@@ -115,6 +115,8 @@ bool PortalArena::Update() {
     // Run the exact source physical simulation once, not PortalPlayer's old physics.
     // 第2操作パターンは廃止。既存サンプルの非交互パターンのみ使用。
     if (ExactPlayerBattle::IsAlternate()) ExactPlayerBattle::SetAlternate(false);
+
+
     if (!player_.IsDefeated()) {
         ExactPlayerBattle::SetMovingAnchorCount(coasterStage_ ? anchorCount : 0);
         ExactPlayerBattle::SetBossAnchorStart(fixedCount);

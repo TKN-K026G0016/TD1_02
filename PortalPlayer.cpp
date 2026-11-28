@@ -4,6 +4,13 @@
 #include <cmath>
 using namespace PortalMath;
 
+#pragma region データ: FinishRash
+
+//タコ殴りラッシュ中か
+bool isFinishRush = false;
+
+#pragma endregion
+
 namespace {
     float MaxF(float a, float b) { return a > b ? a : b; }
 }
@@ -144,6 +151,26 @@ void PortalPlayer::StartSpin() {
 
 void PortalPlayer::Update(const PortalCommands& input, const Vector2* anchors,
     int anchorCount, int fixedCount, int breakableCount) {
+
+    // タコ殴りラッシュ中
+    if (isFinishRush) {
+        ++animationFrame_;
+
+        if (hurtFrames_ > 0) --hurtFrames_;
+        if (cooldown_ > 0) --cooldown_;
+        if (hitConfirmFrames_ > 0) --hitConfirmFrames_;
+
+        velocity_ = {};
+
+        ReleaseAll();
+
+        normalAttackFrames_ = 0;
+        spinFrames_ = 0;
+
+        return;
+    }
+
+
     // ================================================================
     // 【旧版互換】現在はネジ接続時に即座に取り外すので通常は通らない。
     // 【外装剥がしの詰み防止】
@@ -661,4 +688,8 @@ void PortalPlayer::ResolveStageColliders(Vector2 previousPosition,
         coyoteFrames_ = PortalConfig::kCoyoteFrames;
         sourceAirDownUsed_ = false;
     }
+}
+
+void SetIsFinishRush(bool flag) {
+    isFinishRush = flag;
 }

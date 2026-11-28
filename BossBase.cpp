@@ -6,6 +6,7 @@
 
 #include "BossBase.h"
 #include "BossHelpers.h"
+#include "PortalPlayer.h"
 using namespace BossHelpers;
 using PortalMath::Clamp;
 using PortalMath::Abs;
@@ -332,6 +333,8 @@ void Boss::ChangeState(BossState next) {
 
         //ズームイン
         SetBossMashCamera(true, position_.x, position_.y);
+        //プレイヤーの移動を止める
+        SetIsFinishRush(true);
 
         break;
     }
@@ -339,6 +342,9 @@ void Boss::ChangeState(BossState next) {
 
         //ズームアウト
         SetBossMashCamera(false, 640.0f, 360.0f);
+
+        //プレイヤーを解放
+        SetIsFinishRush(false);
 
         //振動処理
         ShakeCamera(dataBlowAway.shakeCameraPow, dataBlowAway.shakeCameraTime);
@@ -402,6 +408,10 @@ void Boss::ChangeState(BossState next) {
         visual_.SetMode(BossVfxMode::Recovery);
         ShakeCamera(9.0f, 16);
         PunchCamera(0.13f, 13);
+
+        //プレイヤーを解放
+        SetIsFinishRush(false);
+
         break;
     }
 }

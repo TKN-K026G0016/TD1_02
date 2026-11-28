@@ -118,3 +118,5 @@ private:
     float castPulse_ = 0.0f, landingBounce_ = 0.0f, gripStretch_ = 0.0f, bodyLean_ = 0.0f;
     PortalTentacle gates_[PortalConfig::kGateCount];
 };
+
+void SetIsFinishRush(bool flag);
