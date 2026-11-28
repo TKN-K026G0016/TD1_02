@@ -209,7 +209,7 @@ void StageBattle::Update(const char* liveKeys) {
     // 【連打】攻撃が届かない距離でもスタン中は右スティック弾き直しでコアを殴れる。
     const bool mashPulse = battleContext.arena.ConsumeMashPulse();
     if (battleContext.boss.IsMashActive() && mashPulse) battleContext.boss.RegisterMashHit();
-    SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
+    //SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
 
     // 四隅ネジは接続時に解除される。長押し張力ゲージは使わない。
     // 四隅のネジを1個ずつ外す。最後の1個で外装めくれ演出開始。
@@ -271,7 +271,7 @@ void StageBattle::Update(const char* liveKeys) {
             // same loosen -> two-arm peel progression as stage 1.
         }
         // Update中に墜落→連打へ切り替わるので、カメラ状態を毎フレーム更新。
-        SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
+        //SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
         // 【スタン復帰の吹き飛ばし】1回だけ起きるイベントを消費。
         // プレイヤーは下へ落下。ワイヤーを使えば着地後に即復帰できる。
         if (battleContext.boss.ConsumeWakeBlast()) {

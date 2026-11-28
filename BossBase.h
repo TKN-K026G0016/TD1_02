@@ -29,6 +29,8 @@ enum class BossState {
 	BeHittedFinsihRush,
 	//ラッシュ後の吹き飛び処理
 	BlowAwayAfterRush,
+	//復帰処理
+	Return,
 
 	WakeBlast,
 	Press, 

@@ -13,6 +13,7 @@ using PortalMath::Dist2;
 using PortalMath::Approach;
 
 #include "Camera.h"
+#include "Tool.h"
 #include "PortalDraw.h"
 #include "PortalConfig.h"
 #include <cmath>
@@ -64,6 +65,22 @@ struct DataBlowAway {
 
 };
 static DataBlowAway dataBlowAway;
+
+#pragma endregion
+
+#pragma region データ: Return
+
+struct DataReturn {
+    int waitTime = 60;
+
+    Vector2 firstPos = { 640, 1200 };
+    Vector2 endPos = { 640, 400 };
+
+    float easingT = 0.0f;
+    float easingSpeed = 0.01f;
+    EasingMode easingMode = EasingMode::EaseOutBack;
+};
+static DataReturn dataReturn;
 
 #pragma endregion
 
@@ -329,7 +346,12 @@ void Boss::ChangeState(BossState next) {
 
         break;
     }
-
+    case BossState::Return: {
+        dataReturn.easingT = 0.0f;
+        position_ = dataReturn.firstPos;
+        
+        break;
+    }
 
     case BossState::WakeBlast:
         if (rebuildOnWake_ && !armorRebuilt_) BeginArmorRebuild();
@@ -385,19 +407,26 @@ void Boss::ChangeState(BossState next) {
 }
 
 void Boss::BeginArmorRebuild() {
-    //armorRebuilt_ = true;
-    //rebuildOnWake_ = false;
     armorPlates_ = BossStage1::kArmorPlates - 1;
+
+    armorDamage_ = 0;
+
     for (int i = 0; i < kAccessoryGripCount - 1; ++i) {
-        accessoryAttached_[i] = true; detachedAccessoryFrames_[i] = 0;
+        accessoryAttached_[i] = true;
+        detachedAccessoryFrames_[i] = 0;
+        detachedAccessoryPosition_[i] = {};
     }
-    for (int i = 0;i < BossStage1::kArmorPlates;++i) {
+
+    for (int i = 0; i < BossStage1::kArmorPlates; ++i) {
         armorAttached_[i] = true;
         peeledFrames_[i] = 0;
+        peeledPosition_[i] = {};
     }
-    armorStrainPlate_ = -1; armorStrain_ = 0.0f;
+
+    armorStrainPlate_ = -1;
+    armorStrain_ = 0.0f;
+
     hitCooldown_ = 0;
-    armorDamage_ = 0;
 }
 
 
@@ -836,14 +865,29 @@ void Boss::Update() {
         if (stateFrame_ >= dataBlowAway.remainTime) {
             BeginArmorRebuild();
 
-            position_ = { 640, 400 };
-
-            ChangeState(BossState::Idle);
+            ChangeState(BossState::Return);
         }
 
         break;
     }
+    //==================
+    //復帰処理
+    //==================
+    case BossState::Return: {
 
+        if (stateFrame_ < dataReturn.waitTime) return;
+
+        dataReturn.easingT += dataReturn.easingSpeed;
+        if (dataReturn.easingT >= 1.0f) {
+            dataReturn.easingT = 1.0f;
+            ChangeState(BossState::Idle);
+        }
+
+        float easedT = CreateEasedT(dataReturn.easingT, dataReturn.easingMode);
+        position_ = UpdateValueByEasing(dataReturn.firstPos, dataReturn.endPos, easedT);
+
+        break;
+    }
 
     case BossState::WakeBlast:
         // 【復帰】ここに入ったフレームだけStageへ衝撃イベントを通知。
