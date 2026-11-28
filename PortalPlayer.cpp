@@ -566,6 +566,7 @@ void PortalPlayer::Update(const PortalCommands& input, const Vector2* anchors,
     for (auto& gate : gates_) gate.FollowOwner(position_);
 }
 
+
 PortalAttackKind PortalPlayer::HitTestEnemy(Vector2 target, float radius) const {
     // 一度の空中回転中は半径で当たり判定。敵に近づくほどヒットしやすい。
     const int elapsed = PortalConfig::kSpinFrames - spinFrames_;
@@ -609,6 +610,12 @@ PortalAttackKind PortalPlayer::HitTestEnemy(Vector2 target, float radius) const 
     return PortalAttackKind::None;
 }
 
+/// <summary>
+/// Playerの被弾処理
+/// </summary>
+/// <param name="damage"></param>
+/// <param name="source"></param>
+/// <returns></returns>
 bool PortalPlayer::TakeDamage(int damage, Vector2 source) {
     if (damage <= 0 || hurtFrames_ > 0 || hp_ <= 0) return false;
     hp_ -= damage;

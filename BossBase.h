@@ -11,7 +11,33 @@
 
 // 第1ステージの行動AI。本体・プロペラ・ジェット・パイプ・目を分割画像で描画する。
 // StageがBossの実体を所有し、Player座標への読み取り専用ポインタを渡す。
-enum class BossState { Idle, Warning, Rush, Recovery, Dizzy, ArmorCurl, ArmorFalling, ArmorImpact, ArmorStun, WakeBlast, Press, Shot, Toy, ScrewRepair, Stage2Special, Defeated };
+enum class BossState { 
+	Idle, 
+	Warning, 
+	Rush, 
+	Recovery, 
+	Dizzy, 
+	ArmorCurl,
+	//ダウン時の墜落
+	ArmorFalling, 
+	//ダウン時の着地
+	ArmorImpact, 
+	//ダウン中
+	ArmorStun, 
+
+	//タコ殴りラッシュ中の処理
+	BeHittedFinsihRush,
+	//ラッシュ後の吹き飛び処理
+	BlowAwayAfterRush,
+
+	WakeBlast,
+	Press, 
+	Shot, 
+	Toy, 
+	ScrewRepair, 
+	Stage2Special, 
+	Defeated 
+};
 enum class BossAttack { Press, Shot, Rush, Top, YoYo };
 
 class Boss {
@@ -77,7 +103,7 @@ public:
 		return state_ == BossState::ArmorStun ?
 			BossStage1::kMashTimeFrames - stateFrame_ : 0;
 	}
-	bool IsMashActive() const { return state_ == BossState::ArmorStun; }
+	bool IsMashActive() const { return /*state_ == BossState::ArmorStun*/false; }
 	bool IsArmorFalling() const { return state_ == BossState::ArmorFalling || state_ == BossState::ArmorImpact; }
 	bool IsCoasterStage() const { return coasterStage_; }
 	void StartCoasterStage();

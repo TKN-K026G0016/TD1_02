@@ -28,6 +28,45 @@ static constexpr int kShakeTimeWhileBreakArmor = 20;
 
 #pragma endregion
 
+#pragma region データ: FinishRush関係
+
+struct DataFinishRush {
+    //総ダメージ量
+    int totalDamage = 0;
+    //ラッシュの終了ダメージ量
+    int totalDamageLimit = 100;
+
+    //ダメージの間隔
+    int damageInterval = 7;
+    //ダメージ量
+    int damage = 4;
+    //振動の強さ
+    float shakeCameraPow = 20.0f;
+    int shakeCameraTime = 2;
+};
+static DataFinishRush dataFinishRush;
+
+#pragma endregion
+
+#pragma region データ: BlowAwayAfterFinishRush
+
+struct DataBlowAway {
+
+    float moveSpeedX = 35.0f;
+    float moveSpeedY = 4.0f;
+
+    int remainTime = 40;
+
+    //振動の強さ
+    float shakeCameraPow = 15.0f;
+    int shakeCameraTime = 20;
+
+
+};
+static DataBlowAway dataBlowAway;
+
+#pragma endregion
+
 // オブジェクトを使い始めるときに値を初期状態へ戻す。リトライ時にも重要。
 void Boss::Initialize(Vector2 spawnPos) {
     position_ = flightDestination_ = spawnPos;
@@ -176,7 +215,13 @@ void Boss::ChooseAttack() {
     if (coasterStage_) ChooseAttackStage2();
     else ChooseAttackStage1();
 }
+
 // ボスの行動状態を切り替え、状態ごとの開始演出・タイマーを初期化する。
+
+/// <summary>
+/// State切り替え処理
+/// </summary>
+/// <param name="next"></param>
 void Boss::ChangeState(BossState next) {
     state_ = next;
     stateFrame_ = 0;
@@ -263,6 +308,29 @@ void Boss::ChangeState(BossState next) {
         mashCount_ = 0; // 毎回の連打タイムでリセット
         visual_.SetMode(BossVfxMode::Recovery);
         break;
+
+    case BossState::BeHittedFinsihRush: {
+        PunchCamera(0.2f, 20);
+        dataFinishRush.totalDamage = 0;
+
+        //ズームイン
+        SetBossMashCamera(true, position_.x, position_.y);
+
+        break;
+    }
+    case BossState::BlowAwayAfterRush: {
+
+        //ズームアウト
+        SetBossMashCamera(false, 640.0f, 360.0f);
+
+        //振動処理
+        ShakeCamera(dataBlowAway.shakeCameraPow, dataBlowAway.shakeCameraTime);
+        PunchCamera(0.3f, 15);
+
+        break;
+    }
+
+
     case BossState::WakeBlast:
         if (rebuildOnWake_ && !armorRebuilt_) BeginArmorRebuild();
         visual_.SetMode(BossVfxMode::Warning);
@@ -317,8 +385,8 @@ void Boss::ChangeState(BossState next) {
 }
 
 void Boss::BeginArmorRebuild() {
-    armorRebuilt_ = true;
-    rebuildOnWake_ = false;
+    //armorRebuilt_ = true;
+    //rebuildOnWake_ = false;
     armorPlates_ = BossStage1::kArmorPlates - 1;
     for (int i = 0; i < kAccessoryGripCount - 1; ++i) {
         accessoryAttached_[i] = true; detachedAccessoryFrames_[i] = 0;
@@ -329,6 +397,7 @@ void Boss::BeginArmorRebuild() {
     }
     armorStrainPlate_ = -1; armorStrain_ = 0.0f;
     hitCooldown_ = 0;
+    armorDamage_ = 0;
 }
 
 
@@ -337,18 +406,18 @@ void Boss::BeginArmorRebuild() {
 // 接近判定をなくしているのは、カメラ演出中の攻撃が届かない事故を防ぐため。
 // スタン中のスティック弾き直し等を1回の連打として数え、コアHPを減らす。
 bool Boss::RegisterMashHit() {
-    if (state_ != BossState::ArmorStun || IsDefeated()) return false;
-    ++mashCount_;
-    const int bonus = (mashCount_ / BossStage1::kMashBonusEvery);
-    hp_ -= battleSettings_.mashDamage + bonus;
-    hitstop_ = 0; // 連打の受付を止めない。ボスの外見・画面揺れだけでヒット感を表す。
-    ShakeCamera(2.0f + static_cast<float>(mashCount_ > 12 ? 12 : mashCount_) * 0.16f,
-        BossStage1::kMashHitShakeFrames);
-    if (hp_ <= 0) { hp_ = 0; ChangeState(BossState::Defeated); }
-    else if (!coasterStage_ && IsEnraged() && !armorRebuilt_) {
-        rebuildOnWake_ = true;
-        ChangeState(BossState::WakeBlast);
-    }
+    //if (state_ != BossState::ArmorStun || IsDefeated()) return false;
+    //++mashCount_;
+    //const int bonus = (mashCount_ / BossStage1::kMashBonusEvery);
+    //hp_ -= battleSettings_.mashDamage + bonus;
+    //hitstop_ = 0; // 連打の受付を止めない。ボスの外見・画面揺れだけでヒット感を表す。
+    //ShakeCamera(2.0f + static_cast<float>(mashCount_ > 12 ? 12 : mashCount_) * 0.16f,
+    //    BossStage1::kMashHitShakeFrames);
+    //if (hp_ <= 0) { hp_ = 0; ChangeState(BossState::Defeated); }
+    //else if (!coasterStage_ && IsEnraged() && !armorRebuilt_) {
+    //    rebuildOnWake_ = true;
+    //    ChangeState(BossState::WakeBlast);
+    //}
     return true;
 }
 // プレス攻撃の内部段階（接近・溜め・落下など）を切り替える。
@@ -386,8 +455,20 @@ void Boss::NoteWireMotion(bool usingWire) {
         wireUsedDuringRush_ = true;
     }
 }
+
 // 攻撃種と現在の外装・スタン状態を考慮してHPや演出を更新する。
 bool Boss::TakeDamage(int amount, bool isGrappleHit, bool isSpinHit, bool fromWireLaunch) {
+
+    //ダウン時にヒットしたらラッシュに突入
+    if (state_ == BossState::ArmorStun) {
+        ChangeState(BossState::BeHittedFinsihRush);
+
+        return true;
+    }
+    if (state_ == BossState::BeHittedFinsihRush || state_ == BossState::BlowAwayAfterRush) {
+        return false;
+    }
+
     if (IsDefeated() || state_ == BossState::ArmorCurl || amount <= 0 || hitCooldown_ > 0) return false;
     if (coasterStage_ && state_ != BossState::Dizzy) return false;
     hitCooldown_ = BossStage1::kNormalHitCooldown;
@@ -428,11 +509,11 @@ bool Boss::TakeDamage(int amount, bool isGrappleHit, bool isSpinHit, bool fromWi
     hp_ -= amount;
     visual_.OnMuzzleFlash(position_);
     if (hp_ <= 0) { hp_ = 0; ChangeState(BossState::Defeated); }
-    else if (!coasterStage_ && IsEnraged() && !armorRebuilt_) {
-        rebuildOnWake_ = true;
-        ChangeState(BossState::WakeBlast);
-        return true;
-    }
+    //else if (!coasterStage_ && IsEnraged() && !armorRebuilt_) {
+    //    rebuildOnWake_ = true;
+    //    ChangeState(BossState::WakeBlast);
+    //    return true;
+    //}
     else if (amount >= 14) { hitstop_ = 2; ShakeCamera(2.0f, 4); }
     applyCounter();
     return true;
@@ -697,17 +778,73 @@ void Boss::Update() {
             ChangeState(BossState::ArmorImpact);
         }
         break;
+
+    //ダウンに入った瞬間の処理
     case BossState::ArmorImpact:
         if (stateFrame_ >= BossStage1::kArmorImpactFrames)ChangeState(BossState::ArmorStun);
         break;
-    case BossState::ArmorStun:
-        // 【叩き放題】長い反撃時間。HPが0になれば吹き飛ばしを出さず撃破。
-        if (stateFrame_ >= BossStage1::kMashTimeFrames) {
-            // 時間切れでもプレイヤーを吹き飛ばす。
-            rebuildOnWake_ = !coasterStage_ && !armorRebuilt_ && IsEnraged();
-            ChangeState(BossState::WakeBlast);
-        }
+
+    //ダウン中の処理
+    case BossState::ArmorStun: {
+
+
+
         break;
+    }
+
+    //==================
+    //タコ殴りラッシュ
+    //==================
+    case BossState::BeHittedFinsihRush: {
+        //一定間隔でダメージ
+        if ((stateFrame_ % dataFinishRush.damageInterval) == 0) {
+            dataFinishRush.totalDamage += dataFinishRush.damage;
+
+            if (hp_ - dataFinishRush.damage >= 0) {
+                hp_ -= dataFinishRush.damage;
+
+                ShakeCamera(dataFinishRush.shakeCameraPow, dataFinishRush.shakeCameraTime);
+
+            } else {
+                hp_ = 0;
+            }
+        }
+
+        //一定ダメージで次の処理へ
+        if (dataFinishRush.totalDamage >= dataFinishRush.totalDamageLimit) {
+            //削り切ったらクリア処理へ
+            if (hp_ <= 0) {
+                ChangeState(BossState::Defeated);
+            }
+            //残ったら吹き飛ばす
+            else {
+                ChangeState(BossState::BlowAwayAfterRush);
+            }
+            
+        }
+
+        break;
+    }
+    //==================
+    //タコ殴りラッシュ後の吹き飛ばし
+    //==================
+    case BossState::BlowAwayAfterRush: {
+
+        position_.x += dataBlowAway.moveSpeedX;
+        position_.y += dataBlowAway.moveSpeedY;
+
+        if (stateFrame_ >= dataBlowAway.remainTime) {
+            BeginArmorRebuild();
+
+            position_ = { 640, 400 };
+
+            ChangeState(BossState::Idle);
+        }
+
+        break;
+    }
+
+
     case BossState::WakeBlast:
         // 【復帰】ここに入ったフレームだけStageへ衝撃イベントを通知。
         // その後ボスは今の位置から空中を巡回して5技AIを再開する。
