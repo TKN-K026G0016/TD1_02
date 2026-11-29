@@ -40,10 +40,57 @@ enum class TextureType {
 	PlayerArm,
 
 	//Enemy
-	BossForm1Body,
-
+	
+	//Common
 	Bolt,
 	BoltMeter,
+
+	//form1
+	BossForm1Body,
+
+	BossForm1Propeller1,
+	BossForm1Propeller2,
+	BossForm1Propeller3,
+	BossForm1Jet1,
+	BossForm1Jet2,
+	BossForm1Jet3,
+	BossForm1Jet4,
+
+	BossForm1Pipe,
+
+	BossForm1EyeNormal,
+	BossForm1EyeDown,
+	BossForm1EyeUp,
+	BossForm1EyeStun,
+	BossForm1EyeDamage,
+	BossForm1EyeLess,
+
+	BossForm1Arm,
+	BossForm1Gyro,
+	BossForm1YoYo,
+	BossForm1WarnSign,
+	BossForm1Dryer,
+	BossForm1Shot,
+
+	//form2
+	BossForm2Body,
+
+	BossForm2Propeller,
+	BossForm2WingSide,
+	BossForm2WingRear,
+	BossForm2WingRearSide,
+	BossForm2WingTop,
+
+	BossForm2EyeNormal,
+
+	BossForm2Shadow,
+	BossForm2Missile,
+	BossForm2Cutter,
+
+	//form3
+
+
+	//form4
 
 	//MapChip
 	SampleMapChip,
@@ -54,8 +101,6 @@ enum class TextureType {
 	Background1Form2,
 	Background2Form2,
 	Background3Form2,
-
-
 
 	//Effect
 	ParticleTriangle,

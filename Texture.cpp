@@ -35,10 +35,59 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/player/player_arm.png"), { 64, 64 }, {0}, 0, 0, WHITE },
 
 		//Enemy
-		{ AssetEditor::Handle(AssetEditor::BossBody), { 256, 256 }, {0}, 0, 0, WHITE },
 
+		//Common
 		{ Novice::LoadTexture("./resources/texture/boss/bolt.png"), { 32, 32 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/bolt_meter.png"), { 32, 32 }, {0}, 0, 0, WHITE },
+
+		//form1
+		{ Novice::LoadTexture("./resources/texture/boss/form1/boss_body.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_propeller1.png"), { 256, 256 }, {5}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_propeller2.png"), { 256, 256 }, {6}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_propeller3.png"), { 256, 256 }, {7}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_jet1.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_jet2.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_jet3.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_jet4.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form1/boss_pipes.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_normal.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_down.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_up.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_stun.png"), { 128, 128 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_damage.png"), { 128, 128 }, {4}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_less.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/arm.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/gyro.png"), { 256, 256 }, {6}, 4, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/yo-yo.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/warn_sign.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/dryer.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/shot.png"), { 128, 128 }, {7}, 3, 0, WHITE },
+
+		//form2
+		{ Novice::LoadTexture("./resources/texture/boss/form2/boss_body.png"), { 512, 256 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form2/propeller_front.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/wing_side.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/wing_rear.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/wing_rear_side.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/wing_top.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form2/eye/eye_normal.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/boss_shadow.png"), { 128, 128 }, {5}, 5, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/missile.png"), { 128, 128 }, {6}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/cutter2.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+
+
+		//form3
+
+
+		//form4
+
 
 		//MapChip
 		{ AssetEditor::Handle(AssetEditor::MapChip), { 32, 32 }, {0}, 0, 0, WHITE },
@@ -77,8 +126,6 @@ void InitTexture(void) {
 
 Texture GetTexture(TextureType type) {
 	Texture result = textures[ToInt(type)];
-	if (type == TextureType::BossForm1Body) result.tHandle = AssetEditor::Handle(AssetEditor::BossBody);
-	if (type == TextureType::SampleMapChip) result.tHandle = AssetEditor::Handle(AssetEditor::MapChip);
 	return result;
 }
 
