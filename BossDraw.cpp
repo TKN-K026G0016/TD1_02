@@ -85,7 +85,7 @@ void Boss::DrawBolts(const PortalArena& arena) const {
     for (int i = 0; i < BossStage1::kArmorPlates; ++i) {
         if (!IsArmorAttached(i)) continue;
 
-        DrawTextureAsObj(boltTexture, GetArmorGripPoint(i), { 32,32 }, 0.0f, false);
+        DrawTextureAsObj(boltTexture, GetArmorGripPoint(i), { 32, 32 }, 0.0f, false);
 
         //ゆるみ度ゲージ
         float gaugeRate = arena.GetScrewLoose(i);

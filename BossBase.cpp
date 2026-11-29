@@ -362,6 +362,9 @@ void Boss::ChangeState(BossState next) {
         PunchCamera(0.2f, 20);
         dataFinishRush.totalDamage = 0;
 
+        //GPから触手を離させる
+        ExactPlayerBattle::RequestReleaseAllGrips();
+
         //ズームイン
         SetBossMashCamera(true, position_.x, position_.y);
         //プレイヤーの移動を止める
@@ -883,9 +886,6 @@ void Boss::Update() {
     //タコ殴りラッシュ
     //==================
     case BossState::BeHittedFinsihRush: {
-
-        //GPから触手を離させる
-        //ExactPlayerBattle::RequestReleaseAllGrips();
 
         //ラッシュ演出の触手のtargetPosを更新
         ExactPlayerBattle::SetFinishRushTarget(position_);

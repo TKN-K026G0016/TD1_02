@@ -1310,31 +1310,66 @@ namespace ExactSampleNonAlternateBattle {
 						BuildGripPath(ts.gatePos, ts.gripPos, ts.gripSpin, gp);
 
 						Tentacle& gt = ts.t;   // 杭に巻き付く触手
+
+
 						if (ts.gripPhase == kGripReach) {
-							// 杭の接点までまっすぐ伸びる
-							gt.len += PlayerTuning::values.gripReachSpeed;
+							float reachSpeed = PlayerTuning::values.gripReachSpeed;
+							if (ts.isBossTarget) {
+								reachSpeed *= ExactPlayerBattle::dataFinishRush.moveSpeedMug;
+							}
+
+							gt.len += reachSpeed;
+
+							// 先端位置取得
+							Vector2 tipPos = GripPathPoint(gp, gt.len);
+
+							// ラッシュ用ヒット判定
+							if (ts.isBossTarget && !ts.hitDone) {
+								const float dx = tipPos.x - ts.gripPos.x;
+								const float dy = tipPos.y - ts.gripPos.y;
+
+								if (dx * dx + dy * dy <= ExactPlayerBattle::dataFinishRush.bossHitRadius * ExactPlayerBattle::dataFinishRush.bossHitRadius) {
+									ts.hitDone = true;
+
+									// ボスへ通知
+									if (ExactPlayerBattle::bossPtr) {
+										ExactPlayerBattle::bossPtr->DamageByFinishRash();
+									}
+								}
+							}
+
+							// 到達処理
 							if (gt.len >= gp.legLen) {
 								gt.len = gp.legLen;
-								// ボタン押しっぱなしなら引っ張る。離してたらロープでつながる
+
 								float reachDx = ts.gripPos.x - player.pos.x;
 								float reachDy = ts.gripPos.y - player.pos.y;
 								float reachDist = sqrtf(reachDx * reachDx + reachDy * reachDy);
+
 								if (reachDist > 1.0f) {
 									ts.pullDir.x = reachDx / reachDist;
 									ts.pullDir.y = reachDy / reachDist;
 								}
+
 								ts.ropeLen = reachDist;
 								jumpReady = true;
-								if (tentHold[s] == true) {
+
+								//--------------------------------
+								// ラッシュは刺さったら即消す
+								//--------------------------------
+								if (ts.isBossTarget) {
+									ts.gripPhase = kGripUnwind;
+								} else if (tentHold[s] == true) {
 									ts.gripPhase = kGripPull;
 									ts.gripTimer = 0;
 									ts.pullStartDist = reachDist;
 									ts.pullProg = 0.0f;
-								}
-								else {
+								} else {
 									ts.gripPhase = kGripHold;
 								}
 							}
+
+
 						}
 						else if (ts.gripPhase == kGripHold) {
 							// 巻き付いたまま。伸びきってる間はピンと張る
@@ -1615,6 +1650,8 @@ namespace ExactSampleNonAlternateBattle {
 
 				// 杭(ひっかけポイント)
 				for (int si = 0; si < kStakeNum; si++) {
+					if (si >= ExactPlayerBattle::BossAnchorStart()) continue;
+
 					Stake& stk = stakes[si];
 					int px = RoundPx(stk.pos.x) - kTileSize / 2;
 					int py = RoundPx(stk.pos.y) - kTileSize / 2;
@@ -2169,6 +2206,7 @@ namespace ExactSampleNonAlternateBattle {
 
 }
 
+//実行されない方
 namespace ExactSampleAlternateBattle {
 namespace ExactBattleCommon {
 	const int kWindowWidth = 1280;
@@ -3767,7 +3805,7 @@ namespace ExactBattleCommon {
 
 				// 杭(ひっかけポイント)
 				for (int si = 0; si < kStakeNum; si++) {
-					if (si >= ExactPlayerBattle::BossAnchorStart()) continue;
+
 
 					Stake& stk = stakes[si];
 					int px = RoundPx(stk.pos.x) - kTileSize / 2;
