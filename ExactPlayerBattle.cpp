@@ -29,6 +29,11 @@ namespace ExactPlayerBattle {
 		Timer attackTimer{ 3 };
 		bool isShoot = false;
 
+		//ボスの当たり判定
+		float bossHitRadius = 40.0f;
+		//触手の速度倍率
+		float moveSpeedMug = 2.0f;
+
 		Vector2 targetPos = {};
 	};
 	static DataFinishRush dataFinishRush;
@@ -1246,7 +1251,12 @@ namespace ExactBattleCommon {
 
 						if (ts.gripPhase == kGripReach) {
 
-							gt.len += PlayerTuning::values.gripReachSpeed;
+							float reachSpeed = PlayerTuning::values.gripReachSpeed;
+							if (ts.isBossTarget) {
+								reachSpeed *= ExactPlayerBattle::dataFinishRush.moveSpeedMug;
+							}
+
+							gt.len += reachSpeed;
 
 							// 先端位置取得
 							Vector2 tipPos = GripPathPoint(gp, gt.len);
@@ -1256,9 +1266,7 @@ namespace ExactBattleCommon {
 								const float dx = tipPos.x - ts.gripPos.x;
 								const float dy = tipPos.y - ts.gripPos.y;
 
-								const float hitRadius = 50.0f;
-
-								if (dx * dx + dy * dy <= hitRadius * hitRadius) {
+								if (dx * dx + dy * dy <= ExactPlayerBattle::dataFinishRush.bossHitRadius * ExactPlayerBattle::dataFinishRush.bossHitRadius) {
 									ts.hitDone = true;
 
 									// ボスへ通知
@@ -1270,8 +1278,6 @@ namespace ExactBattleCommon {
 
 							// 到達処理
 							if (gt.len >= gp.legLen) {
-								printf("REACH h=%d\n", s);
-
 								gt.len = gp.legLen;
 
 								float reachDx = ts.gripPos.x - player.pos.x;
