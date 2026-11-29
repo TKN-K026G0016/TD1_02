@@ -255,6 +255,9 @@ namespace ExactSampleNonAlternateBattle {
 		float pullStartDist;  // 巻き始めの杭までの距離(巻いた割合の計算用)
 		float pullProg;       // 巻いた割合(0〜1)。増えた分だけ耐久が減る
 		Tentacle t;           // ゲートから出る触手
+
+		bool isBossTarget = false;
+		bool hitDone = false;
 	};
 
 	// 杭(ひっかけポイント)
@@ -704,6 +707,23 @@ namespace ExactSampleNonAlternateBattle {
 				///
 				frameCount++;
 
+				//====================
+				// タコ殴りラッシュ更新
+				//====================
+				if (ExactPlayerBattle::GetIsFinishRush()) {
+
+					ExactPlayerBattle::dataFinishRush.attackTimer.CountUp();
+
+					if (ExactPlayerBattle::dataFinishRush.attackTimer.IsReady()) {
+
+						ExactPlayerBattle::dataFinishRush.isShoot = true;
+
+						ExactPlayerBattle::dataFinishRush.hand ^= 1;
+
+						ExactPlayerBattle::dataFinishRush.attackTimer.Reset();
+					}
+				}
+
 				// コントローラー(未接続ならスティック0・ボタン未押下)
 				float padX = 0.0f;
 				float padY = 0.0f;
@@ -955,11 +975,28 @@ namespace ExactSampleNonAlternateBattle {
 
 				//1回目で射出して掴む(押しっぱなしで引っ張る)。ロープ状態でもう一度押すと巻き取り
 				for (int h = 0; h < 2; h++) {
-					if (tentPress[h] == false) {
+					bool doShoot = false;
+					if (ExactPlayerBattle::GetIsFinishRush()) {
+
+						doShoot =
+							ExactPlayerBattle::dataFinishRush.isShoot &&
+							ExactPlayerBattle::dataFinishRush.hand == h;
+					} else {
+
+						doShoot = tentPress[h];
+					}
+
+					if (!doShoot) {
 						continue;
 					}
+
 					if (isOut[h] == true) {
+						if (ExactPlayerBattle::GetIsFinishRush()) {
+							continue;
+						}
+
 						if (sets[h].gripPhase == kGripHold) {
+
 							// ロープでぶら下がり中にもう一度押したら離さず杭へ巻き取る(押してる間だけ。離すとロープに戻る)
 							TentacleSet& rs2 = sets[h];
 							float reelDx = rs2.gripPos.x - player.pos.x;
@@ -973,8 +1010,7 @@ namespace ExactSampleNonAlternateBattle {
 							rs2.gripTimer = 0;
 							rs2.pullStartDist = reelDist;
 							rs2.pullProg = 0.0f;
-						}
-						else {
+						} else {
 							UnwindSet(h);
 							isOut[h] = false;
 						}
@@ -988,20 +1024,54 @@ namespace ExactSampleNonAlternateBattle {
 					int shotCand[kMaxGripCand];
 					int shotCandCount = 0;
 					int shotIdx = 0;
-					bool isShotLock = FindLock(hasEx, exIdx, shotCand, shotCandCount, shotIdx);
-					if (isShotLock == false) {
+
+					bool isShotLock = false;
+
+					if (ExactPlayerBattle::GetIsFinishRush()) {
+						isShotLock = true;
+					} else {
+						isShotLock = FindLock(
+							hasEx,
+							exIdx,
+							shotCand,
+							shotCandCount,
+							shotIdx);
+					}
+
+					if (!isShotLock) {
 						continue;
 					}
 
 					// ゲートは杭の反対側。触手1本が杭へ伸びて巻き付く
 					TentacleSet& ts = sets[h];
+
 					memset(&ts, 0, sizeof(ts));
 					ts.isActive = true;
 					ts.state = kSetOut;
 					ts.timer = 0;
 					ts.gripPhase = kGripReach;
-					ts.gripIdx = shotIdx;
-					ts.gripPos = stakes[shotIdx].pos;
+
+					//ラッシュ演出中
+					if (ExactPlayerBattle::GetIsFinishRush()) {
+						ts.isBossTarget = true;
+						ts.hitDone = false;
+						ts.gripIdx = -1;
+
+						::Vector2 bossPos = ExactPlayerBattle::GetFinishRushTarget();
+
+						ts.gripPos = {
+							bossPos.x + static_cast<float>(rand() % 80 - 40),
+							720.0f - bossPos.y + static_cast<float>(rand() % 80 - 40)
+						};
+					}
+					//通常時
+					else {
+						ts.isBossTarget = false;
+						ts.gripIdx = shotIdx;
+						ts.gripPos = stakes[shotIdx].pos;
+					}
+
+
 					float toX = ts.gripPos.x - player.pos.x;
 					float toY = ts.gripPos.y - player.pos.y;
 					float toLen = sqrtf(toX * toX + toY * toY);
@@ -1020,7 +1090,15 @@ namespace ExactSampleNonAlternateBattle {
 					ts.gatePos.y = player.pos.y + ts.gateOffset.y;
 					ts.t.phase = static_cast<float>(rand() % 628) / 100.0f;
 					isOut[h] = true;
+
+					//ラッシュ
+					if (ExactPlayerBattle::GetIsFinishRush()) {
+						ExactPlayerBattle::dataFinishRush.isShoot = false;
+					}
+
 				}
+
+
 
 				// プレイヤー(重力)
 				player.Velocity.y += PlayerTuning::values.gravity;
@@ -1137,6 +1215,19 @@ namespace ExactSampleNonAlternateBattle {
 					float ropeNy = ropeDy / ropeDist;
 					float ropeTargetX = rs.gripPos.x + ropeNx * rs.ropeLen;
 					float ropeTargetY = rs.gripPos.y + ropeNy * rs.ropeLen;
+
+					// タコ殴り中
+					if (ExactPlayerBattle::GetIsFinishRush()) {
+						player.Velocity = { 0.0f, 0.0f };
+					} else {
+						// プレイヤー(重力)
+						player.Velocity.y += PlayerTuning::values.gravity;
+
+						if (player.Velocity.y > PlayerTuning::values.maxFallSpeed) {
+							player.Velocity.y = PlayerTuning::values.maxFallSpeed;
+						}
+					}
+
 					MoveX(ropeTargetX - player.pos.x);
 					MoveY(ropeTargetY - player.pos.y);
 					float outSpeed = player.Velocity.x * ropeNx + player.Velocity.y * ropeNy;

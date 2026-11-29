@@ -354,8 +354,8 @@ void Boss::ChangeState(BossState next) {
         ShakeCamera(11.0f, 14);
         break;
     case BossState::ArmorStun:
-        mashCount_ = 0; // 毎回の連打タイムでリセット
-        visual_.SetMode(BossVfxMode::Recovery);
+        //mashCount_ = 0; // 毎回の連打タイムでリセット
+        //visual_.SetMode(BossVfxMode::Recovery);
         break;
 
     case BossState::BeHittedFinsihRush: {
@@ -890,10 +890,6 @@ void Boss::Update() {
         //ラッシュ演出の触手のtargetPosを更新
         ExactPlayerBattle::SetFinishRushTarget(position_);
 
-        ////一定間隔でダメージ
-        //if ((stateFrame_ % dataFinishRush.damageInterval) == 0) {
-
-        //}
 
         //一定ダメージで次の処理へ
         if (dataFinishRush.totalDamage >= dataFinishRush.totalDamageLimit) {
