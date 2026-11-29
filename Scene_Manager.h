@@ -15,6 +15,8 @@ enum class Scene {
 	Play,
 	//ポーズ
 	Pause,
+	//ゲームオーバー
+	GameOver,
 
 	Count
 };
@@ -30,7 +32,10 @@ enum class ModeFade {
 //フェード後のシーン
 enum class FadeTarget {
 	Title,
+	//タイトルから入り直す(最初のボスから)
 	Play,
+	//今いるボス部屋をやり直す(ゲームオーバーのコンティニュー)
+	Continue,
 };
 
 /// <summary>

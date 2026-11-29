@@ -18,4 +18,13 @@ namespace ExactPlayerBattle {
     void Update(const Vector2* anchors, int count);
     void Draw();
     Snapshot GetSnapshot();
+    // プレイヤー本体の絵に掛ける色(0xRRGGBBAA)。通常は0xFFFFFFFF。ゲームオーバーで黒くする時に使う。
+    void SetPlayerTint(unsigned int color);
+    // プレイヤー本体の絵だけを画面上でずらす量(px)。ゲームオーバーで揺らす時に使う。通常は0,0。
+    void SetPlayerShake(float x, float y);
+    // trueの間、プレイヤーと触手の描画を全部やめる(赤い光の弾に変わった後に使う)。
+    void SetDrawHidden(bool hidden);
+    // 直前に描いたプレイヤー本体の絵だけをもう一度描く(位置・揺れ・色は直前のまま)。
+    // 画面を赤く塗りつぶした後、プレイヤーだけを赤の上に出したい時に使う。
+    void DrawPlayerBodyLast();
 }

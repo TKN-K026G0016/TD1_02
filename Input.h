@@ -39,3 +39,10 @@ enum class InputAction {
 void UpdateInput(void);
 bool CheckInputAction(InputAction action);
 bool GetIsConnectGamePad(void);
+
+/// <summary>
+/// コントローラーを振動させる(だんだん弱くなる)
+/// </summary>
+/// <param name="power">強さ 0.0〜1.0</param>
+/// <param name="frames">振動するフレーム数</param>
+void StartVibration(float power, int frames);
