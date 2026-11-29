@@ -1167,4 +1167,4 @@ void Boss:: DamageByFinishRash(void) {
     } else {
         hp_ = 0;
     }
-}
+} 

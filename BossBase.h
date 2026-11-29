@@ -151,6 +151,10 @@ public:
 
 	//ラッシュ開始処理
 	void StartFinishRush();
+	//スタン状態取得
+	bool GetIsStunned(void) const {
+		return state_ == BossState::ArmorStun;
+	};
 
 private:
 	void DrawCopterArt(float bodyLean) const;

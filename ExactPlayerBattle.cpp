@@ -518,6 +518,8 @@ namespace ExactSampleNonAlternateBattle {
 		static int gripCandCount = 0;
 		static bool isGripLock = false;              // 狙ってる杭があるか
 		static int gripLockIdx = 0;                  // 狙ってる杭の番号
+		static bool isDownBossLock = false;
+		static Vector2 downBossScreenPos = {};
 
 		// 入力方向の矢印
 		static float aimArrowAng = 0.0f;             // 矢印の現在の角度(プレイヤー中心から)
@@ -779,8 +781,14 @@ namespace ExactSampleNonAlternateBattle {
 				bool jumpPress = (jumpHold == true && preJumpHold == false);
 				bool releasePress = (releaseHold == true && preReleaseHold == false);
 
-				// プレイヤーの移動
-				player.Velocity.x = inX * PlayerTuning::values.moveSpeed;
+				// プレイヤーの移動(ラッシュ時は停止)
+				if (!ExactPlayerBattle::GetIsFinishRush()) {
+					player.Velocity.x = inX * PlayerTuning::values.moveSpeed;
+				} else {
+					player.Velocity.x = 0.0f;
+				}
+
+
 				if (inX > 0.1f) {
 					player.isFacingRight = true;
 				}
@@ -915,6 +923,26 @@ namespace ExactSampleNonAlternateBattle {
 					isOut[h] = (sets[h].isActive == true && sets[h].state == kSetOut && sets[h].gripPhase != kGripUnwind);
 				}
 
+				isDownBossLock = false;
+				downBossScreenPos = {};
+				isDownBossLock = false;
+
+				if (ExactPlayerBattle::bossPtr && ExactPlayerBattle::bossPtr->GetIsStunned()) {
+					::Vector2 bPos = ExactPlayerBattle::bossPtr->GetPosition();
+					// ワールド座標(Y上向き) → 画面座標(Y下向き)へ変換
+					downBossScreenPos = { bPos.x, 720.0f - bPos.y };
+
+					float dx = downBossScreenPos.x - player.pos.x;
+					float dy = downBossScreenPos.y - player.pos.y;
+					float dist = sqrtf(dx * dx + dy * dy);
+					float bossRange = PlayerTuning::values.lockRange * BossCombatEditor::values.bossGripRangeMultiplier;
+
+					if (dist <= bossRange) {
+						isDownBossLock = true;
+					}
+				}
+
+
 				// 狙いマーク:まだ出してない触手が狙う杭を出す(もう片方が掴んでる杭は除く)
 				gripCandCount = 0;
 				isGripLock = false;
@@ -928,10 +956,15 @@ namespace ExactSampleNonAlternateBattle {
 					}
 					gripMarkSet = markSet;
 					if (markSet >= 0) {
-						int markOther = 1 - markSet;
-						bool markHasEx = isOut[markOther];
-						int markExIdx = sets[markOther].gripIdx;
-						isGripLock = FindLock(markHasEx, markExIdx, gripCand, gripCandCount, gripLockIdx);
+						if (isDownBossLock) {
+							isGripLock = true;
+							gripLockIdx = -2; // -2: ダウン中のボス本体
+						} else {
+							int markOther = 1 - markSet;
+							bool markHasEx = isOut[markOther];
+							int markExIdx = sets[markOther].gripIdx;
+							isGripLock = FindLock(markHasEx, markExIdx, gripCand, gripCandCount, gripLockIdx);
+						}
 					}
 				}
 
@@ -1035,10 +1068,15 @@ namespace ExactSampleNonAlternateBattle {
 					int shotCandCount = 0;
 					int shotIdx = 0;
 
+					//ターゲット
 					bool isShotLock = false;
+					bool targetIsDownBoss = false;
 
 					if (ExactPlayerBattle::GetIsFinishRush()) {
 						isShotLock = true;
+					} else if (isDownBossLock) {
+						isShotLock = true;
+						targetIsDownBoss = true;
 					} else {
 						isShotLock = FindLock(
 							hasEx,
@@ -1073,6 +1111,13 @@ namespace ExactSampleNonAlternateBattle {
 							bossPos.x + static_cast<float>(rand() % 80 - 40),
 							720.0f - bossPos.y + static_cast<float>(rand() % 80 - 40)
 						};
+					}
+					// ダウン中ボスを最優先で狙う場合
+					else if (targetIsDownBoss) {
+						ts.isBossTarget = true;
+						ts.hitDone = false;
+						ts.gripIdx = -2;
+						ts.gripPos = downBossScreenPos;
 					}
 					//通常時
 					else {
@@ -1343,7 +1388,13 @@ namespace ExactSampleNonAlternateBattle {
 
 									// ボスへ通知
 									if (ExactPlayerBattle::bossPtr) {
-										ExactPlayerBattle::bossPtr->DamageByFinishRash();
+										if (ts.gripIdx == -2) {
+											// ダウン中ボスへの初撃ヒット → タコ殴りラッシュ開始
+											ExactPlayerBattle::bossPtr->StartFinishRush();
+										} else {
+											// ラッシュ中の連撃ヒット → ダメージを与える
+											ExactPlayerBattle::bossPtr->DamageByFinishRash();
+										}
 									}
 								}
 							}
