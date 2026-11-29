@@ -37,6 +37,7 @@ void InitStage() {
 void RetryStage(void) {
     InitCamera();
     ResetStageBattle(currentStage);
+    UpdateCamera();
 }
 
 void UpdateStage() {
