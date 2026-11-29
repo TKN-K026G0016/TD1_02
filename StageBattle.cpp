@@ -28,6 +28,8 @@
 #include "PortalMath.h"
 #include "CreatorGameRuntime.h"
 #include "GameHudEditor.h"
+#include "GameOver.h"
+#include "Scene_Manager.h"
 
 #include "Effect.h"
 
@@ -60,6 +62,7 @@ void StageBattle::Reset(StageId stage) {
     battleContext.repairWasActive = false;
     SetBossMashCamera(false, 640.0f, 360.0f);
     SetCameraFollowY(360.0f);
+    InitGameOver();
 }
 
 // IMGUI無効ビルドでもステージ2の保存値を読めるよう、共通ヘルパーは外側に置く。
@@ -231,7 +234,11 @@ void StageBattle::Update(const char* liveKeys) {
         }
     }
     SetCameraFollowY(360.0f); // プレイヤーのジャンプ/ワイヤーでカメラが上に行かない
-    if (GameHudEditor::IsTimeUp() || player.IsDefeated() || battleContext.stageCleared) return;
+    if ((GameHudEditor::IsTimeUp() || player.IsDefeated()) && !battleContext.stageCleared && !battleContext.boss.IsDefeated()) {
+        ChangeScene(Scene::GameOver);
+        return;
+    }
+    if (battleContext.stageCleared) return;
     if (battleContext.boss.IsDefeated()) {
         battleContext.boss.Update(); // コプターの撃破時落下は最後まで見せる
         if (++battleContext.clearDelayFrames >= 45) battleContext.stageCleared = true;

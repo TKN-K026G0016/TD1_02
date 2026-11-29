@@ -4,6 +4,7 @@
 #include "Stage1.h"
 #include "Stage2.h"
 #include "CloudStage.h"
+#include "Camera.h"
 
 #include "Effect.h"
 
@@ -33,6 +34,11 @@ void InitStage() {
     ResetStageBattle(StageId::Copter);
 }
 
+void RetryStage(void) {
+    InitCamera();
+    ResetStageBattle(currentStage);
+}
+
 void UpdateStage() {
     if (GetIsHitStop()) return;
 
@@ -40,7 +46,6 @@ void UpdateStage() {
     Novice::GetHitKeyStateAll(liveKeys);
     StageBattle::UpdateShortcuts(liveKeys);
 
-    // F7でステージ切り替え。SPACEはステージ1・2のクリア後のみ有効。
     const bool f7Now = liveKeys[DIK_F7] != 0;
     const bool spaceNow = liveKeys[DIK_SPACE] != 0;
     const bool nextStage = (f7Now && !f7Prev) ||

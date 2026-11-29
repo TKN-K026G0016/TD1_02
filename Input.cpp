@@ -4,6 +4,9 @@
 #include "vector2.h"
 
 #include <Novice.h>
+#include <Windows.h>
+#include <Xinput.h>
+#pragma comment(lib, "Xinput.lib")
 
 #pragma region データ: コンフィグ
 
@@ -76,6 +79,19 @@ char preKeys[256] = { 0 };
 static Vector2i cursorPos = { 0, 0 };
 
 #pragma endregion
+
+#pragma endregion
+
+#pragma region データ: コントローラーの振動
+
+//振動の強さ(0〜1)
+static float vibrationPower = 0.0f;
+//残りフレーム
+static int vibrationFrames = 0;
+//開始時のフレーム数(弱まり具合の計算用)
+static int vibrationTotal = 1;
+//モーターに0以外を送っているか(止める信号を1回送るために使う)
+static bool vibrationIsOn = false;
 
 #pragma endregion
 
@@ -177,6 +193,26 @@ void UpdateInput(void) {
 	if (isConnectGamePad) {
 		//スティックの入力状況
 		GetInputGamePadStick();
+	}
+
+	//コントローラーの振動(毎フレーム、だんだん弱くする)
+	if (!isConnectGamePad) {
+		vibrationFrames = 0;
+		vibrationIsOn = false;
+	}
+	else if (vibrationFrames > 0 || vibrationIsOn) {
+		XINPUT_VIBRATION vibration = {};
+		if (vibrationFrames > 0) {
+			float rate = static_cast<float>(vibrationFrames) / static_cast<float>(vibrationTotal);
+			vibration.wLeftMotorSpeed = static_cast<WORD>(65535.0f * vibrationPower * rate);
+			vibration.wRightMotorSpeed = static_cast<WORD>(65535.0f * vibrationPower * rate * 0.7f);
+			vibrationFrames--;
+			vibrationIsOn = true;
+		}
+		else {
+			vibrationIsOn = false;
+		}
+		XInputSetState(0, &vibration);
 	}
 }
 
@@ -375,4 +411,21 @@ bool CheckInputAction(InputAction action) {
 /// <returns>isConnectGamePad</returns>
 bool GetIsConnectGamePad(void) {
 	return isConnectGamePad;
+}
+
+/// <summary>
+/// コントローラーを振動させる
+/// </summary>
+/// <param name="power">強さ 0.0〜1.0</param>
+/// <param name="frames">振動するフレーム数</param>
+void StartVibration(float power, int frames) {
+	if (power <= 0.0f || frames <= 0) {
+		return;
+	}
+	if (power > 1.0f) {
+		power = 1.0f;
+	}
+	vibrationPower = power;
+	vibrationFrames = frames;
+	vibrationTotal = frames;
 }

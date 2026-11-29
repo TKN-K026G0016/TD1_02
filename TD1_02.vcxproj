@@ -201,6 +201,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Effect.cpp" />
     <ClCompile Include="ExactPlayerBattle.cpp" />
     <ClCompile Include="ExactPlayerSample.cpp" />
+    <ClCompile Include="GameOver.cpp" />
     <ClCompile Include="Input.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Map.cpp" />
@@ -281,6 +282,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="ExactPlayerSample.h" />
     <ClInclude Include="FinalTuningEditor.h" />
     <ClInclude Include="GameHudEditor.h" />
+    <ClInclude Include="GameOver.h" />
     <ClInclude Include="GripPathMath.h" />
     <ClInclude Include="Input.h" />
     <ClInclude Include="Map.h" />

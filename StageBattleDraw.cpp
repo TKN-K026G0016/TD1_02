@@ -9,6 +9,7 @@
 #include "PortalDraw.h"
 #include "MiniUnityEditor.h"
 #include "GameHudEditor.h"
+#include "GameOver.h"
 #ifdef USE_IMGUI
 #include <imgui.h>
 #endif
@@ -44,6 +45,8 @@ void StageBattle::Draw() {
         Novice::ScreenPrintf(500, 155, "BOSS REPAIRING SCREW %d", battleContext.boss.RepairScrewIndex() + 1);
     }
     MiniUnityEditor::DrawWorld(int(GetStageId()), 1);
+    PrepareGameOverStagePlayerDraw();
+
     // 【注目】【描画順③】プレイヤーと触手は最後に描いて手前へ。
     battleContext.arena.DrawPlayer();
     MiniUnityEditor::DrawWorld(int(GetStageId()), 2);
@@ -121,11 +124,6 @@ void StageBattle::Draw() {
         if (GetStageId() == StageId::Copter) Stage1::DrawClearGuide();
         else Stage2::DrawClearGuide();
     }
-    else if (GameHudEditor::IsTimeUp() || battleContext.arena.GetPlayer().IsDefeated()) {
-        Novice::DrawBox(370, 258, 545, 140, 0, 0x161B27DD, kFillModeSolid);
-        Novice::ScreenPrintf(567, 300, GameHudEditor::IsTimeUp() ? "TIME UP" : "GAME OVER");
-        Novice::ScreenPrintf(518, 330, "PRESS R TO RETRY");
-    }
     else if (battleContext.boss.IsDefeated()) {
         Novice::ScreenPrintf(513, 180, "COPTER DOWN! GREAT FIGHT!");
     }
@@ -141,6 +139,7 @@ void StageBattle::Draw() {
     }
     Novice::ScreenPrintf(18, 189, "AI attack: %s, cycle: %d", attack, battleContext.boss.GetAttackCount());
 #endif
+    DrawGameOverStageOverlay();
 #ifdef USE_IMGUI
     StageBattleEditor::Draw();
 #endif
