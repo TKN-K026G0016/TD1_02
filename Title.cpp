@@ -70,6 +70,9 @@ const int kRipGap = 18;                                      // 次の1枚(と�
 const int kRipLen = 40;                                      // 剥がれた外装が飛んでいく時間
 const int kMenuStart = kRipStart + kRipGap * (kLogoCount - 1) + kRipLen;   // 全部剥がれてメニューへ
 const int kMenuReady = 50;                                   // メニューが出きって選べるようになるまで
+const int kFadeInHold = 20;                                  // 最初、真っ黒のまま待つ時間
+const int kFadeInLen = 50;                                   // 黒から画面が現れるまでの時間
+const int kFadeInIntroStart = kFadeInHold + kFadeInLen - 10; // 外装の降下が始まるフレーム(フェードの終わり際に少し重ねる)
 
 const int kPickReach = 24;                                   // 触手が選択肢のGPまで伸びる
 const int kPickGrab = 44;                                    // ぐっと引っぱって、ここで板が引き剥がされ、同時に画面ぜんぶ(外装)が一括で外れる
@@ -370,6 +373,7 @@ enum class Phase { Intro, Menu, Pick, Done };
 Phase phase = Phase::Intro;
 int frame = 0;                       // タイトルに入ってからの経過
 int introT = 0, menuT = 0, pickT = 0;   // 各場面の経過
+int fadeInT = 0;                     // 最初の暗転フェードの経過
 int selected = 0;                    // 今選んでいるモード(0=NORMAL 1=HARD)
 int chosen = 0;                      // 決定したモード
 float shakeAmp = 0.0f;               // 画面の揺れ(px)
@@ -495,6 +499,7 @@ Pose PlatePose(int i) {
 // 更新
 void UpdateImpl() {
 	++frame;
+	++fadeInT;
 	shakeAmp *= 0.88f;  if (shakeAmp < 0.1f) { shakeAmp = 0.0f; }
 	titleAmp *= 0.95f;  if (titleAmp < 0.001f) { titleAmp = 0.0f; }
 	flash *= 0.84f;
@@ -502,7 +507,7 @@ void UpdateImpl() {
 
 	switch (phase) {
 	case Phase::Intro: {
-		++introT;
+		if (fadeInT >= kFadeInIntroStart) { ++introT; }   // フェードが進んでから外装を降ろす
 		for (int i = 0; i < kLogoCount; ++i) {
 			if (introT == kRipStart + i * kRipGap) { Impact(1.0f); }   // 剥がれた瞬間の衝撃
 		}
@@ -653,6 +658,7 @@ void InitTitle(void) {
 	phase = Phase::Intro;
 	frame = 0;
 	introT = menuT = pickT = 0;
+	fadeInT = 0;
 	selected = 0;
 	chosen = 0;
 	shakeAmp = titleAmp = flash = 0.0f;
@@ -708,6 +714,11 @@ void DrawTitle(void) {
 	}
 	if (flash > 0.02f) {                               // 衝撃の閃光
 		Novice::DrawBox(0, 0, 1280, 720, 0.0f, Alpha(kWhite, flash * 0.6f), kFillModeSolid);
+	}
+	if (fadeInT < kFadeInHold + kFadeInLen) {          // 最初の暗転(真っ黒から現れる)
+		const float t = Clamp01(static_cast<float>(fadeInT - kFadeInHold) / kFadeInLen);
+		const float a = 1.0f - t * t * (3.0f - 2.0f * t);   // なめらかに明るくなる
+		Novice::DrawBox(0, 0, 1280, 720, 0.0f, Alpha(0x000000FF, a), kFillModeSolid);
 	}
 }
 
