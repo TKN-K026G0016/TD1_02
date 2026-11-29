@@ -90,7 +90,7 @@ public:
 
 	//bool IsCoreExposed() const { /*return armorPlates_ == 0 && AllAccessoriesRemoved();*/ return false; }
 
-	bool IsDefeated() const { return hp_ <= 0; }
+	bool IsDefeated() const { return state_ == BossState::Defeated/*hp_ <= 0*/; }
 	bool IsEnraged() const { return hp_ * 100 <= GetMaxHp() * battleSettings_.phase2HpPercent; }
 
 	//bool IsWeakPointOpen() const; // プレス硬直・ワイヤー回避後の失速中は弱点ダメージUP

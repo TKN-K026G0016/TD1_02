@@ -368,7 +368,7 @@ void Boss::DrawCopterArt(float bodyLean) const {
 
     //本体の描画
     // 本体装甲は最後まで残し、ほかのパーツの上に重ねる。
-    //DrawImagePart(kBreakArt[0], position_, bodyLean, breakHandles[0]);
+    DrawImagePart(kBreakArt[0], position_, bodyLean, breakHandles[0]);
 
     DrawTextureAsObj(BodyTexture, position_, { 256, 256 }, 0.0f, false);
     
