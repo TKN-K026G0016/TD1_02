@@ -11,6 +11,7 @@ namespace ExactPlayerBattle {
     // 第2ステージでスクロールする背景GPの個数（0なら通常ステージ）。
     void SetMovingAnchorCount(int count);
     void RequestReleaseBossGrips();
+    void RequestReleaseAllGrips();
     int BossAnchorStart();
     void Reset();
     void SetAlternate(bool alternate);

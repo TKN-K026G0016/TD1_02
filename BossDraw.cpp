@@ -261,11 +261,11 @@ void Boss::Draw(const PortalArena& arena) const {
         // 回避成功の合図：本体の上に黄色BOXを1枚。新規パーティクル不要。
         PortalDraw::Box({ position_.x,position_.y + 53.0f }, 49.0f, 7.0f, 0xFFEA73FF);
     }
-    if (IsCoreExposed() && !IsDefeated() && state_ != BossState::ArmorCurl) {
-        const float pulse = 1.0f + 0.17f * std::sin(stateFrame_ * 0.21f);
-        PortalDraw::Box(GetCoreHitPoint(), 20.0f * pulse, 22.0f * pulse,
-            IsWeakPointOpen() ? 0xFF3030FF : 0xC73A48FF);
-    }
+    //if (IsCoreExposed() && !IsDefeated() && state_ != BossState::ArmorCurl) {
+    //    const float pulse = 1.0f + 0.17f * std::sin(stateFrame_ * 0.21f);
+    //    PortalDraw::Box(GetCoreHitPoint(), 20.0f * pulse, 22.0f * pulse,
+    //        IsWeakPointOpen() ? 0xFF3030FF : 0xC73A48FF);
+    //}
     // コマ256px・ヨーヨー128pxの画像を使い、攻撃の差が一目で分かるようにする。
     if (state_ == BossState::WakeBlast && stateFrame_ < 12) {
         // 起き上がり：描画BOX1枚で衝撃を表す。Player側へ同じ瞬間に速度を与える。

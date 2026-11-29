@@ -39,12 +39,12 @@ struct DataFinishRush {
     int totalDamageLimit = 100;
 
     //ダメージの間隔
-    int damageInterval = 7;
+    int damageInterval = 5;
     //ダメージ量
     int damage = 4;
     //振動の強さ
-    float shakeCameraPow = 20.0f;
-    int shakeCameraTime = 2;
+    float shakeCameraPow = 30.0f;
+    int shakeCameraTime = 3;
 };
 static DataFinishRush dataFinishRush;
 
@@ -136,10 +136,15 @@ bool Boss::IsArmorAttached(int plate) const {
     if (plate < 0 || plate >= BossStage1::kArmorPlates || IsDefeated()) return false;
     // 外装は任意の順で攻略可能。全外装が外れた時にのみボスがダウンする。
     // 以前の「ジェット全破壊までプロペラGPを無効化」は撤廃。
+
     if (plate == 0) {
-        // 本体は剥がせないが、プロペラ3本がなくなったら移動用グリップとして使える。
-        return armorPlates_ == 0;
+        return false;
     }
+
+    //if (plate == 0) {
+    //    // 本体は剥がせないが、プロペラ3本がなくなったら移動用グリップとして使える。
+    //    return armorPlates_ == 0;
+    //}
     return armorAttached_[plate];
 }
 Vector2 Boss::GetArmorGripPoint(int plate) const {
@@ -157,12 +162,23 @@ bool Boss::AllAccessoriesRemoved() const {
         if (accessoryAttached_[i]) return false;
     return true;
 }
+
 bool Boss::IsAccessoryGripEnabled(int index) const {
-    if (index < 0 || index >= kAccessoryGripCount || IsDefeated()) return false;
-    // 最終段階：全ての外装が外れたら目だけをグリップ可能にする。
-    if (index == kAccessoryGripCount - 1)
-        return armorPlates_ == 0 && AllAccessoriesRemoved();
-    // 最初の段階：ジェット4個とパイプは最初から剥がせる。
+    //if (index < 0 || index >= kAccessoryGripCount || IsDefeated()) return false;
+    //// 最終段階：全ての外装が外れたら目だけをグリップ可能にする。
+    //if (index == kAccessoryGripCount - 1)
+    //    return armorPlates_ == 0 && AllAccessoriesRemoved();
+    //// 最初の段階：ジェット4個とパイプは最初から剥がせる。
+    //return accessoryAttached_[index];
+
+    if (index < 0 || index >= kAccessoryGripCount || IsDefeated()) {
+        return false;
+    }
+
+    if (index == kAccessoryGripCount - 1) {
+        return false; // 目は無効
+    }
+
     return accessoryAttached_[index];
 }
 bool Boss::TryPeelAccessory(int index) {
@@ -175,8 +191,13 @@ bool Boss::TryPeelAccessory(int index) {
 
     ShakeCamera(kShakePowWhileBreakArmor, kShakeTimeWhileBreakArmor);
 
-    // ジェット・パイプをすべて外しても墜落しない。
-    // 次はプロペラ3本を外す段階になる。
+    //すべて破壊したら墜落開始
+    if (armorPlates_ == 0 && AllAccessoriesRemoved()) {
+        ChangeState(BossState::ArmorCurl);
+        hitstop_ = 0;
+        PunchCamera(0.11f, 10);
+    }
+
     return true;
 }
 // 外装の引っ張られ具合を演出値として反映する。
@@ -201,12 +222,17 @@ bool Boss::TryPeelArmor(int plate) {
 
 
     ShakeCamera(kShakePowWhileBreakArmor, kShakeTimeWhileBreakArmor);
+
+#pragma region 墜落処理
     if (armorPlates_ == 0 && AllAccessoriesRemoved()) {
-        // ジェット・パイプ → プロペラ3本を外し終えたら墜落スタン。
         ChangeState(BossState::ArmorCurl);
         hitstop_ = 0;
         PunchCamera(0.11f, 10);
     }
+
+#pragma endregion
+
+
     return true;
 }
 // 復帰時の吹き飛ばしイベントを1回だけ外部へ渡す。
@@ -478,11 +504,14 @@ void Boss::ChangePressPhase(PressPhase next) {
         };
     }
 }
-bool Boss::IsWeakPointOpen() const {
-    return IsCoreExposed() &&
-        (state_ == BossState::ArmorStun || state_ == BossState::Dizzy ||
-            (state_ == BossState::Press && pressPhase_ == PressPhase::Stun));
-}
+
+//bool Boss::IsWeakPointOpen() const {
+//    return IsCoreExposed() &&
+//        (state_ == BossState::ArmorStun || state_ == BossState::Dizzy ||
+//            (state_ == BossState::Press && pressPhase_ == PressPhase::Stun));
+//}
+
+
 // 突進中にワイヤーが使われたか記録し、空振り後の失速判断に使う。
 void Boss::NoteWireMotion(bool usingWire) {
     if (coasterStage_ && (state_ != BossState::Rush || !targetPosition_ ||
@@ -495,19 +524,10 @@ void Boss::NoteWireMotion(bool usingWire) {
     }
 }
 
+
+#pragma region 廃棄予定?
 // 攻撃種と現在の外装・スタン状態を考慮してHPや演出を更新する。
 bool Boss::TakeDamage(int amount, bool isGrappleHit, bool isSpinHit, bool fromWireLaunch) {
-
-    //ダウン時にヒットしたらラッシュに突入
-    if (state_ == BossState::ArmorStun) {
-        ChangeState(BossState::BeHittedFinsihRush);
-
-        return true;
-    }
-    if (state_ == BossState::BeHittedFinsihRush || state_ == BossState::BlowAwayAfterRush) {
-        return false;
-    }
-
     if (IsDefeated() || state_ == BossState::ArmorCurl || amount <= 0 || hitCooldown_ > 0) return false;
     if (coasterStage_ && state_ != BossState::Dizzy) return false;
     hitCooldown_ = BossStage1::kNormalHitCooldown;
@@ -544,7 +564,7 @@ bool Boss::TakeDamage(int amount, bool isGrappleHit, bool isSpinHit, bool fromWi
         applyCounter();
         return true;
     }
-    if (IsWeakPointOpen()) amount = static_cast<int>(amount * BossStage1::kCoreBonusDamage);
+    //if (IsWeakPointOpen()) amount = static_cast<int>(amount * BossStage1::kCoreBonusDamage);
     hp_ -= amount;
     visual_.OnMuzzleFlash(position_);
     if (hp_ <= 0) { hp_ = 0; ChangeState(BossState::Defeated); }
@@ -557,6 +577,18 @@ bool Boss::TakeDamage(int amount, bool isGrappleHit, bool isSpinHit, bool fromWi
     applyCounter();
     return true;
 }
+
+#pragma endregion
+
+/// <summary>
+/// タコ殴りラッシュ移行処理
+/// </summary>
+void Boss::StartFinishRush() {
+    if (state_ != BossState::ArmorStun) return;
+
+    ChangeState(BossState::BeHittedFinsihRush);
+}
+
 void Boss::UpdatePress() {
     if (coasterStage_) UpdatePressStage2();
     else UpdatePressStage1();
@@ -835,6 +867,10 @@ void Boss::Update() {
     //タコ殴りラッシュ
     //==================
     case BossState::BeHittedFinsihRush: {
+
+        //GPから触手を離させる
+        //ExactPlayerBattle::RequestReleaseAllGrips();
+
         //一定間隔でダメージ
         if ((stateFrame_ % dataFinishRush.damageInterval) == 0) {
             dataFinishRush.totalDamage += dataFinishRush.damage;

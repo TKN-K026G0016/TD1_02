@@ -118,13 +118,19 @@ bool PortalArena::Update() {
 
 
     if (!player_.IsDefeated()) {
+
         ExactPlayerBattle::SetMovingAnchorCount(coasterStage_ ? anchorCount : 0);
         ExactPlayerBattle::SetBossAnchorStart(fixedCount);
         // 第2ステージで機体が退場したら、ボスに繋がる触手だけ解除。
         // 背景GPへの接続や、プレイヤーの移動物理は維持する。
         if (coasterStage_ && bossOutsideScreen_)
             ExactPlayerBattle::RequestReleaseBossGrips();
-        ExactPlayerBattle::Update(points, totalCount);
+
+        //Playerの更新処理(タコ殴り中は停止させる)
+        if (!GetIsFinishRush()) {
+            ExactPlayerBattle::Update(points, totalCount);
+        }
+
         const auto snap = ExactPlayerBattle::GetSnapshot();
         // 第2ステージの背景GPが触手で引き抜かれたら、
         // PortalArena側の描画・照準も消す。ボスのネジは対象外。
@@ -133,6 +139,8 @@ bool PortalArena::Update() {
             movingGpRespawnAt_[snap.peeledStake] = frame_ + 600;
         }
         player_.SyncSamplePose(snap.position, snap.velocity, snap.gripping, snap.pulling);
+
+
         // ネジは「命中時に距離で緩ませ100%」または
         // 「ボスGP＋背景GPを引っ張る」いずれかで外せる。
         // プレイヤーの2本触手の物理・巻き取り計算は変更しない。
@@ -151,6 +159,7 @@ bool PortalArena::Update() {
             lastFailedYankFrame_ = frame_;
         }
     }
+
     ++frame_;
     return false;
 }

@@ -113,8 +113,8 @@ void StageBattle::Draw() {
     else if (battleContext.boss.IsWaking()) Novice::ScreenPrintf(975, 155, "WAKE BLAST! FALL BACK!");
     else if (battleContext.boss.IsDizzy())
         Novice::ScreenPrintf(975, 155, "WIRE DODGE SUCCESS! COUNTER CHANCE!");
-    else if (battleContext.boss.IsWeakPointOpen())
-        Novice::ScreenPrintf(975, 155, "CORE BONUS DAMAGE!");
+    //else if (battleContext.boss.IsWeakPointOpen())
+    //    Novice::ScreenPrintf(975, 155, "CORE BONUS DAMAGE!");
     if (battleContext.stageCleared) {
         Novice::DrawBox(370, 258, 545, 140, 0, 0x161B27DD, kFillModeSolid);
         Novice::ScreenPrintf(555, 300, "STAGE %d CLEAR!", static_cast<int>(GetStageId()));

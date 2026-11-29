@@ -87,10 +87,14 @@ public:
 	}
 	int GetArmorPlates() const { return armorPlates_; }
 	int GetMaxArmorPlates() const { return BossStage1::kArmorPlates - 1; }
-	bool IsCoreExposed() const { return armorPlates_ == 0 && AllAccessoriesRemoved(); }
+
+	//bool IsCoreExposed() const { /*return armorPlates_ == 0 && AllAccessoriesRemoved();*/ return false; }
+
 	bool IsDefeated() const { return hp_ <= 0; }
 	bool IsEnraged() const { return hp_ * 100 <= GetMaxHp() * battleSettings_.phase2HpPercent; }
-	bool IsWeakPointOpen() const; // プレス硬直・ワイヤー回避後の失速中は弱点ダメージUP
+
+	//bool IsWeakPointOpen() const; // プレス硬直・ワイヤー回避後の失速中は弱点ダメージUP
+
 	bool IsDizzy() const { return state_ == BossState::Dizzy || state_ == BossState::ArmorStun; }
 	bool IsArmorStun() const { return state_ == BossState::ArmorStun; }
 	bool IsArmorCurling() const { return state_ == BossState::ArmorCurl; }
@@ -115,8 +119,11 @@ public:
 
 	void NoteWireMotion(bool usingWire); // プレイヤーのワイヤー使用をAIへ報告
 	Vector2 GetPosition() const { return position_; }
-	Vector2 GetCoreHitPoint() const { return { position_.x + battleSettings_.coreOffset.x,position_.y + battleSettings_.coreOffset.y }; }
-	float GetCoreHitRadius() const { return battleSettings_.coreRadius; }
+
+	//Vector2 GetCoreHitPoint() const { return { position_.x + battleSettings_.coreOffset.x,position_.y + battleSettings_.coreOffset.y }; }
+	//float GetCoreHitRadius() const { return battleSettings_.coreRadius; }
+
+
 	// 外装用のボス本体グリップポイント。プレイヤーが直接ワイヤーで剥がせる。
 	// 【外装の取っ掛かり】3枚にそれぞれ照準ポイントを持たせる。
 	// 到着時に外装を剥がし、プレイヤーもワイヤーで引き寄せる。
@@ -137,6 +144,9 @@ public:
 	BossAttack GetSelectedAttack() const { return nextAttack_; }
 	int GetAttackCount() const { return attackCount_; }
 	int GetNormalCombo() const { return normalComboHits_; }
+
+	//ラッシュ開始処理
+	void StartFinishRush();
 
 private:
 	void DrawCopterArt(float bodyLean) const;

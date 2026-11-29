@@ -281,28 +281,47 @@ void StageBattle::Update(const char* liveKeys) {
                     BossStage1::kWakeBlastPushDown);
             }
         }
-        // 【攻撃の区別】ボス外装は専用ポイントを狙って引いた時だけ剥がれる。
-        // 普通の攻撃は外装への衝撃、スピンはカウンター、剥がした後はコアHPへダメージ。
-        // 装甲剥離前は機体全体、剥離後はエディターで調整した赤いコアの円判定。
-        const PortalAttackKind attack = battleContext.boss.IsMashActive() ? PortalAttackKind::None : player.HitTestEnemy(
-            battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitPoint() : battleContext.boss.GetPosition(),
-            battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitRadius() : Boss::kHitRadius);
-        int damage = 0;
-        // 【分岐表】現在の状態/攻撃種類に応じて、実行する処理を分ける。
-        switch (attack) {
-        case PortalAttackKind::Normal:damage = battleContext.liveBattleConfig.normalDamage;break;
-        case PortalAttackKind::Spin:damage = battleContext.liveBattleConfig.spinDamage;break;
-        case PortalAttackKind::Grapple:damage = battleContext.liveBattleConfig.grappleDamage;break;
-        case PortalAttackKind::None:break;
+
+#pragma region ダウン後に接触したらラッシュ演出へ入る
+        if (battleContext.boss.GetState() == BossState::ArmorStun) {
+            const PortalAttackKind attack = player.HitTestEnemy(battleContext.boss.GetPosition(), Boss::kHitRadius);
+
+            if (attack != PortalAttackKind::None) {
+                battleContext.boss.StartFinishRush();
+                player.OnAttackHit(attack);
+
+                ExactPlayerBattle::RequestReleaseAllGrips();
+            }
         }
-        if (damage > 0 && battleContext.boss.TakeDamage(damage,
-            attack == PortalAttackKind::Grapple,
-            attack == PortalAttackKind::Spin,
-            player.HasWireMomentum())) {
-            // 【触手が当たった感触】攻撃成功時だけ反動/色/ポーズを短く変える。
-            // ワイヤー移動は止めないので、回避→反撃が1つの動きになる。
-            player.OnAttackHit(attack);
-        }
+
+#pragma endregion
+
+#pragma region 旧当たり判定
+        //// 【攻撃の区別】ボス外装は専用ポイントを狙って引いた時だけ剥がれる。
+        //// 普通の攻撃は外装への衝撃、スピンはカウンター、剥がした後はコアHPへダメージ。
+        //// 装甲剥離前は機体全体、剥離後はエディターで調整した赤いコアの円判定。
+        //const PortalAttackKind attack = battleContext.boss.IsMashActive() ? PortalAttackKind::None : player.HitTestEnemy(
+        //    battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitPoint() : battleContext.boss.GetPosition(),
+        //    battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitRadius() : Boss::kHitRadius);
+        //int damage = 0;
+        //// 【分岐表】現在の状態/攻撃種類に応じて、実行する処理を分ける。
+        //switch (attack) {
+        //case PortalAttackKind::Normal:damage = battleContext.liveBattleConfig.normalDamage;break;
+        //case PortalAttackKind::Spin:damage = battleContext.liveBattleConfig.spinDamage;break;
+        //case PortalAttackKind::Grapple:damage = battleContext.liveBattleConfig.grappleDamage;break;
+        //case PortalAttackKind::None:break;
+        //}
+        //if (damage > 0 && battleContext.boss.TakeDamage(damage,
+        //    attack == PortalAttackKind::Grapple,
+        //    attack == PortalAttackKind::Spin,
+        //    player.HasWireMomentum())) {
+        //    // 【触手が当たった感触】攻撃成功時だけ反動/色/ポーズを短く変える。
+        //    // ワイヤー移動は止めないので、回避→反撃が1つの動きになる。
+        //    player.OnAttackHit(attack);
+        //}
+#pragma endregion
+
+
         // 突進・プレス・ガラクタ・コマ・ヨーヨーにもそれぞれ被弾判定がある。
         if (GameHudEditor::UsesHp() && !battleContext.boss.IsDefeated()) {
             Vector2 source = {};

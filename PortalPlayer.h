@@ -119,4 +119,5 @@ private:
     PortalTentacle gates_[PortalConfig::kGateCount];
 };
 
+bool GetIsFinishRush(void);
 void SetIsFinishRush(bool flag);

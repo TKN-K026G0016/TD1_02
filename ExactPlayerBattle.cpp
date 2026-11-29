@@ -16,6 +16,7 @@
 // 通常の背景GPと、プレイヤーの移動・ジャンプ計算には触れない。
 namespace ExactPlayerBattle {
 	static bool releaseBossGripsRequested = false;
+	static bool releaseAllGripsRequested = false;
 	static int movingAnchorCount = 0;
 }
 
@@ -454,6 +455,8 @@ namespace ExactBattleCommon {
 			ResetStakes();
 			initialized = true;
 		}
+
+#pragma region 掴み状態の解除処理
 		// 画面外へ出たボスに接続中の触手だけ解除する。
 		if (update && ExactPlayerBattle::releaseBossGripsRequested) {
 			for (int h = 0; h < 2; ++h) {
@@ -466,6 +469,16 @@ namespace ExactBattleCommon {
 				}
 			}
 		}
+
+		if (update && ExactPlayerBattle::releaseAllGripsRequested) {
+			for (int h = 0; h < 2; ++h) {
+				sets[h] = {};
+				sets[h].gripIdx = -1;
+				reelGrace[h] = 0;
+			}
+		}
+
+#pragma endregion
 
 		if (update) {
 			snapshot.yankTarget = -1;
@@ -1957,7 +1970,16 @@ namespace ExactPlayerBattle {
 	static bool pendingReset = true;
 	static Snapshot current = {};
 	static int bossAnchorStart = 24;
-	void RequestReleaseBossGrips() { releaseBossGripsRequested = true; }
+
+	//ボスのネジから離させる
+	void RequestReleaseBossGrips() { 
+		releaseBossGripsRequested = true; 
+	}
+	//全てのGPから離させる
+	void RequestReleaseAllGrips() {
+		releaseAllGripsRequested = true;
+	};
+
 	void SetBossAnchorStart(int index) { bossAnchorStart = index; }
 	void SetMovingAnchorCount(int count) { movingAnchorCount = count > 0 ? count : 0; }
 	int BossAnchorStart() { return bossAnchorStart; }
@@ -1968,6 +1990,7 @@ namespace ExactPlayerBattle {
 		if (alternate) ExactBattleCommon::Frame<true>(true, false, pendingReset, anchors, count, current);
 		else ExactBattleCommon::Frame<false>(true, false, pendingReset, anchors, count, current);
 		releaseBossGripsRequested = false;
+		releaseAllGripsRequested = false;
 		pendingReset = false;
 	}
 	void Draw() {
@@ -1976,3 +1999,5 @@ namespace ExactPlayerBattle {
 	}
 	Snapshot GetSnapshot() { return current; }
 }
+
+
