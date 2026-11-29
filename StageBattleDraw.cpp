@@ -33,7 +33,8 @@ void StageBattle::Draw() {
     TileMapEditor::DrawWorld(int(GetStageId()));
     MiniUnityEditor::DrawWorld(int(GetStageId()), 0);
     // 【注目】【描画順②】ボスはプレイヤーより後ろに描く。
-    battleContext.boss.Draw();
+    battleContext.boss.Draw(battleContext.arena);
+
     if (!(battleContext.boss.IsCoasterStage() && Stage2::IsBossOffscreen(battleContext.boss)) &&
         battleContext.boss.IsRepairingScrew() && battleContext.arena.ScrewExists(battleContext.boss.RepairScrewIndex())) {
         // 既存のボス絵に重ねる軽量な巻き直し演出。新しいPNGは不要。
@@ -115,8 +116,8 @@ void StageBattle::Draw() {
     else if (battleContext.boss.IsWaking()) Novice::ScreenPrintf(975, 155, "WAKE BLAST! FALL BACK!");
     else if (battleContext.boss.IsDizzy())
         Novice::ScreenPrintf(975, 155, "WIRE DODGE SUCCESS! COUNTER CHANCE!");
-    else if (battleContext.boss.IsWeakPointOpen())
-        Novice::ScreenPrintf(975, 155, "CORE BONUS DAMAGE!");
+    //else if (battleContext.boss.IsWeakPointOpen())
+    //    Novice::ScreenPrintf(975, 155, "CORE BONUS DAMAGE!");
     if (battleContext.stageCleared) {
         Novice::DrawBox(370, 258, 545, 140, 0, 0x161B27DD, kFillModeSolid);
         Novice::ScreenPrintf(555, 300, "STAGE %d CLEAR!", static_cast<int>(GetStageId()));

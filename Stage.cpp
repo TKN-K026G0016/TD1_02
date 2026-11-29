@@ -5,6 +5,9 @@
 #include "Stage2.h"
 #include "CloudStage.h"
 #include "Camera.h"
+
+#include "Effect.h"
+
 #include <Novice.h>
 #include <dinput.h>
 
@@ -34,9 +37,12 @@ void InitStage() {
 void RetryStage(void) {
     InitCamera();
     ResetStageBattle(currentStage);
+    UpdateCamera();
 }
 
 void UpdateStage() {
+    if (GetIsHitStop()) return;
+
     char liveKeys[256] = {};
     Novice::GetHitKeyStateAll(liveKeys);
     StageBattle::UpdateShortcuts(liveKeys);

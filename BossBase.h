@@ -7,10 +7,41 @@
 #include "BossVisualEffect.h"
 #include "BossStage1Tuning.h"
 #include "BossBattleSettings.h"
+#include "PortalArena.h"
+
+#include "Tool.h"
 
 // 第1ステージの行動AI。本体・プロペラ・ジェット・パイプ・目を分割画像で描画する。
 // StageがBossの実体を所有し、Player座標への読み取り専用ポインタを渡す。
-enum class BossState { Idle, Warning, Rush, Recovery, Dizzy, ArmorCurl, ArmorFalling, ArmorImpact, ArmorStun, WakeBlast, Press, Shot, Toy, ScrewRepair, Stage2Special, Defeated };
+enum class BossState { 
+	Idle, 
+	Warning, 
+	Rush, 
+	Recovery, 
+	Dizzy, 
+	ArmorCurl,
+	//ダウン時の墜落
+	ArmorFalling, 
+	//ダウン時の着地
+	ArmorImpact, 
+	//ダウン中
+	ArmorStun, 
+
+	//タコ殴りラッシュ中の処理
+	BeHittedFinsihRush,
+	//ラッシュ後の吹き飛び処理
+	BlowAwayAfterRush,
+	//復帰処理
+	Return,
+
+	WakeBlast,
+	Press, 
+	Shot, 
+	Toy, 
+	ScrewRepair, 
+	Stage2Special, 
+	Defeated 
+};
 enum class BossAttack { Press, Shot, Rush, Top, YoYo };
 
 class Boss {
@@ -36,7 +67,12 @@ public:
 	bool BeginScrewRepair(int screwIndex);
 	bool IsRepairingScrew() const { return state_ == BossState::ScrewRepair; }
 	int RepairScrewIndex() const { return repairingScrew_; }
-	void Draw() const;
+
+	//テクスチャの取得
+	void LoadTexture(void) const;
+	//描画処理
+	void Draw(const PortalArena& arena) const;
+	void DrawBolts(const PortalArena& arena) const;
 
 	// グラップルの綱も外装剥がしに使う。第2引数はその判定。
 	// 戻り値: このフレームにダメージ/外装ヒットが成立したらtrue。
@@ -53,10 +89,14 @@ public:
 	}
 	int GetArmorPlates() const { return armorPlates_; }
 	int GetMaxArmorPlates() const { return BossStage1::kArmorPlates - 1; }
-	bool IsCoreExposed() const { return armorPlates_ == 0 && AllAccessoriesRemoved(); }
-	bool IsDefeated() const { return hp_ <= 0; }
+
+	//bool IsCoreExposed() const { /*return armorPlates_ == 0 && AllAccessoriesRemoved();*/ return false; }
+
+	bool IsDefeated() const { return state_ == BossState::Defeated/*hp_ <= 0*/; }
 	bool IsEnraged() const { return hp_ * 100 <= GetMaxHp() * battleSettings_.phase2HpPercent; }
-	bool IsWeakPointOpen() const; // プレス硬直・ワイヤー回避後の失速中は弱点ダメージUP
+
+	//bool IsWeakPointOpen() const; // プレス硬直・ワイヤー回避後の失速中は弱点ダメージUP
+
 	bool IsDizzy() const { return state_ == BossState::Dizzy || state_ == BossState::ArmorStun; }
 	bool IsArmorStun() const { return state_ == BossState::ArmorStun; }
 	bool IsArmorCurling() const { return state_ == BossState::ArmorCurl; }
@@ -71,7 +111,7 @@ public:
 		return state_ == BossState::ArmorStun ?
 			BossStage1::kMashTimeFrames - stateFrame_ : 0;
 	}
-	bool IsMashActive() const { return state_ == BossState::ArmorStun; }
+	bool IsMashActive() const { return /*state_ == BossState::ArmorStun*/false; }
 	bool IsArmorFalling() const { return state_ == BossState::ArmorFalling || state_ == BossState::ArmorImpact; }
 	bool IsCoasterStage() const { return coasterStage_; }
 	void StartCoasterStage();
@@ -81,8 +121,13 @@ public:
 
 	void NoteWireMotion(bool usingWire); // プレイヤーのワイヤー使用をAIへ報告
 	Vector2 GetPosition() const { return position_; }
-	Vector2 GetCoreHitPoint() const { return { position_.x + battleSettings_.coreOffset.x,position_.y + battleSettings_.coreOffset.y }; }
-	float GetCoreHitRadius() const { return battleSettings_.coreRadius; }
+
+	void DamageByFinishRash(void);
+
+	//Vector2 GetCoreHitPoint() const { return { position_.x + battleSettings_.coreOffset.x,position_.y + battleSettings_.coreOffset.y }; }
+	//float GetCoreHitRadius() const { return battleSettings_.coreRadius; }
+
+
 	// 外装用のボス本体グリップポイント。プレイヤーが直接ワイヤーで剥がせる。
 	// 【外装の取っ掛かり】3枚にそれぞれ照準ポイントを持たせる。
 	// 到着時に外装を剥がし、プレイヤーもワイヤーで引き寄せる。
@@ -103,6 +148,13 @@ public:
 	BossAttack GetSelectedAttack() const { return nextAttack_; }
 	int GetAttackCount() const { return attackCount_; }
 	int GetNormalCombo() const { return normalComboHits_; }
+
+	//ラッシュ開始処理
+	void StartFinishRush();
+	//スタン状態取得
+	bool GetIsStunned(void) const {
+		return state_ == BossState::ArmorStun;
+	};
 
 private:
 	void DrawCopterArt(float bodyLean) const;
@@ -186,14 +238,28 @@ private:
 	float pressTargetX_ = 0.0f, pressFallSpeed_ = 0.0f;
 	Vector2 pressReturnStart_ = {}, pressReturnDestination_ = {};
 
+
+	//アーム
+	bool armIsAlive_ = false;
+	bool armOpen_ = false;
+	Vector2 armPosition_ = {};
+	Vector2 armTargetOffset_ = {};
+	float armEasingT_ = 0.0f;
+
+	void UpdateArm(void);
+
 	// コマ・ヨーヨーを共通の物理オブジェクト一個で表現する。
 	Vector2 toyPosition_ = {}, toyVelocity_ = {};
+	//コマ・ヨーヨーの待機座標
+	Vector2 toyReadyOffset_ = {70, 0};
+	Vector2 toyLaunchOffset_ = {};
 	int toyDirection_ = -1;
 	float toyAimY_ = 150.0f; // ヨーヨーが狙う高さ（攻撃開始時に固定）
 	bool toyHasHitPlayer_ = false;
 	bool topLanded_ = false;
 	int topWallHits_ = 0;
 	int topElapsed_ = 0;
+
 
 
 	void UpdateFlight();

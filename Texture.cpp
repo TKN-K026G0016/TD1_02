@@ -35,10 +35,59 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/player/player_arm.png"), { 64, 64 }, {0}, 0, 0, WHITE },
 
 		//Enemy
-		{ AssetEditor::Handle(AssetEditor::BossBody), { 256, 256 }, {0}, 0, 0, WHITE },
 
+		//Common
 		{ Novice::LoadTexture("./resources/texture/boss/bolt.png"), { 32, 32 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/bolt_meter.png"), { 32, 32 }, {0}, 0, 0, WHITE },
+
+		//form1
+		{ Novice::LoadTexture("./resources/texture/boss/form1/boss_body.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_propeller1.png"), { 256, 256 }, {5}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_propeller2.png"), { 256, 256 }, {6}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_propeller3.png"), { 256, 256 }, {7}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_jet1.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_jet2.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_jet3.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/parts/boss_jet4.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form1/boss_pipes.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_normal.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_down.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_up.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_stun.png"), { 128, 128 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_damage.png"), { 128, 128 }, {4}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/eye/eye_less.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/arm.png"), { 256, 256 }, {6}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/gyro.png"), { 256, 256 }, {6}, 4, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/yo-yo.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/warn_sign.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/dryer.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/shot.png"), { 128, 128 }, {7}, 3, 0, WHITE },
+
+		//form2
+		{ Novice::LoadTexture("./resources/texture/boss/form2/boss_body.png"), { 512, 256 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form2/propeller_front.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/wing_side.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/wing_rear.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/wing_rear_side.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/wing_top.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form2/eye/eye_normal.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/boss_shadow.png"), { 128, 128 }, {5}, 5, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/missile.png"), { 128, 128 }, {6}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/cutter2.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+
+
+		//form3
+
+
+		//form4
+
 
 		//MapChip
 		{ AssetEditor::Handle(AssetEditor::MapChip), { 32, 32 }, {0}, 0, 0, WHITE },
@@ -77,8 +126,6 @@ void InitTexture(void) {
 
 Texture GetTexture(TextureType type) {
 	Texture result = textures[ToInt(type)];
-	if (type == TextureType::BossForm1Body) result.tHandle = AssetEditor::Handle(AssetEditor::BossBody);
-	if (type == TextureType::SampleMapChip) result.tHandle = AssetEditor::Handle(AssetEditor::MapChip);
 	return result;
 }
 
@@ -217,6 +264,53 @@ void DrawGaugeAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate
 }
 
 /// <summary>
+/// 縦ゲージの描画処理(Obj)
+/// </summary>
+/// <param name="texture">テクスチャデータ</param>
+/// <param name="centerPos">中心座標</param>
+/// <param name="size">サイズ</param>
+/// <param name="rate">ゲージの割合</param>
+void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
+	if (rate <= 0.0f) return;
+
+	//割合に補正を掛ける
+	rate = std::clamp(rate, 0.0f, 1.0f);
+	float gaugeHeight = size.y * rate;
+	int gaugeRefHeight = ToInt(texture.refSize.y * rate);
+
+	//ワールド行列作成
+	Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f,1.0f }, 0.0f, centerPos);
+	Matrix3x3 wvpVpMatrix = Multiply(worldMatrix, GetWorldToScreenMatrix());
+
+	Vector2 localVertex[kVertexNum] = {};
+	Vector2 vertexW[kVertexNum] = {};
+	Vector2i vertexS[kVertexNum] = {};
+
+	//ローカル座標作成
+	SetVertex({0, 0}, size, 0.0f, localVertex);
+	// 上側の頂点を rate に合わせて y 座標更新
+	// vertexW[0] = 左上, vertexW[1] = 右上
+	localVertex[0].y = localVertex[2].y + gaugeHeight;  // 左上
+	localVertex[1].y = localVertex[3].y + gaugeHeight;  // 右上
+
+	for (int i = 0; i < kVertexNum; i++) {
+		//ワールド座標作成
+		vertexW[i] = Transform(localVertex[i], wvpVpMatrix);
+		//スクリーン座標に変更
+		vertexS[i] = ConvertVector2(vertexW[i]);
+	}
+
+	Novice::DrawQuad(
+		vertexS[2].x, vertexS[2].y,
+		vertexS[3].x, vertexS[3].y,
+		vertexS[0].x, vertexS[0].y,
+		vertexS[1].x, vertexS[1].y,
+		texture.refSize.x * texture.animNum, 0, texture.refSize.x, gaugeRefHeight,
+		texture.tHandle, texture.color
+	);
+}
+
+/// <summary>
 /// ゲージの描画処理(HUD)
 /// </summary>
 /// <param name="texture">テクスチャデータ</param>
@@ -256,6 +350,43 @@ void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate)
 		vertexS[2].x, vertexS[2].y,
 		vertexS[3].x, vertexS[3].y,
 		texture.refSize.x * texture.animNum, 0, gaugeRefWidth, texture.refSize.y,
+		texture.tHandle, texture.color
+	);
+}
+
+/// <summary>
+/// 縦ゲージの描画処理(UI)
+/// </summary>
+/// <param name="texture">テクスチャデータ</param>
+/// <param name="centerPos">中心座標</param>
+/// <param name="size">サイズ</param>
+/// <param name="rate">ゲージの割合</param>
+void DrawGaugeYAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
+	//割合に補正を掛ける
+	rate = std::clamp(rate, 0.0f, 1.0f);
+	float gaugeHeight = size.y * rate;
+	int gaugeRefHeight = ToInt(texture.refSize.y * rate);
+
+	Vector2 vertexW[kVertexNum] = {};
+	Vector2i vertexS[kVertexNum] = {};
+
+	SetVertex(centerPos, size, 0.0f, vertexW);
+
+	// 上側の頂点を rate に合わせて y 座標更新
+	// vertexW[0] = 左上, vertexW[1] = 右上
+	vertexW[0].y = vertexW[2].y + gaugeHeight;  // 左上
+	vertexW[1].y = vertexW[3].y + gaugeHeight;  // 右上
+
+	for (int i = 0; i < kVertexNum; i++) {
+		vertexS[i] = ConvertPosWToSUI(vertexW[i]);
+	}
+
+	Novice::DrawQuad(
+		vertexS[2].x, vertexS[2].y,
+		vertexS[3].x, vertexS[3].y,
+		vertexS[0].x, vertexS[0].y,
+		vertexS[1].x, vertexS[1].y,
+		texture.refSize.x * texture.animNum, 0, texture.refSize.x, gaugeRefHeight,
 		texture.tHandle, texture.color
 	);
 }

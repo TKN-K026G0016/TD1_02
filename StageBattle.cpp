@@ -31,6 +31,8 @@
 #include "GameOver.h"
 #include "Scene_Manager.h"
 
+#include "Effect.h"
+
 // ================================================================
 // 【第1ステージ】「突進の予兆→ワイヤー回避→失速時に反撃→外装/コアを破壊」。
 // 現在は左スティックで移動、右スティックで8方向触手攻撃。Jはキーボード用。AIはBoss、プレイヤーはPortalArenaが管理。
@@ -120,6 +122,8 @@ static void SyncBossGripTargets(bool bossOffscreen) {
 }
 
 void StageBattle::Update(const char* liveKeys) {
+    if (GetIsHitStop()) return;
+
     BossPartsEditor::TickAnimation();
     const bool f8Now = liveKeys[DIK_F8] != 0;
     if (f8Now && !battleContext.f8Prev) {
@@ -210,7 +214,7 @@ void StageBattle::Update(const char* liveKeys) {
     // 【連打】攻撃が届かない距離でもスタン中は右スティック弾き直しでコアを殴れる。
     const bool mashPulse = battleContext.arena.ConsumeMashPulse();
     if (battleContext.boss.IsMashActive() && mashPulse) battleContext.boss.RegisterMashHit();
-    SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
+    //SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
 
     // 四隅ネジは接続時に解除される。長押し張力ゲージは使わない。
     // 四隅のネジを1個ずつ外す。最後の1個で外装めくれ演出開始。
@@ -223,6 +227,10 @@ void StageBattle::Update(const char* liveKeys) {
         else
             removed = battleContext.boss.TryPeelAccessory(peelRequest - BossStage1::kArmorPlates);
         if (removed) {
+
+            //ヒットストップ発生
+            TriggerHitStopEffect(0);
+
             battleContext.arena.NotifyArmorPeeled(peelRequest);
             player.OnArmorPeeled();
         }
@@ -272,7 +280,7 @@ void StageBattle::Update(const char* liveKeys) {
             // same loosen -> two-arm peel progression as stage 1.
         }
         // Update中に墜落→連打へ切り替わるので、カメラ状態を毎フレーム更新。
-        SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
+        //SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
         // 【スタン復帰の吹き飛ばし】1回だけ起きるイベントを消費。
         // プレイヤーは下へ落下。ワイヤーを使えば着地後に即復帰できる。
         if (battleContext.boss.ConsumeWakeBlast()) {
@@ -282,28 +290,47 @@ void StageBattle::Update(const char* liveKeys) {
                     BossStage1::kWakeBlastPushDown);
             }
         }
-        // 【攻撃の区別】ボス外装は専用ポイントを狙って引いた時だけ剥がれる。
-        // 普通の攻撃は外装への衝撃、スピンはカウンター、剥がした後はコアHPへダメージ。
-        // 装甲剥離前は機体全体、剥離後はエディターで調整した赤いコアの円判定。
-        const PortalAttackKind attack = battleContext.boss.IsMashActive() ? PortalAttackKind::None : player.HitTestEnemy(
-            battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitPoint() : battleContext.boss.GetPosition(),
-            battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitRadius() : Boss::kHitRadius);
-        int damage = 0;
-        // 【分岐表】現在の状態/攻撃種類に応じて、実行する処理を分ける。
-        switch (attack) {
-        case PortalAttackKind::Normal:damage = battleContext.liveBattleConfig.normalDamage;break;
-        case PortalAttackKind::Spin:damage = battleContext.liveBattleConfig.spinDamage;break;
-        case PortalAttackKind::Grapple:damage = battleContext.liveBattleConfig.grappleDamage;break;
-        case PortalAttackKind::None:break;
+
+#pragma region ダウン後に接触したらラッシュ演出へ入る
+        if (battleContext.boss.GetState() == BossState::ArmorStun) {
+            const PortalAttackKind attack = player.HitTestEnemy(battleContext.boss.GetPosition(), Boss::kHitRadius);
+
+            if (attack != PortalAttackKind::None) {
+                battleContext.boss.StartFinishRush();
+                player.OnAttackHit(attack);
+
+                ExactPlayerBattle::RequestReleaseAllGrips();
+            }
         }
-        if (damage > 0 && battleContext.boss.TakeDamage(damage,
-            attack == PortalAttackKind::Grapple,
-            attack == PortalAttackKind::Spin,
-            player.HasWireMomentum())) {
-            // 【触手が当たった感触】攻撃成功時だけ反動/色/ポーズを短く変える。
-            // ワイヤー移動は止めないので、回避→反撃が1つの動きになる。
-            player.OnAttackHit(attack);
-        }
+
+#pragma endregion
+
+#pragma region 旧当たり判定
+        //// 【攻撃の区別】ボス外装は専用ポイントを狙って引いた時だけ剥がれる。
+        //// 普通の攻撃は外装への衝撃、スピンはカウンター、剥がした後はコアHPへダメージ。
+        //// 装甲剥離前は機体全体、剥離後はエディターで調整した赤いコアの円判定。
+        //const PortalAttackKind attack = battleContext.boss.IsMashActive() ? PortalAttackKind::None : player.HitTestEnemy(
+        //    battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitPoint() : battleContext.boss.GetPosition(),
+        //    battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitRadius() : Boss::kHitRadius);
+        //int damage = 0;
+        //// 【分岐表】現在の状態/攻撃種類に応じて、実行する処理を分ける。
+        //switch (attack) {
+        //case PortalAttackKind::Normal:damage = battleContext.liveBattleConfig.normalDamage;break;
+        //case PortalAttackKind::Spin:damage = battleContext.liveBattleConfig.spinDamage;break;
+        //case PortalAttackKind::Grapple:damage = battleContext.liveBattleConfig.grappleDamage;break;
+        //case PortalAttackKind::None:break;
+        //}
+        //if (damage > 0 && battleContext.boss.TakeDamage(damage,
+        //    attack == PortalAttackKind::Grapple,
+        //    attack == PortalAttackKind::Spin,
+        //    player.HasWireMomentum())) {
+        //    // 【触手が当たった感触】攻撃成功時だけ反動/色/ポーズを短く変える。
+        //    // ワイヤー移動は止めないので、回避→反撃が1つの動きになる。
+        //    player.OnAttackHit(attack);
+        //}
+#pragma endregion
+
+
         // 突進・プレス・ガラクタ・コマ・ヨーヨーにもそれぞれ被弾判定がある。
         if (GameHudEditor::UsesHp() && !battleContext.boss.IsDefeated()) {
             Vector2 source = {};

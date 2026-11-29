@@ -3,6 +3,8 @@
 #include "BossCombatEditorSettings.h"
 #include <cmath>
 
+#include "Effect.h"
+
 // Boss-side armor mechanics. The sample player remains responsible for
 // physics, two-arm grappling and its 96-segment tentacle rendering.
 class ArmorTensionSystem {
@@ -41,9 +43,20 @@ public:
                 const float rate = span > 0.001f ? Clamp01((distance - tuning.hitMinDistance) / span) : 1.0f;
                 const float gain = tuning.hitMinLoosen +
                     (tuning.hitMaxLoosen - tuning.hitMinLoosen) * rate;
+
+                //===================
+                //ゆるみ度が上昇する処理
+                //===================
                 loosen_[part] = Clamp01(loosen_[part] + gain);
                 displayTarget_ = part;
                 hitCooldown_[part] = tuning.hitCooldownFrames;
+                //エフェクト生成
+                Vector2 screwPosition = gripPoints[grip];
+                CreateWindScrewEffect(screwPosition, TypeDrawEffect::UI);
+
+                //===================
+                //ゆるませでの破壊処理
+                //===================
                 // 緩ませだけでネジを外す。接続したこのフレームに一度だけ発動。
                 // 本体(0)と目(最終番号)は破壊対象ではない。
                 if (tuning.loosenAutoPeelEnabled &&
@@ -58,18 +71,32 @@ public:
             previousGrip_[h] = grip;
         }
         const int target = snap.yankTarget - fixedCount;
+
+
+
         // yankTarget はプレイヤー側で「背景GPの巻き取り中、ボス側の
         // 触手が限界まで張った瞬間」にのみ発行される。
         // 接続だけでは剥がれず、張力を発生させる必要がある。
-        if (BossCombatEditor::values.twoGripPeelEnabled &&
-            snap.yankTarget >= fixedCount && target > 0 &&
-            target < partCount - 1 && target < kMaxParts) {
+        if (BossCombatEditor::values.twoGripPeelEnabled 
+            && snap.yankTarget >= fixedCount && target > 0 && target < partCount - 1 && target < kMaxParts 
+            && gripPoints && snap.yankTarget < gripPointCount) {
             displayTarget_ = target;
             lastGap_ = snap.yankGap;
             const bool enough = snap.yankGap >= RequiredTension(target);
             success_ = enough;
             resultFrames_ = 60;
-            if (enough) return target;
+
+            //===================
+            //引き剝がしでの破壊処理
+            //===================
+            if (enough) { 
+                //Effect生成
+                Vector2 screwPosition = gripPoints[snap.yankTarget];
+                CreatePeelOffEffect(screwPosition, TypeDrawEffect::Obj);
+                CreatePeelOffBackground();
+                
+                return target; 
+            }
         }
         return -1;
     }

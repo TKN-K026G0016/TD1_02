@@ -151,6 +151,7 @@ void Boss::UpdatePressStage1() {
     }
 }
 
+//
 void Boss::UpdateFlightStage1() {
     if (--flightTimer_ <= 0) {
         const int interval = IsEnraged() ? battleSettings_.flightIntervalPhase2 : battleSettings_.flightInterval;
@@ -247,9 +248,16 @@ void Boss::UpdateToy() {
     const float pi = 3.14159265f;
     const float t = Clamp(stateFrame_ / static_cast<float>(battleSettings_.yoyoDuration), 0.0f, 1.0f);
     const float extend = std::sin(pi * t);
-    const float baseY = position_.y - 20.0f;
-    toyPosition_.x = position_.x + toyDirection_ * (47.0f + extend * battleSettings_.yoyoRange);
-    toyPosition_.y = baseY + (toyAimY_ - baseY) * extend +
+
+    // ボス中心(47.0f, -20.0f)ではなく、射出時のアーム先端オフセットから伸ばす
+
+    const float startX = position_.x + toyLaunchOffset_.x;
+    const float startY = position_.y + toyLaunchOffset_.y;
+
+
+
+    toyPosition_.x = startX + toyDirection_ * (extend * battleSettings_.yoyoRange);
+    toyPosition_.y = startY + (toyAimY_ - startY) * extend +
         BossStage1::kYoYoHeightWave * std::sin(2.0f * pi * t) * extend;
     if (stateFrame_ >= battleSettings_.yoyoDuration) ChangeState(BossState::Idle);
 }
@@ -287,6 +295,9 @@ namespace {
         {"./resources/texture/boss/form1/boss_pipes.png",208,99,256,256},
         {"./resources/texture/boss/form1/boss_eye.png",82,204,128,128}
     };
+
+    static Texture BodyTexture = GetTexture(TextureType::BossForm1Body);
+
     Vector2 ImageOffset(const BossPartArt& art) {
         return { (art.left + art.width * 0.5f - 256.0f) * kArtScale,
                 (256.0f - art.top - art.height * 0.5f) * kArtScale };
@@ -320,9 +331,15 @@ namespace {
     }
 }
 
+/// <summary>
+/// 描画処理
+/// </summary>
+/// <param name="bodyLean"></param>
 void Boss::DrawCopterArt(float bodyLean) const {
     static int breakHandles[BossStage1::kArmorPlates] = { -2,-2,-2,-2 };
     static int extraHandles[kAccessoryGripCount] = { -2,-2,-2,-2,-2,-2 };
+
+    //パーツ(Jet~Pipe)の描画
     // 背面のパーツから描く。最後に本体と目を置くことで重なりが自然になる。
     for (int order = 0; order < kAccessoryGripCount - 1; ++order) {
         const int i = (order == 0 ? 4 : order - 1);
@@ -339,6 +356,8 @@ void Boss::DrawCopterArt(float bodyLean) const {
         }
         DrawImagePart(kAccessoryArt[i], center, angle, extraHandles[i]);
     }
+
+    //パーツ(Propeller)の描画
     for (int i = 1; i < BossStage1::kArmorPlates; ++i) {
         if (i != 0 && !armorAttached_[i] && peeledFrames_[i] <= 0) continue;
         Vector2 center = position_;
@@ -353,9 +372,13 @@ void Boss::DrawCopterArt(float bodyLean) const {
         }
         DrawImagePart(kBreakArt[i], center, angle, breakHandles[i]);
     }
+
+    //本体の描画
     // 本体装甲は最後まで残し、ほかのパーツの上に重ねる。
     DrawImagePart(kBreakArt[0], position_, bodyLean, breakHandles[0]);
-    // 目だけは常に一番前に描画。最後に弱点になるが、剥がれたり消えたりしない。
-    DrawImagePart(kAccessoryArt[kAccessoryGripCount - 1], position_, bodyLean,
-        extraHandles[kAccessoryGripCount - 1]);
+
+    //DrawTextureAsObj(BodyTexture, position_, { 256, 256 }, 0.0f, false);
+    
+    //目の描画
+    DrawImagePart(kAccessoryArt[kAccessoryGripCount - 1], position_, bodyLean, extraHandles[kAccessoryGripCount - 1]);
 }

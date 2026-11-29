@@ -54,7 +54,7 @@ struct BossBattleSettings {
     int flightIntervalPhase2 = 55;
     // 部位のグリップポイント。ボス中心からの相対座標（+Yが上）。
     // 0=本体、1～3=プロペラ / 追加0～3=ジェット、4=パイプ、5=目
-    std::array<BattlePoint, 4> partGrips = { {{0,0},{-112,112},{0,148},{112,112}} };
+    std::array<BattlePoint, 4> partGrips = { {{0,0},{-200,200},{0,148},{112,112}} };
     std::array<BattlePoint, 6> accessoryGrips = { {{-132,-66},{-108,18},{129,25},{130,-73},{51,-115},{0,4}} };
 
     // GUIで調整するHPとダメージ。V1〜V3ではこの初期値を使う。
