@@ -643,6 +643,16 @@ namespace ExactSampleNonAlternateBattle {
 				}
 			}
 		}
+		// タコ殴りラッシュ突入時など、全ての触手の掴みを解除する。
+		if (update && ExactPlayerBattle::releaseAllGripsRequested) {
+			for (int h = 0; h < 2; ++h) {
+				sets[h] = {};
+				sets[h].gripIdx = -1;
+				reelGrace[h] = 0;
+				lrRingFade[h] = 0.0f;
+				lrRingAng[h] = 0.0f;
+			}
+		}
 
 		if (update) {
 			snapshot.yankTarget = -1;
