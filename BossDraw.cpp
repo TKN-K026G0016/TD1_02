@@ -20,6 +20,10 @@ using PortalMath::Approach;
 
 static Texture boltTexture = {};
 static Texture boltMeterTexture = {};
+//コマ
+static Texture jyroTexture = {};
+//ヨーヨー
+static Texture yoyoTexture = {};
 
 #pragma endregion
 
@@ -48,13 +52,16 @@ namespace {
             PortalDraw::Box(center, kSize * widthFactor * 0.5f, kSize * 0.5f, 0xC9C4DAFF);
             return;
         }
-        const float scale = GetCameraZoom();
-        const float scaleX = scale * widthFactor;
-        const Vector2i screen = PortalDraw::ToScreen(center);
-        const int width = static_cast<int>(kSize * scaleX);
-        const int height = static_cast<int>(kSize * scale);
-        Novice::DrawSprite(screen.x - width / 2, screen.y - height / 2,
-            handle, scaleX, scale, 0.0f, 0xFFFFFFFF);
+        //const float scale = GetCameraZoom();
+        //const float scaleX = scale * widthFactor;
+        //const Vector2i screen = PortalDraw::ToScreen(center);
+        //const int width = static_cast<int>(kSize * scaleX);
+        //const int height = static_cast<int>(kSize * scale);
+        //Novice::DrawSprite(screen.x - width / 2, screen.y - height / 2,
+        //    handle, scaleX, scale, 0.0f, 0xFFFFFFFF);
+
+        UpdateAnimation(jyroTexture);
+        DrawTextureAsObj(jyroTexture, center, { kSize, kSize }, 0.0f, false);
     }
 }
 
@@ -64,6 +71,9 @@ namespace {
 void Boss::LoadTexture(void) const {
     boltTexture = GetTexture(TextureType::Bolt);
     boltMeterTexture = GetTexture(TextureType::BoltMeter);
+
+    jyroTexture = GetTexture(TextureType::BossForm1Gyro);
+    yoyoTexture = GetTexture(TextureType::BossForm1YoYo);
 }
 
 /// <summary>
@@ -281,8 +291,11 @@ void Boss::Draw(const PortalArena& arena) const {
         }
         else {
             PortalDraw::Line(position_, toyPosition_, 0xF0D3FFFF);
-            DrawToySprite("./resources/texture/boss/form1/yo-yo.png",
-                toyPosition_, 128, stateFrame_ * 0.17f, yoyoHandle);
+            //DrawToySprite("./resources/texture/boss/form1/yo-yo.png",
+            //    toyPosition_, 128, stateFrame_ * 0.17f, yoyoHandle);
+
+            DrawTextureAsObj(yoyoTexture, toyPosition_, { 128, 128 }, stateFrame_ * 0.17f, false);
+
         }
     }
     for (const auto& b : bullets_) if (b.active) visual_.DrawBullet(b.position, b.velocity);
