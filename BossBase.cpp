@@ -57,6 +57,9 @@ struct DataBlowAway {
     float moveSpeedX = 35.0f;
     float moveSpeedY = 4.0f;
 
+    //右に吹き飛ぶフラグ
+    bool blowToRight = false;
+
     int remainTime = 40;
 
     //振動の強さ
@@ -373,6 +376,16 @@ void Boss::ChangeState(BossState next) {
 
         //プレイヤーを解放
         SetIsFinishRush(false);
+
+        //吹き飛ぶ方向設定
+        if(targetPosition_){
+            float playerX = targetPosition_->x;
+            if (position_.x >= playerX) {
+                dataBlowAway.blowToRight = true;
+            } else {
+                dataBlowAway.blowToRight = false;
+            }
+        }
 
         //振動処理
         ShakeCamera(dataBlowAway.shakeCameraPow, dataBlowAway.shakeCameraTime);
@@ -905,7 +918,12 @@ void Boss::Update() {
     //==================
     case BossState::BlowAwayAfterRush: {
 
-        position_.x += dataBlowAway.moveSpeedX;
+        //プレイヤーの逆方向に吹き飛ぶ
+        if (dataBlowAway.blowToRight) {
+            position_.x += dataBlowAway.moveSpeedX;
+        } else {
+            position_.x -= dataBlowAway.moveSpeedX;
+        }
         position_.y += dataBlowAway.moveSpeedY;
 
         if (stateFrame_ >= dataBlowAway.remainTime) {

@@ -676,8 +676,14 @@ namespace ExactBattleCommon {
 				bool jumpPress = (jumpHold == true && preJumpHold == false);
 				bool releasePress = (releaseHold == true && preReleaseHold == false);
 
-				// プレイヤーの移動
-				player.Velocity.x = inX * PlayerTuning::values.moveSpeed;
+				// プレイヤーの移動(ラッシュ時は停止)
+				if (!ExactPlayerBattle::GetIsFinishRush()) {
+					player.Velocity.x = inX * PlayerTuning::values.moveSpeed;
+				} else {
+					player.Velocity.x = 0.0f;
+				}
+
+
 				if (inX > 0.1f) {
 					player.isFacingRight = true;
 				} else if (inX < -0.1f) {
@@ -1169,8 +1175,23 @@ namespace ExactBattleCommon {
 					}
 					float ropeTargetX = rs.gripPos.x + ropeNx * rs.ropeLen;
 					float ropeTargetY = rs.gripPos.y + ropeNy * rs.ropeLen;
+
+					// タコ殴り中
+					if (ExactPlayerBattle::GetIsFinishRush()) {
+						player.Velocity = { 0.0f, 0.0f };
+					} else {
+						// プレイヤー(重力)
+						player.Velocity.y += PlayerTuning::values.gravity;
+
+						if (player.Velocity.y > PlayerTuning::values.maxFallSpeed) {
+							player.Velocity.y = PlayerTuning::values.maxFallSpeed;
+						}
+					}
+
 					MoveX(ropeTargetX - player.pos.x);
 					MoveY(ropeTargetY - player.pos.y);
+
+
 					float outSpeed = player.Velocity.x * ropeNx + player.Velocity.y * ropeNy;
 					if (outSpeed > 0.0f) {
 						player.Velocity.y -= ropeNy * outSpeed;

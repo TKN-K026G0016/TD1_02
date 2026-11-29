@@ -126,10 +126,8 @@ bool PortalArena::Update() {
 		if (coasterStage_ && bossOutsideScreen_)
 			ExactPlayerBattle::RequestReleaseBossGrips();
 
-		//Playerの更新処理(タコ殴り中は停止させる)
-		//if (!GetIsFinishRush()) {
+		//Playerの更新処理
 		ExactPlayerBattle::Update(points, totalCount);
-		//}
 
 		const auto snap = ExactPlayerBattle::GetSnapshot();
 		// 第2ステージの背景GPが触手で引き抜かれたら、
