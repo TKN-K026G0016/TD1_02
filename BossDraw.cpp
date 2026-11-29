@@ -193,6 +193,9 @@ void Boss::Draw(const PortalArena& arena) const {
         const Vector2i point = PortalDraw::ToScreen(position_);
         const bool flip = coasterStage_ &&
             (state_ == BossState::Rush ? rushDirection_ > 0 : !stage2FacingLeft_);
+        const bool stunned = state_ == BossState::Dizzy || state_ == BossState::ArmorStun || state_ == BossState::ArmorImpact;
+        const bool attacking = state_ == BossState::Rush || state_ == BossState::Press || state_ == BossState::Shot || state_ == BossState::Toy || state_ == BossState::Stage2Special;
+        BossPartsEditor::SetMode(stunned ? 2 : attacking ? 1 : 0);
         BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, float(point.x), float(point.y),
             GetCameraZoom(), flip, [&](int link) {
                 if (link >= 0 && link <= 3) return IsArmorAttached(link);

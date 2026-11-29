@@ -24,9 +24,15 @@
 
 namespace BossPartsEditor {
     constexpr int kBossCount = 4;
-    constexpr int kMaxParts = 24;
+    constexpr int kMaxParts = 64;
     constexpr float kPi = 3.14159265359f;
 
+    // スプライトシート設定。0=通常、1=攻撃、2=スタン、3=破壊。
+    struct Clip {
+        int columns = 1, rows = 1, frames = 1;
+        float fps = 12.f;
+        bool enabled = false, loop = true;
+    };
     struct Part {
         std::string name = "新しいパーツ";
         std::string path;
@@ -40,6 +46,8 @@ namespace BossPartsEditor {
         int collisionType = 0; // 0=なし、1=固体、2=すり抜け床、3=接触ダメージ
         float colliderScale = 1.0f;
         int contactDamage = 5;
+        std::array<Clip, 4> clips{};
+        float spin = 0.f; // 秒あたりの回転角度
         int handle = -1;
         int width = 0;
         int height = 0;
@@ -50,6 +58,23 @@ namespace BossPartsEditor {
     };
     inline std::array<Profile, kBossCount> profiles{};
     inline bool initialized = false;
+    inline int previewClip = 0;
+    inline bool previewPlaying = true;
+    inline float previewTime = 0.f;
+    inline float worldTime = 0.f;
+    inline int worldMode = 0;
+    inline std::array<bool, kMaxParts> wasVisible{};
+    inline std::array<float, kMaxParts> breakTime{};
+    inline std::array<float, kMaxParts> breakX{}, breakY{};
+    inline std::array<bool, kMaxParts> breaking{};
+    inline void ResetAnimation() { worldTime = 0.f; worldMode = 0; wasVisible.fill(false); breaking.fill(false); }
+    inline void TickAnimation() { worldTime += 1.f / 60.f; for (int i = 0; i < kMaxParts; ++i) if (breaking[i]) breakTime[i] += 1.f / 60.f; }
+    inline void SetMode(int mode) { if (mode != worldMode) { worldMode = mode; worldTime = 0.f; } }
+    inline const Clip& GetClip(const Part& p, int mode) {
+        return p.clips[mode].enabled ? p.clips[mode] : p.clips[0];
+    }
+    inline int CellWidth(const Part& p, const Clip& c) { return c.enabled ? (std::max)(1, p.width / (std::max)(1, c.columns)) : p.width; }
+    inline int CellHeight(const Part& p, const Clip& c) { return c.enabled ? (std::max)(1, p.height / (std::max)(1, c.rows)) : p.height; }
     inline std::string settingsPath;
     inline std::string resourceRoot;
     inline int importCounter = 0;
@@ -130,7 +155,9 @@ namespace BossPartsEditor {
             for (const auto& p : pf.parts) {
                 f << std::quoted(p.name) << ' ' << std::quoted(p.path) << ' '
                     << p.x << ' ' << p.y << ' ' << p.scale << ' ' << p.angle << ' '
-                    << p.layer << ' ' << p.link << ' ' << int(p.visible) << ' ' << p.collisionType << ' ' << p.colliderScale << ' ' << p.contactDamage << '\n';
+                    << p.layer << ' ' << p.link << ' ' << int(p.visible) << ' ' << p.collisionType << ' ' << p.colliderScale << ' ' << p.contactDamage << ' ' << p.spin;
+                for (const auto& c : p.clips) f << ' ' << int(c.enabled) << ' ' << c.columns << ' ' << c.rows << ' ' << c.frames << ' ' << c.fps << ' ' << int(c.loop);
+                f << '\n';
             }
         }
         const bool ok = bool(f);
@@ -162,6 +189,17 @@ namespace BossPartsEditor {
                     if (!(extra >> p.collisionType >> p.colliderScale >> p.contactDamage)) {
                         p.collisionType = 0; p.colliderScale = 1.f; p.contactDamage = 5;
                     }
+                    else if (extra >> p.spin) {
+                        if (!std::isfinite(p.spin)) p.spin = 0.f;
+                        p.spin = (std::max)(-1440.f, (std::min)(1440.f, p.spin));
+                        for (auto& c : p.clips) {
+                            int clipEnabled = 0, loop = 1;
+                            Clip next;
+                            if (!(extra >> clipEnabled >> next.columns >> next.rows >> next.frames >> next.fps >> loop)) break;
+                            if (next.columns < 1 || next.columns > 64 || next.rows < 1 || next.rows > 64 || next.frames < 1 || next.frames > next.columns * next.rows || !std::isfinite(next.fps) || next.fps < 1.f || next.fps > 60.f) return false;
+                            next.enabled = clipEnabled != 0; next.loop = loop != 0; c = next;
+                        }
+                    }
                 }
                 if (p.collisionType < 0 || p.collisionType>3 ||
                     !std::isfinite(p.colliderScale) || p.colliderScale < 0.05f || p.colliderScale>2.0f ||
@@ -178,6 +216,7 @@ namespace BossPartsEditor {
             }
         }
         profiles = std::move(loaded);
+        ResetAnimation();
         std::snprintf(status, sizeof(status), "パーツ配置を再読込しました");
         return true;
     }
@@ -196,14 +235,21 @@ namespace BossPartsEditor {
         return false;
     }
     // テクスチャ四隅を回転させる。鏡像でも描画位置はずれない。
-    inline void DrawPart(const Part& p, float baseX, float baseY, float zoom, bool flipX) {
+    inline void DrawPart(const Part& p, float baseX, float baseY, float zoom, bool flipX, int mode = 0, float time = 0.f, float extraAngle = 0.f) {
         if (!p.visible || p.handle < 0 || p.width <= 0 || p.height <= 0) return;
         const float x = baseX + (flipX ? -p.x : p.x) * zoom;
         const float y = baseY - p.y * zoom;
-        const float theta = -p.angle * (kPi / 180.0f) * (flipX ? -1.0f : 1.0f);
+        const Clip& clip = GetClip(p, mode);
+        const int cols = clip.enabled ? (std::max)(1, (std::min)(clip.columns, p.width)) : 1;
+        const int rows = clip.enabled ? (std::max)(1, (std::min)(clip.rows, p.height)) : 1;
+        const int w = p.width / cols, h = p.height / rows;
+        const int count = (std::max)(1, (std::min)(clip.frames, cols * rows));
+        const double raw = clip.enabled ? double(time) * clip.fps : 0.0;
+        const int frame = clip.loop ? int(std::fmod(raw, double(count))) : int((std::min)(raw, double(count - 1)));
+        const float theta = -(p.angle + extraAngle + std::fmod(p.spin * time, 360.f)) * (kPi / 180.0f) * (flipX ? -1.0f : 1.0f);
         const float c = std::cos(theta), s = std::sin(theta);
-        const float hw = p.width * p.scale * zoom * 0.5f;
-        const float hh = p.height * p.scale * zoom * 0.5f;
+        const float hw = w * p.scale * zoom * 0.5f;
+        const float hh = h * p.scale * zoom * 0.5f;
         const float sx = flipX ? -1.f : 1.f;
         auto corner = [&](float u, float v) {
             const float px = u * sx * hw, py = v * hh;
@@ -213,7 +259,7 @@ namespace BossPartsEditor {
         const auto a = corner(-1.f, -1.f), b = corner(1.f, -1.f);
         const auto c2 = corner(-1.f, 1.f), d = corner(1.f, 1.f);
         Novice::DrawQuad(a.first, a.second, b.first, b.second, c2.first, c2.second, d.first, d.second,
-            0, 0, p.width, p.height, p.handle, 0xFFFFFFFF);
+            (frame % cols) * w, (frame / cols) * h, w, h, p.handle, 0xFFFFFFFF);
     }
     // 可視状態を呼び出し元が返す。装甲・付属品の破壊状態と表示を一致させる。
     template<class IsLinkedVisible>
@@ -235,8 +281,23 @@ namespace BossPartsEditor {
         );
         for (int i = 0;i < count;++i) {
             const Part& p = parts[order[i]];
-            if (p.link >= 0 && !isVisible(p.link)) continue;
-            DrawPart(p, screenX, screenY, cameraZoom, flipX);
+            const int index = order[i];
+            const bool shown = p.link < 0 || isVisible(p.link);
+            if (shown) {
+                breaking[index] = false;
+                DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime);
+            }
+            else {
+                if (wasVisible[index] && p.clips[3].enabled) {
+                    breaking[index] = true; breakTime[index] = 0.f;
+                    breakX[index] = screenX; breakY[index] = screenY;
+                }
+                if (breaking[index] && breakTime[index] < .65f) {
+                    const float t = breakTime[index];
+                    DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t);
+                }
+            }
+            wasVisible[index] = shown;
         }
     }
 
@@ -250,8 +311,8 @@ namespace BossPartsEditor {
             if (!p.visible || p.handle < 0 || p.collisionType == 0 ||
                 (p.link >= 0 && !isLinkedVisible(p.link))) continue;
             if (n >= capacity) break;
-            const float halfW = p.width * p.scale * p.colliderScale * .5f;
-            const float halfH = p.height * p.scale * p.colliderScale * .5f;
+            const float halfW = CellWidth(p, GetClip(p, worldMode)) * p.scale * p.colliderScale * .5f;
+            const float halfH = CellHeight(p, GetClip(p, worldMode)) * p.scale * p.colliderScale * .5f;
             const float cx = bossPosition.x + p.x, cy = bossPosition.y + p.y;
             StageCollision::Rect r;
             r.left = cx - halfW; r.right = cx + halfW;
@@ -285,7 +346,7 @@ namespace BossPartsEditor {
                 {"本体","./resources/texture/boss/form1/boss_body.png",79,111,256,256,-1,4},
                 {"目","./resources/texture/boss/form1/boss_eye.png",82,204,128,128,-1,5}
             };
-            pf.parts.clear();
+            pf.parts.clear(); ResetAnimation();
             for (const Seed& a : seeds) {
                 Part p; p.name = a.name; p.x = a.l + a.w * .5f - 256.f;
                 p.y = 256.f - a.t - a.h * .5f; p.link = a.link; p.layer = a.layer;
@@ -298,10 +359,10 @@ namespace BossPartsEditor {
             Part p; p.name = "戦闘機本体";
             const char* path = "./resources/texture/boss/form2/boss_body.png";
             if (FileExists(path)) SetImage(p, path);
-            pf.parts.clear(); pf.parts.push_back(std::move(p)); selectedPart = 0;
+            pf.parts.clear(); ResetAnimation(); pf.parts.push_back(std::move(p)); selectedPart = 0;
         }
         if (selectedBoss == 2 && ImGui::Button("第3ボスの既存素材を登録")) {
-            pf.parts.clear();
+            pf.parts.clear(); ResetAnimation();
             const char* names[] = { "雲の本体","目" };
             const char* paths[] = { "./resources/texture/boss/form3/boss_cloud.png",
                                  "./resources/texture/boss/form3/boss_eye.png" };
@@ -350,13 +411,37 @@ namespace BossPartsEditor {
             ImGui::DragFloat("倍率", &p.scale, 0.01f, 0.05f, 10.f);
             ImGui::DragFloat("回転（度）", &p.angle, 1.f, -360.f, 360.f);
             ImGui::DragInt("描画順", &p.layer, 1.f, -100, 100);
-            const char* linkLabels[] = { "常時表示","装甲0","装甲1","装甲2","装甲3",
-                                      "付属1","付属2","付属3","付属4","付属5","付属6" };
+            const char* linkLabels[] = { "常時表示","本体GP（破壊不可）","左プロペラ","中央プロペラ","右プロペラ",
+                                      "ジェット1","ジェット2","ジェット3","ジェット4","パイプ","目GP（破壊不可）" };
             int linkIndex = (p.link < 0) ? 0 : (p.link < 4 ? p.link + 1 : (p.link >= 10 && p.link <= 15 ? p.link - 5 : 0));
             if (ImGui::Combo("破壊状態と連動", &linkIndex, linkLabels, 11))
                 p.link = (linkIndex == 0 ? -1 : (linkIndex <= 4 ? linkIndex - 1 : linkIndex + 5));
+            ImGui::TextWrapped("同じネジを複数パーツに指定すると一緒に消えます。本体・目は常時表示を推奨。");
+            if (ImGui::CollapsingHeader("パーツアニメーション")) {
+                const char* modes[] = { "通常", "攻撃", "スタン", "破壊" };
+                if (ImGui::Combo("アニメーション状態", &previewClip, modes, 4)) previewTime = 0.f;
+                Clip& c = p.clips[previewClip];
+                ImGui::Checkbox("シートアニメ有効", &c.enabled);
+                ImGui::SliderInt("横コマ数", &c.columns, 1, (std::max)(1, (std::min)(64, p.width)));
+                ImGui::SliderInt("縦コマ数", &c.rows, 1, (std::max)(1, (std::min)(64, p.height)));
+                c.frames = (std::min)(c.frames, c.columns * c.rows);
+                ImGui::SliderInt("使用コマ数", &c.frames, 1, c.columns * c.rows);
+                ImGui::SliderFloat("再生FPS", &c.fps, 1.f, 60.f);
+                ImGui::Checkbox("ループ", &c.loop);
+                ImGui::DragFloat("自動回転（度/秒）", &p.spin, 1.f, -1440.f, 1440.f);
+                ImGui::Checkbox("コマ確認を再生", &previewPlaying);
+                if (ImGui::Button("先頭へ")) previewTime = 0.f;
+                if (previewPlaying) previewTime += ImGui::GetIO().DeltaTime;
+                const int total = (std::max)(1, c.frames);
+                const double raw = double(previewTime) * c.fps;
+                ImGui::Text("確認コマ: %d / %d", 1 + (c.loop ? int(std::fmod(raw, double(total))) : int((std::min)(raw, double(total - 1)))), total);
+                ImGui::TextWrapped("通常以外が無効なら通常を使用。ゲーム画面で再生を確認できます。");
+            }
+            if (ImGui::Button("このパーツを複製") && pf.parts.size() < kMaxParts) {
+                Part copy = p; copy.name += " コピー"; pf.parts.push_back(std::move(copy)); selectedPart = int(pf.parts.size()) - 1;
+            }
             if (ImGui::Button("このパーツを削除")) {
-                pf.parts.erase(pf.parts.begin() + selectedPart);selectedPart = -1;
+                pf.parts.erase(pf.parts.begin() + selectedPart); ResetAnimation();selectedPart = -1;
             }
         }
         else {

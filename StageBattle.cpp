@@ -43,6 +43,7 @@ StageBattleInternal::BattleContext StageBattleInternal::battleContext;
 using namespace StageBattleInternal;
 
 void StageBattle::Reset(StageId stage) {
+    BossPartsEditor::ResetAnimation();
     GameHudEditor::SelectAndReset(int(stage));
     CameraBackgroundTuning::SelectStage(int(stage));
     battleContext.arena.Initialize();
@@ -123,6 +124,7 @@ static void SyncBossGripTargets(bool bossOffscreen) {
 void StageBattle::Update(const char* liveKeys) {
     if (GetIsHitStop()) return;
 
+    BossPartsEditor::TickAnimation();
     const bool f8Now = liveKeys[DIK_F8] != 0;
     if (f8Now && !battleContext.f8Prev) {
         PlayerTuning::Load(PlayerTuningFilePath().c_str());
