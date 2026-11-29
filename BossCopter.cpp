@@ -248,9 +248,16 @@ void Boss::UpdateToy() {
     const float pi = 3.14159265f;
     const float t = Clamp(stateFrame_ / static_cast<float>(battleSettings_.yoyoDuration), 0.0f, 1.0f);
     const float extend = std::sin(pi * t);
-    const float baseY = position_.y - 20.0f;
-    toyPosition_.x = position_.x + toyDirection_ * (47.0f + extend * battleSettings_.yoyoRange);
-    toyPosition_.y = baseY + (toyAimY_ - baseY) * extend +
+
+    // ボス中心(47.0f, -20.0f)ではなく、射出時のアーム先端オフセットから伸ばす
+
+    const float startX = position_.x + toyLaunchOffset_.x;
+    const float startY = position_.y + toyLaunchOffset_.y;
+
+
+
+    toyPosition_.x = startX + toyDirection_ * (extend * battleSettings_.yoyoRange);
+    toyPosition_.y = startY + (toyAimY_ - startY) * extend +
         BossStage1::kYoYoHeightWave * std::sin(2.0f * pi * t) * extend;
     if (stateFrame_ >= battleSettings_.yoyoDuration) ChangeState(BossState::Idle);
 }

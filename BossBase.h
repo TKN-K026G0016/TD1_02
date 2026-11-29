@@ -9,6 +9,8 @@
 #include "BossBattleSettings.h"
 #include "PortalArena.h"
 
+#include "Tool.h"
+
 // 第1ステージの行動AI。本体・プロペラ・ジェット・パイプ・目を分割画像で描画する。
 // StageがBossの実体を所有し、Player座標への読み取り専用ポインタを渡す。
 enum class BossState { 
@@ -232,14 +234,28 @@ private:
 	float pressTargetX_ = 0.0f, pressFallSpeed_ = 0.0f;
 	Vector2 pressReturnStart_ = {}, pressReturnDestination_ = {};
 
+
+	//アーム
+	bool armIsAlive_ = false;
+	bool armOpen_ = false;
+	Vector2 armPosition_ = {};
+	Vector2 armTargetOffset_ = {};
+	float armEasingT_ = 0.0f;
+
+	void UpdateArm(void);
+
 	// コマ・ヨーヨーを共通の物理オブジェクト一個で表現する。
 	Vector2 toyPosition_ = {}, toyVelocity_ = {};
+	//コマ・ヨーヨーの待機座標
+	Vector2 toyReadyOffset_ = {70, 0};
+	Vector2 toyLaunchOffset_ = {};
 	int toyDirection_ = -1;
 	float toyAimY_ = 150.0f; // ヨーヨーが狙う高さ（攻撃開始時に固定）
 	bool toyHasHitPlayer_ = false;
 	bool topLanded_ = false;
 	int topWallHits_ = 0;
 	int topElapsed_ = 0;
+
 
 
 	void UpdateFlight();

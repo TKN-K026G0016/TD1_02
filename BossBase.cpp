@@ -88,6 +88,18 @@ static DataReturn dataReturn;
 
 #pragma endregion
 
+#pragma region データ: Arm
+
+struct DataArm {
+    Vector2 basicTargetOffset = { 160, -200 };
+
+    float armEasingSpeed_ = 0.01f;
+    EasingMode armEasingMode = EasingMode::EaseInOut;
+};
+static constexpr DataArm dataArm;
+
+#pragma endregion
+
 // オブジェクトを使い始めるときに値を初期状態へ戻す。リトライ時にも重要。
 void Boss::Initialize(Vector2 spawnPos) {
     position_ = flightDestination_ = spawnPos;
@@ -127,6 +139,11 @@ void Boss::Initialize(Vector2 spawnPos) {
     for (auto& b : bullets_) b = {};
     visual_.Initialize(spawnPos, BossStage1::kFloorY);
     ChangeState(BossState::Idle);
+
+    //アーム関係のリセット
+    armIsAlive_ = false;
+    armOpen_ = false;
+    armEasingT_ = 0.0f;
 
     LoadTexture();
 
@@ -284,6 +301,10 @@ void Boss::ChangeState(BossState next) {
         flightTimer_ = 0;
         visual_.SetMode(BossVfxMode::Idle);
         break;
+
+        //===================
+        // 呼び動作初期処理
+        //===================
     case BossState::Warning:
         // プレス予兆は最初に標的を決め、攻撃直前には追尾しない。
         pressTargetX_ = (targetPosition_ ? targetPosition_->x : position_.x) + BossCombatEditor::values.startOffsetX[int(BossAttack::Press)];
@@ -299,6 +320,10 @@ void Boss::ChangeState(BossState next) {
             if (flybyStyle_ == 1) rushTargetY_ += Stage2Tuning::values.flybyArcHeight * 0.75f;
             flybyStartY_ = rushTargetY_;
         }
+
+        //===================
+        // 突進攻撃
+        //===================
         if (nextAttack_ == BossAttack::Rush) {
             wireUsedDuringRush_ = false;
             rushHitPlayer_ = false;
@@ -319,6 +344,47 @@ void Boss::ChangeState(BossState next) {
                     : BossStage1::kArenaLeft + halfWidth;
             }
         }
+
+        //===================
+        // ヨーヨーorコマ
+        //===================
+        if (nextAttack_ == BossAttack::Top || nextAttack_ == BossAttack::YoYo) {
+            armIsAlive_ = true;
+            armOpen_ = true;
+            armPosition_ = position_;
+            armEasingT_ = 0.0f;
+
+            //射出方向のチェック
+            if (targetPosition_ == nullptr) return;
+            float playerX = targetPosition_->x;
+            //ターゲットが右にいたら
+            if (position_.x <= playerX) {
+                armTargetOffset_ = { dataArm.basicTargetOffset.x,  dataArm.basicTargetOffset.y };
+                toyDirection_ = 1;
+            }
+            //左にいたら
+            else {
+                armTargetOffset_ = { -dataArm.basicTargetOffset.x,  dataArm.basicTargetOffset.y };
+                toyDirection_ = -1;
+            }
+
+            // コマ攻撃で壁が近すぎる場合は広い方へ反転させる
+            if (nextAttack_ == BossAttack::Top) {
+                if ((toyDirection_ < 0 && position_.x - (kTopFloorLeft + kTopVisibleHalfWidth) < 300.0f) ||
+                    (toyDirection_ > 0 && (kTopFloorRight - kTopVisibleHalfWidth) - position_.x < 300.0f)) {
+                    toyDirection_ = -toyDirection_;
+                    armTargetOffset_.x = -armTargetOffset_.x;
+                }
+            }
+            //toyAimY_ = Clamp(targetPos.y,
+            //    BossStage1::kFloorY + 75.0f, PortalConfig::kWorldCeiling - 60.0f);
+
+            // 最初はアームと同じ位置に玩具を置く
+            toyPosition_ = armPosition_;
+
+        }
+        
+
         visual_.SetMode(BossVfxMode::Warning);
         break;
     case BossState::Rush:
@@ -356,6 +422,12 @@ void Boss::ChangeState(BossState next) {
     case BossState::ArmorStun:
         //mashCount_ = 0; // 毎回の連打タイムでリセット
         //visual_.SetMode(BossVfxMode::Recovery);
+
+        //アーム関係のリセット
+        armIsAlive_ = false;
+        armOpen_ = false;
+        armEasingT_ = 0.0f;
+
         break;
 
     case BossState::BeHittedFinsihRush: {
@@ -422,31 +494,39 @@ void Boss::ChangeState(BossState next) {
         ChangePressPhase(PressPhase::Align);
         break;
     case BossState::Shot: visual_.SetMode(BossVfxMode::Shot); break;
-    case BossState::Toy:
+
+
+    case BossState::Toy: {
         visual_.SetMode(BossVfxMode::Shot);
-        // ヨーヨーは構えた瞬間のプレイヤーの高さを狙う。
-        // 床にいる相手にも届き、空中なら高く伸びる。途中で追尾しない。
+
+        // ヨーヨーの狙いY座標はWarning開始時に決めておくか、ここで固定
         toyAimY_ = Clamp(targetPosition_ ? targetPosition_->y : position_.y,
             BossStage1::kFloorY + 75.0f, PortalConfig::kWorldCeiling - 60.0f);
-        toyDirection_ = (targetPosition_ && targetPosition_->x > position_.x) ? 1 : -1;
-        if (nextAttack_ == BossAttack::Top) {
-            // 壁に近い場合は、広い方へ投げて十分な走行距離を確保する。
-            if ((toyDirection_ < 0 && position_.x - (kTopFloorLeft + kTopVisibleHalfWidth) < 300.0f) ||
-                (toyDirection_ > 0 && (kTopFloorRight - kTopVisibleHalfWidth) - position_.x < 300.0f))
-                toyDirection_ = -toyDirection_;
-        }
-        toyPosition_ = { position_.x + toyDirection_ * 47.0f + BossCombatEditor::values.startOffsetX[int(nextAttack_)],
-            position_.y - 20.0f + BossCombatEditor::values.startOffsetY[int(nextAttack_)] };
-        toyVelocity_ = { toyDirection_ * (nextAttack_ == BossAttack::Top ? battleSettings_.topInitialSpeed : 14.5f),3.0f };
+
+        // Warning中にアームの先に構えていた座標(toyPosition_)をそのまま発射地点にする
+        // ※toyDirection_ も Warning 時に決定済みのものをそのまま使う
+        toyPosition_.x += BossCombatEditor::values.startOffsetX[int(nextAttack_)];
+        toyPosition_.y += BossCombatEditor::values.startOffsetY[int(nextAttack_)];
+
+        // ヨーヨー軌道計算用に、発射瞬間のボス本体からの相対位置を保存
+
+        toyLaunchOffset_ = { toyPosition_.x - position_.x, toyPosition_.y - position_.y };
+
+        toyVelocity_ = { toyDirection_ * (nextAttack_ == BossAttack::Top ? battleSettings_.topInitialSpeed : 14.5f), 3.0f };
         toyHasHitPlayer_ = false;
         topLanded_ = false;
         topWallHits_ = 0;
         topElapsed_ = 0;
-        if (nextAttack_ == BossAttack::Top)
+
+        if (nextAttack_ == BossAttack::Top) {
             toyPosition_.x = Clamp(toyPosition_.x, kTopFloorLeft + kTopVisibleHalfWidth,
                 kTopFloorRight - kTopVisibleHalfWidth);
+        }
+
         ShakeCamera(2.5f, 4); // 手から放り投げる反動
         break;
+    }
+
     case BossState::Defeated:
         for (auto& b : bullets_) b.active = false;
         visual_.SetMode(BossVfxMode::Recovery);
@@ -712,6 +792,31 @@ void Boss::UpdateFlight() {
     else UpdateFlightStage1();
 }
 
+/// <summary>
+/// アームの移動処理
+/// </summary>
+void Boss::UpdateArm(void) {
+    if (!armIsAlive_) return;
+
+    if (armOpen_) {
+        armEasingT_ += dataArm.armEasingSpeed_;
+        if (armEasingT_ >= 1.0f) {
+            armEasingT_ = 1.0f;
+        }
+
+    }
+    else {
+        armEasingT_ -= dataArm.armEasingSpeed_;
+        if (armEasingT_ <= 0.0f) {
+            armEasingT_ = 0.0f;
+            armIsAlive_ = false;
+        }
+    }
+
+    float easedT = CreateEasedT(armEasingT_, dataArm.armEasingMode);
+    armPosition_ = UpdateValueByEasing(position_, AddVector2(position_, armTargetOffset_), easedT);
+}
+
 void Boss::Update() {
     if (hitCooldown_ > 0) --hitCooldown_;
     if (spinCounterCooldown_ > 0) --spinCounterCooldown_;
@@ -732,6 +837,10 @@ void Boss::Update() {
         visual_.Update(position_);
         return;
     }
+
+
+    UpdateArm();
+
     ++stateFrame_;
     // 【注目】【状態別の開始処理】新状態になった瞬間に目標固定・弾消去・カメラ演出等を行う。
     switch (state_) {
@@ -754,6 +863,10 @@ void Boss::Update() {
         }
         break;
     }
+
+    //==================
+    // 予備動作処理
+    //==================
     case BossState::Warning: {
         // 技ごとに予兆時間を変える。種類は今までの5つを維持。
         int durationFrames = BossStage1::kWarningFrames;
@@ -761,7 +874,24 @@ void Boss::Update() {
         case BossAttack::Rush: durationFrames = battleSettings_.rushWarning;break;
         case BossAttack::Press:durationFrames = battleSettings_.pressWarning;break;
         case BossAttack::Shot: durationFrames = battleSettings_.shotWarning;break;
-        case BossAttack::Top:case BossAttack::YoYo:durationFrames = battleSettings_.toyWarning;break;
+
+
+        //==================
+        // コマとヨーヨー
+        //==================
+        case BossAttack::Top:case BossAttack::YoYo: {
+
+            //ヨーヨーとコマをアームの先に合わせる
+            if (toyDirection_ == 1) {
+                toyPosition_ = { armPosition_.x + toyReadyOffset_.x, armPosition_.y + toyReadyOffset_.y };
+            } else {
+                toyPosition_ = { armPosition_.x - toyReadyOffset_.x, armPosition_.y + toyReadyOffset_.y };
+            }
+
+            //呼び動作の時間
+            durationFrames = battleSettings_.toyWarning;
+            break;
+        }
         }
         const float duration = static_cast<float>(coasterStage_ && nextAttack_ == BossAttack::Rush ? 60 :
             (IsEnraged() ? durationFrames * 3 / 4 : durationFrames));
@@ -809,12 +939,27 @@ void Boss::Update() {
             readyToRush = Abs(position_.x - startX) <= 0.5f &&
                 Abs(position_.y - rushTargetY_) <= 0.5f;
         }
+
+        //==================
+        // 呼び動作処理
+        //==================
         if (stateFrame_ >= duration && readyToRush) {
             switch (nextAttack_) {
-            case BossAttack::Press: ChangeState(BossState::Press); break;
-            case BossAttack::Shot: ChangeState(BossState::Shot); break;
-            case BossAttack::Rush: ChangeState(BossState::Rush); break;
-            case BossAttack::Top: case BossAttack::YoYo: ChangeState(BossState::Toy); break;
+            case BossAttack::Press: 
+                ChangeState(BossState::Press); 
+                break;
+            case BossAttack::Shot: 
+                ChangeState(BossState::Shot);
+                break;
+            case BossAttack::Rush: 
+                ChangeState(BossState::Rush); 
+                break;
+            case BossAttack::Top: case BossAttack::YoYo: 
+                if (armEasingT_ >= 1.0f) {
+                    armOpen_ = false;
+                    ChangeState(BossState::Toy);
+                }
+                break;
             }
         }
         break;
