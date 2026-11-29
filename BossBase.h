@@ -120,6 +120,8 @@ public:
 	void NoteWireMotion(bool usingWire); // プレイヤーのワイヤー使用をAIへ報告
 	Vector2 GetPosition() const { return position_; }
 
+	void DamageByFinishRash(void);
+
 	//Vector2 GetCoreHitPoint() const { return { position_.x + battleSettings_.coreOffset.x,position_.y + battleSettings_.coreOffset.y }; }
 	//float GetCoreHitRadius() const { return battleSettings_.coreRadius; }
 

@@ -1,5 +1,8 @@
 #pragma once
 #include "Vector2.h"
+
+class Boss;
+
 namespace ExactPlayerBattle {
     struct Snapshot {
         Vector2 position = { 420,128 }; Vector2 velocity = {}; bool gripping = false; bool pulling = false; int gripIndex = -1; int peeledStake = -1;
@@ -12,6 +15,13 @@ namespace ExactPlayerBattle {
     void SetMovingAnchorCount(int count);
     void RequestReleaseBossGrips();
     void RequestReleaseAllGrips();
+
+    void SetBoss(Boss* boss);
+    void SetIsFinishRush(bool enable);
+    bool GetIsFinishRush();
+    void SetFinishRushTarget(Vector2 targetPos);
+    Vector2 GetFinishRushTarget();
+
     int BossAnchorStart();
     void Reset();
     void SetAlternate(bool alternate);

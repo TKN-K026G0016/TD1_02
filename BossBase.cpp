@@ -126,6 +126,8 @@ void Boss::Initialize(Vector2 spawnPos) {
     ChangeState(BossState::Idle);
 
     LoadTexture();
+
+    ExactPlayerBattle::SetBoss(this);
 }
 // ボスが狙うプレイヤー位置の参照先を保存する。ポインタ先の寿命に注意。
 void Boss::SetTarget(const Vector2* playerPosition) { targetPosition_ = playerPosition; }
@@ -586,6 +588,7 @@ bool Boss::TakeDamage(int amount, bool isGrappleHit, bool isSpinHit, bool fromWi
 void Boss::StartFinishRush() {
     if (state_ != BossState::ArmorStun) return;
 
+    ExactPlayerBattle::SetIsFinishRush(true);
     ChangeState(BossState::BeHittedFinsihRush);
 }
 
@@ -871,22 +874,19 @@ void Boss::Update() {
         //GPから触手を離させる
         //ExactPlayerBattle::RequestReleaseAllGrips();
 
-        //一定間隔でダメージ
-        if ((stateFrame_ % dataFinishRush.damageInterval) == 0) {
-            dataFinishRush.totalDamage += dataFinishRush.damage;
+        //ラッシュ演出の触手のtargetPosを更新
+        ExactPlayerBattle::SetFinishRushTarget(position_);
 
-            if (hp_ - dataFinishRush.damage >= 0) {
-                hp_ -= dataFinishRush.damage;
+        ////一定間隔でダメージ
+        //if ((stateFrame_ % dataFinishRush.damageInterval) == 0) {
 
-                ShakeCamera(dataFinishRush.shakeCameraPow, dataFinishRush.shakeCameraTime);
-
-            } else {
-                hp_ = 0;
-            }
-        }
+        //}
 
         //一定ダメージで次の処理へ
         if (dataFinishRush.totalDamage >= dataFinishRush.totalDamageLimit) {
+
+            ExactPlayerBattle::SetIsFinishRush(false);
+
             //削り切ったらクリア処理へ
             if (hp_ <= 0) {
                 ChangeState(BossState::Defeated);
@@ -991,3 +991,21 @@ void Boss::Update() {
 }
 // 現在の状態を画面に表示する。基本的にゲームの座標やHPは変えない。
 
+/// <summary>
+/// タコ殴りラッシュでのダメージ処理
+/// </summary>
+/// <param name=""></param>
+void Boss:: DamageByFinishRash(void) {
+    if (state_ != BossState::BeHittedFinsihRush) return;
+
+    dataFinishRush.totalDamage += dataFinishRush.damage;
+
+    if (hp_ - dataFinishRush.damage >= 0) {
+        hp_ -= dataFinishRush.damage;
+
+        ShakeCamera(dataFinishRush.shakeCameraPow, dataFinishRush.shakeCameraTime);
+
+    } else {
+        hp_ = 0;
+    }
+}
