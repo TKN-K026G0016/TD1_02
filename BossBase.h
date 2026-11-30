@@ -13,19 +13,19 @@
 
 // 第1ステージの行動AI。本体・プロペラ・ジェット・パイプ・目を分割画像で描画する。
 // StageがBossの実体を所有し、Player座標への読み取り専用ポインタを渡す。
-enum class BossState { 
-	Idle, 
-	Warning, 
-	Rush, 
-	Recovery, 
-	Dizzy, 
+enum class BossState {
+	Idle,
+	Warning,
+	Rush,
+	Recovery,
+	Dizzy,
 	ArmorCurl,
 	//ダウン時の墜落
-	ArmorFalling, 
+	ArmorFalling,
 	//ダウン時の着地
-	ArmorImpact, 
+	ArmorImpact,
 	//ダウン中
-	ArmorStun, 
+	ArmorStun,
 
 	//タコ殴りラッシュ中の処理
 	BeHittedFinsihRush,
@@ -35,12 +35,12 @@ enum class BossState {
 	Return,
 
 	WakeBlast,
-	Press, 
-	Shot, 
-	Toy, 
-	ScrewRepair, 
-	Stage2Special, 
-	Defeated 
+	Press,
+	Shot,
+	Toy,
+	ScrewRepair,
+	Stage2Special,
+	Defeated
 };
 enum class BossAttack { Press, Shot, Rush, Top, YoYo };
 
@@ -49,6 +49,7 @@ public:
 	static constexpr int kMaxHp = BossStage1::kMaxHp;
 	static constexpr float kHitRadius = BossStage1::kBossHitRadius; // 大きくした本体に合わせた円判定
 	void Initialize(Vector2 spawnPos);
+	void ApplyPeelProfile();
 	// ゲーム起動時/F8リロード時にエディターで調整した5技とフック位置を反映。
 // エディターで保存した戦闘設定を、このオブジェクトへ反映する。
 	void SetBattleSettings(const BossBattleSettings& config) {
@@ -251,7 +252,7 @@ private:
 	// コマ・ヨーヨーを共通の物理オブジェクト一個で表現する。
 	Vector2 toyPosition_ = {}, toyVelocity_ = {};
 	//コマ・ヨーヨーの待機座標
-	Vector2 toyReadyOffset_ = {70, 0};
+	Vector2 toyReadyOffset_ = { 70, 0 };
 	Vector2 toyLaunchOffset_ = {};
 	int toyDirection_ = -1;
 	float toyAimY_ = 150.0f; // ヨーヨーが狙う高さ（攻撃開始時に固定）

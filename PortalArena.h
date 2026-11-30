@@ -11,14 +11,17 @@
 class PortalArena {
 public:
     void Initialize();
+    void ConfigureForm4(const Vector2* anchors);
+    void RemoveForm4Grip(int index);
     // エディターが配置した杭をゲームに反映する。リロード時も使用。
     void SetBattleSettings(const BossBattleSettings& settings);
-    void SetCoasterStage(bool active) { coasterStage_ = active; }
+    void SetCoasterStage(bool active) { coasterStage_ = active; armorTension_.SetForm(active ? 1 : 0); }
     void SetBossOutsideScreen(bool outside) { bossOutsideScreen_ = outside; }
     void UpdateStage2(Vector2 bossPosition, int bossHp, int bossMaxHp, int specialMode, int specialFrame);
     int Stage2HitPlayer(Vector2 player, Vector2* source);
     bool Stage2CounterReady() const { return stage2_.CanCounter() && stage2_.Loosen() >= 100.0f; }
     bool ConsumeStage2Counter() { return stage2_.ConsumeLoosen(); }
+    float GetScrewLoose(int index) const { return armorTension_.Loosen(index); }
     float GetPartLoosen(int index) const { return armorTension_.Loosen(index); }
     void NotifyArmorPeeled(int index) { armorTension_.OnPartPeeled(index); }
     bool Update(); // Rでリスタートするとtrue
@@ -31,8 +34,6 @@ public:
     void TestStage2Cutter() { stage2_.TestCutter(); }
     int MostLooseScrew(float* loosenValue = nullptr) const;
     void TightenScrew(int index, float perFrame);
-    float GetScrewLoose(int index) const;
-
     Vector2 GetScrewWorldPosition(int index) const;
     bool ScrewExists(int index) const;
     PortalPlayer& GetPlayer() { return player_; }
@@ -62,6 +63,8 @@ private:
     // 【回避用杭】上方向に登るのではなく、突進から逃げる複数の選択肢。
     // 地上から届きやすい左寄りと、連続グラップルしやすい右寄りに配置。
     Vector2 anchors_[kMaxAnchors] = { {155,320},{450,530},{780,360},{1090,530},{270,590},{1180,300} };
+    bool form4_ = false;
+    bool removedForm4_[kMaxAnchors] = {};
     bool coasterStage_ = false;
     bool bossOutsideScreen_ = false;
     bool connected_ = false;
@@ -76,6 +79,7 @@ private:
     // ボスのネジGPはこの配列で管理しない。
     int movingGpRespawnAt_[kMaxAnchors] = {};
     bool MovingGpAvailable(int index) const {
+        if (form4_) return index >= 0 && index < kMaxAnchors && !removedForm4_[index];
         return !coasterStage_ || index < 0 || index >= kMaxAnchors ||
             frame_ >= movingGpRespawnAt_[index];
     }

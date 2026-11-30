@@ -18,3 +18,5 @@ void PunchCamera(float zoomAmount, int frames);
 
 // 【スタン連打演出】倍率と注視点だけ変える。追加描画なし。通常は自動で1倍へ復帰。
 void SetBossMashCamera(bool enabled, float bossX, float bossY);
+
+void SetLargeArenaCamera(bool enabled, float x = 640.0f, float y = 360.0f);

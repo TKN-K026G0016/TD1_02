@@ -219,6 +219,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Stage.cpp" />
     <ClCompile Include="Stage1.cpp" />
     <ClCompile Include="Stage2.cpp" />
+    <ClCompile Include="Stage4.cpp" />
     <ClCompile Include="StageBattle.cpp" />
     <ClCompile Include="StageBattleDraw.cpp" />
     <ClCompile Include="StageBattleEditor.cpp" />
@@ -290,6 +291,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="MiniUnityEditor.h" />
     <ClInclude Include="MovingPlatform.h" />
     <ClInclude Include="Pause.h" />
+    <ClInclude Include="PeelEditorSettings.h" />
     <ClInclude Include="Play.h" />
     <ClInclude Include="PlayerTuning.h" />
     <ClInclude Include="PortalConfig.h" />
@@ -307,6 +309,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Stage2.h" />
     <ClInclude Include="Stage2Gimmicks.h" />
     <ClInclude Include="Stage2Tuning.h" />
+    <ClInclude Include="Stage4.h" />
     <ClInclude Include="StageBattle.h" />
     <ClInclude Include="StageBattleContext.h" />
     <ClInclude Include="StageBattleDraw.h" />

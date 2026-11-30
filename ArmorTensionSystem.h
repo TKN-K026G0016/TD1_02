@@ -1,5 +1,6 @@
 #pragma once
 #include "ExactPlayerBattle.h"
+#include "PeelEditorSettings.h"
 #include "BossCombatEditorSettings.h"
 #include <cmath>
 
@@ -12,6 +13,7 @@ public:
     static constexpr int kMaxParts = 16;
     static constexpr float kBaseRequiredTension = 400.0f;
     static constexpr float kLowestRequiredTension = 160.0f;
+    void SetForm(int form) { form_ = form; }
     void Reset() {
         for (int i = 0;i < kMaxParts;++i) loosen_[i] = 0.0f;
         displayTarget_ = -1; lastGap_ = 0.0f; resultFrames_ = 0; success_ = false;
@@ -47,7 +49,7 @@ public:
                 //===================
                 //ゆるみ度が上昇する処理
                 //===================
-                loosen_[part] = Clamp01(loosen_[part] + gain);
+                loosen_[part] = Clamp01(loosen_[part] + gain / PeelEditor::Resistance(form_, part));
                 displayTarget_ = part;
                 hitCooldown_[part] = tuning.hitCooldownFrames;
                 //エフェクト生成
@@ -77,8 +79,8 @@ public:
         // yankTarget はプレイヤー側で「背景GPの巻き取り中、ボス側の
         // 触手が限界まで張った瞬間」にのみ発行される。
         // 接続だけでは剥がれず、張力を発生させる必要がある。
-        if (BossCombatEditor::values.twoGripPeelEnabled 
-            && snap.yankTarget >= fixedCount && target > 0 && target < partCount - 1 && target < kMaxParts 
+        if (BossCombatEditor::values.twoGripPeelEnabled
+            && snap.yankTarget >= fixedCount && target > 0 && target < partCount - 1 && target < kMaxParts
             && gripPoints && snap.yankTarget < gripPointCount) {
             displayTarget_ = target;
             lastGap_ = snap.yankGap;
@@ -89,13 +91,13 @@ public:
             //===================
             //引き剝がしでの破壊処理
             //===================
-            if (enough) { 
+            if (enough) {
                 //Effect生成
                 Vector2 screwPosition = gripPoints[snap.yankTarget];
                 CreatePeelOffEffect(screwPosition, TypeDrawEffect::Obj);
                 CreatePeelOffBackground();
-                
-                return target; 
+
+                return target;
             }
         }
         return -1;
@@ -104,8 +106,8 @@ public:
         return index >= 0 && index < kMaxParts ? loosen_[index] : 0.0f;
     }
     float RequiredTension(int index) const {
-        return BossCombatEditor::values.requiredTensionFull -
-            (BossCombatEditor::values.requiredTensionFull - BossCombatEditor::values.requiredTensionLoose) * Loosen(index);
+        return (BossCombatEditor::values.requiredTensionFull -
+            (BossCombatEditor::values.requiredTensionFull - BossCombatEditor::values.requiredTensionLoose) * Loosen(index)) * PeelEditor::Resistance(form_, index);
     }
     // AIが巻き直しを行う。緩み度を減らす（0%で完全に締まった状態）。
     void Tighten(int index, float amount) {
@@ -130,6 +132,7 @@ public:
         if (index >= 0 && index < kMaxParts) loosen_[index] = 0.0f;
     }
 private:
+    int form_ = 0;
     static float Clamp01(float a) { return a < 0 ? 0 : (a > 1 ? 1 : a); }
     float loosen_[kMaxParts] = {};
     int previousGrip_[2] = { -1, -1 };
