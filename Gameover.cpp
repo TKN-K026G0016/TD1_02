@@ -7,6 +7,8 @@
 #include <Novice.h>
 #include <cmath>
 #include <string>
+#include "PortalDraw.h"
+#include "Camera.h"
 
 namespace {
 
@@ -97,8 +99,9 @@ void UpdateGameOver(void) {
 	if (frame == 0) {
 		StartVibration(1.0f, 55);
 		const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
-		originX = snap.position.x;
-		originY = 720.0f - snap.position.y + kOrbOffsetY;
+		const Vector2i screen = PortalDraw::ToScreen(snap.position);
+		originX = static_cast<float>(screen.x);
+		originY = static_cast<float>(screen.y) + kOrbOffsetY * GetCameraZoom();
 	}
 
 	// 固めている間だけプレイヤーを揺らす(最後は静かに止まる)

@@ -12,6 +12,7 @@
 #include "ExactPlayerBattle.h"
 #include <Novice.h>
 #include <dinput.h>
+#include "GameOver.h"
 
 namespace {
     StageId currentStage = StageId::Copter;
@@ -27,6 +28,7 @@ void ResetStageBattle(StageId stage) {
     RenderCamera::SelectStage(int(stage));
     CameraBackgroundTuning::SelectStage(int(stage));
     SetBossMashCamera(false, 640, 360);
+    InitGameOver();
     ExactPlayerBattle::SetLargeArena(stage == StageId::Form4);
     SetLargeArenaCamera(stage == StageId::Form4);
     switch (currentStage) {
