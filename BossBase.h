@@ -342,7 +342,12 @@ private:
 
 #pragma region 関数: Form2
 	void UpdateFlightStage2(); // 予兆・攻撃以外の空中移動
+
 	void DecideHoveringSide();//画面内に降りる際の居座る位置決定
+	void MoveFrameInHovering(); //画面外から降りてくる処理
+	bool MoveFrameOutHovering(); //画面外に飛んでいく処理(飛んでいき終わったかを返す)
+	void ResetHoveringEasingT();
+
 	void ChooseAttackStage2();
 
 	void UpdatePressStage2();

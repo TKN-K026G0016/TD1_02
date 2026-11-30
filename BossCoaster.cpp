@@ -45,7 +45,15 @@ struct DataHovering {
     //入ってくる際のイージングモード
     EasingMode frameInEasingMode = EasingMode::EaseOutBack;
     //出ていく際のイージングモード
-    EasingMode frameInEasingMode = EasingMode::EaseInBack;
+    EasingMode frameOutEasingMode = EasingMode::EaseInBack;
+
+    //揺れの進行度
+    float waveTheta = 0.0f;
+    //揺れの速度
+    float waveSpeed = ToFloat(M_PI) / 60.0f;
+    //待機中の振れ幅
+    float waveAmptitude = 1.0f;
+
 };
 static DataHovering dataHovering;
 
@@ -158,41 +166,98 @@ void Boss::UpdatePressStage2() {
 /// </summary>
 /// <param name=""></param>
 void Boss::DecideHoveringSide(void) {
-    dataHovering.hoveringEasingT = 0.0f;
+    //EasingTのリセット
+    ResetHoveringEasingT();
 
     dataHovering.hoveringSide = static_cast<HoveringSide>(GetRand(0, 1));
 
 }
 
-#pragma endregion
+/// <summary>
+/// 画面外から侵入する処理(DecideHoveringSideも呼ぼう)
+/// </summary>
+void Boss::MoveFrameInHovering(void) {
+    dataHovering.hoveringEasingT += dataHovering.easingSpeed;
+
+    //終了したら通常移動にする
+    if (dataHovering.hoveringEasingT >= 1.0f) {
+        dataHovering.hoveringEasingT = 1.0f;
+        ChangeState(BossState::Idle);
+    }
+
+    //座標移動
+    float easedT = CreateEasedT(dataHovering.hoveringEasingT, dataHovering.frameInEasingMode);
+    position_ = UpdateValueByEasing(dataHovering.standbyPos[ToInt(dataHovering.hoveringSide)], dataHovering.hoveringPos[ToInt(dataHovering.hoveringSide)], easedT);
+}
+
+/// <summary>
+/// 画面外に飛んでいく処理(リセット処理も一緒にしよう)
+/// </summary>
+/// <returns>移動が終了したか</returns>
+bool Boss::MoveFrameOutHovering(void) {
+    dataHovering.hoveringEasingT += dataHovering.easingSpeed;
+
+    //終了したら通常移動にする
+    if (dataHovering.hoveringEasingT >= 1.0f) {
+        dataHovering.hoveringEasingT = 1.0f;
+
+        return true;
+    }
+
+    //座標移動
+    float easedT = CreateEasedT(dataHovering.hoveringEasingT, dataHovering.frameOutEasingMode);
+    position_ = UpdateValueByEasing(dataHovering.hoveringPos[ToInt(dataHovering.hoveringSide)], dataHovering.standbyPos[ToInt(dataHovering.hoveringSide)], easedT);
+
+    return false;
+}
+
+/// <summary>
+/// EasingTのリセット
+/// </summary>
+/// <param name=""></param>
+void Boss::ResetHoveringEasingT(void) {
+    dataHovering.hoveringEasingT = 0.0f;
+}
 
 /// <summary>
 /// 移動処理
 /// </summary>
 void Boss::UpdateFlightStage2() {
-    // Fighter-like patrol: long lateral passes with gradual banking,
-    // rather than small random hovering movements. No teleporting.
-    if (--flightTimer_ <= 0 ||
-        Abs(flightDestination_.x - position_.x) < 35.0f) {
-        const bool toRight = position_.x < 640.0f;
-        flightDestination_ = { toRight ? 1070.0f : 210.0f,
-            390.0f + static_cast<float>((attackCount_ % 3) - 1) * 65.0f };
-        flightTimer_ = 110;
-    }
-    const float dx = flightDestination_.x - position_.x;
-    const float dy = flightDestination_.y - position_.y;
-    const float desiredX = Clamp(dx * 0.085f, -12.0f, 12.0f);
-    const float desiredY = Clamp(dy * 0.052f, -4.0f, 4.0f);
-    flightVelocity_.x += (desiredX - flightVelocity_.x) * 0.065f;
-    flightVelocity_.y += (desiredY - flightVelocity_.y) * 0.055f;
-    // 画面外への突進後は、毎フレーム移動して画面内へ再進入する。
-    // Clampで突然150/1130へワープさせない。
-    // 画面外からの帰還中も座標を突然クランプしない（不自然なワープの原因）。
-    position_.x += flightVelocity_.x;
-    position_.y += flightVelocity_.y;
-    if (Abs(flightVelocity_.x) > 0.6f)
-        stage2FacingLeft_ = flightVelocity_.x < 0.0f;
+
+    //ゆっくり揺れる処理
+    dataHovering.waveTheta += dataHovering.waveSpeed;
+    position_.y += sinf(dataHovering.waveTheta) * dataHovering.waveAmptitude;
+
+#pragma region グルグル動く処理(只今ストップ中)
+    //// Fighter-like patrol: long lateral passes with gradual banking,
+    //// rather than small random hovering movements. No teleporting.
+    //if (--flightTimer_ <= 0 ||
+    //    Abs(flightDestination_.x - position_.x) < 35.0f) {
+    //    const bool toRight = position_.x < 640.0f;
+    //    flightDestination_ = { toRight ? 1070.0f : 210.0f,
+    //        390.0f + static_cast<float>((attackCount_ % 3) - 1) * 65.0f };
+    //    flightTimer_ = 110;
+    //}
+    //const float dx = flightDestination_.x - position_.x;
+    //const float dy = flightDestination_.y - position_.y;
+    //const float desiredX = Clamp(dx * 0.085f, -12.0f, 12.0f);
+    //const float desiredY = Clamp(dy * 0.052f, -4.0f, 4.0f);
+    //flightVelocity_.x += (desiredX - flightVelocity_.x) * 0.065f;
+    //flightVelocity_.y += (desiredY - flightVelocity_.y) * 0.055f;
+    //// 画面外への突進後は、毎フレーム移動して画面内へ再進入する。
+    //// Clampで突然150/1130へワープさせない。
+    //// 画面外からの帰還中も座標を突然クランプしない（不自然なワープの原因）。
+    //position_.x += flightVelocity_.x;
+    //position_.y += flightVelocity_.y;
+    //if (Abs(flightVelocity_.x) > 0.6f)
+    //    stage2FacingLeft_ = flightVelocity_.x < 0.0f;
+
+#pragma endregion
 }
+
+#pragma endregion
+
+
 
 void Boss::StartCoasterStage() {
     coasterStage_ = true;
