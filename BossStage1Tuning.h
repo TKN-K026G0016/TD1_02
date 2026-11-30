@@ -8,7 +8,7 @@ namespace BossStage1 {
 	// 【コプターの大きさ】BOXとコライダーをそろえて変更する。
 	constexpr float kBossWidth = 256.0f;
 	constexpr float kBossHeight = 256.0f;
-	constexpr float kBossHitRadius = 118.0f;
+	constexpr float kBossHitRadius = 256/*118.0f*/;
 	constexpr float kArmorHookSpacing = 43.0f;
 	constexpr float kArmorHookHeight = 48.0f;
 	constexpr int kMaxHp = 190;                  // 外装が剥がれた後のコアHP

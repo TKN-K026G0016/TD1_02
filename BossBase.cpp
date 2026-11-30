@@ -99,10 +99,12 @@ static constexpr DataArm dataArm;
 
 #pragma endregion
 
-#pragma region データ: 攻撃力
+#pragma region データ: Tackle(Form2)
 
 //Tackle(Form2)の攻撃力
 static constexpr int kTackleForm2DamageValue = 10;
+//Tackleの警告時間
+static constexpr int kTackleForm2DurationTime = 120;
 
 #pragma endregion
 
@@ -692,7 +694,11 @@ void Boss::Update() {
         case BossAttack::Rush: durationFrames = battleSettings_.rushWarning;break;
         case BossAttack::Press:durationFrames = battleSettings_.pressWarning;break;
         case BossAttack::Shot: durationFrames = battleSettings_.shotWarning;break;
-
+        case BossAttack::TackleHorizonForm2:
+        case BossAttack::TackleVerticalForm2:
+        case BossAttack::BreakCoaster:
+            durationFrames = kTackleForm2DurationTime;
+            break;
 
         //==================
         // コマとヨーヨー
@@ -761,7 +767,7 @@ void Boss::Update() {
         }
 
         //==================
-        // 呼び動作処理
+        // 予備動作処理
         //==================
         if (stateFrame_ >= duration && readyToRush) {
             switch (nextAttack_) {
@@ -785,6 +791,9 @@ void Boss::Update() {
                 break;
             case BossAttack::TackleVerticalForm2:
                 ChangeState(BossState::TackleVerticalForm2);
+                break;
+            case BossAttack::None:
+                ChangeState(BossState::BreakCoaster);
                 break;
             }
         }
@@ -1004,7 +1013,11 @@ void Boss::Update() {
 
         break;
     }
+    case BossState::BreakCoaster: {
+        BreakCoaster();
 
+        break;
+    }
 
     case BossState::Defeated: break;
     }
@@ -1116,16 +1129,6 @@ void Boss::ChangeState(BossState next) {
 
             // 最初はアームと同じ位置に玩具を置く
             toyPosition_ = armPosition_;
-
-        }
-
-        //===================
-        // 突進(Form2)
-        //===================
-        if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
-            //突進方向の決定
-
-            //背景に飛んでいくエフェクトを出す
 
         }
 
@@ -1294,6 +1297,11 @@ void Boss::ChangeState(BossState next) {
         break;
     }
     case BossState::TackleVerticalForm2: {
+        WarpToTackleStartPos();
+
+        break;
+    }
+    case BossState::BreakCoaster: {
         WarpToTackleStartPos();
 
         break;

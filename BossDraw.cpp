@@ -29,6 +29,24 @@ static Texture armTexture = {};
 
 #pragma endregion
 
+#pragma region データ: 点滅など
+
+static constexpr int kAlphaMax = 255;
+static constexpr int kAlphaMin = 0;
+
+struct DataWarningArea {
+	//透明度
+	int alpha = kAlphaMin;
+
+	float easingT = 0.0f;
+	float easingSpeed = 0.1f;
+	bool isLightUp = true;
+	EasingMode easingMode = EasingMode::EaseInOut;
+};
+static DataWarningArea dataWarningArea;
+
+#pragma endregion
+
 namespace {
 	// コマ・ヨーヨーは既存の専用PNGを原寸表示する。
 	// 画像はキャッシュし、毎フレームLoadTextureを呼ばない。
@@ -77,6 +95,28 @@ void Boss::LoadTexture(void) const {
 	jyroTexture = GetTexture(TextureType::BossForm1Gyro);
 	yoyoTexture = GetTexture(TextureType::BossForm1YoYo);
 	armTexture = GetTexture(TextureType::BossForm1Arm);
+}
+
+/// <summary>
+/// 点滅処理
+/// </summary>
+void BlinkingWarningArea(void) {
+	if (dataWarningArea.isLightUp) {
+		dataWarningArea.easingT += dataWarningArea.easingSpeed;
+		if (dataWarningArea.easingT >= 1.0f) {
+			dataWarningArea.easingT = 1.0f;
+			dataWarningArea.isLightUp = false;
+		}
+	} else {
+		dataWarningArea.easingT -= dataWarningArea.easingSpeed;
+		if (dataWarningArea.easingT <= 0.0f) {
+			dataWarningArea.easingT = 0.0f;
+			dataWarningArea.isLightUp = true;
+		}
+	}
+
+	float easedT = CreateEasedT(dataWarningArea.easingT, dataWarningArea.easingMode);
+	dataWarningArea.alpha = UpdateValueByEasing(kAlphaMin, kAlphaMax, easedT);
 }
 
 /// <summary>
@@ -193,6 +233,33 @@ void Boss::Draw(const PortalArena& arena) const {
 			PortalDraw::Line(position_, { target.x,target.y }, color);
 			PortalDraw::Box(target, 28.0f, 3.0f, color);
 			break;
+		case BossAttack::TackleHorizonForm2: {
+			BlinkingWarningArea();
+
+			//座標をセット
+			Vector2* tacklePos = GetTackleForm2StartPos();
+			float tacklePosY = tacklePos[ToInt(GetTackleForm2Side())].y;
+			float hitBoxHeight = kHitRadius;
+			//色
+			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
+			PortalDraw::Box({ 640, tacklePosY }, 1400, hitBoxHeight, viewColor);
+
+			break;
+		}
+		case BossAttack::TackleVerticalForm2: {
+			BlinkingWarningArea();
+
+			Vector2* tacklePos = GetTackleForm2StartPos();
+			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
+			float hitBoxWidth = kHitRadius;
+			//色
+			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
+			PortalDraw::Box({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
+
+			break;
+		}
+
+
 		}
 	}
 	if (fullyOutside) return;
