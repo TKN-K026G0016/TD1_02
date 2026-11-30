@@ -1,6 +1,9 @@
 #pragma once
 #include "CloudStageSettings.h"
 #include "GripPathMath.h"
+
+#include "Texture.h"
+
 // 雲ステージ専用の状態。更新と描画で同じメンバー変数を使う。
 namespace CloudRuntime {
 	using namespace CloudStageSettings;
@@ -175,6 +178,24 @@ namespace CloudRuntime {
 		bool sunBroken = false;   // 太陽が壊された(耐久が0・引きはがし)。縮んで消えて、攻撃が終わる
 		const float kSunX = 640.0f;
 		const float kSunY = 240.0f;
+
+#pragma region データ: 背景
+
+		static constexpr int kBgLimit = 3;
+		static constexpr Vector2 kBgSize = { 1280, 720 };
+
+		//背景の座標
+		float bgScrollY[kBgLimit] = { 0.0f, 0.0f, 0.0f };
+		//背景のテクスチャ
+		Texture bgTexture[kBgLimit] = {};
+		//背景のスクロール速度
+		float kBgScrollSpeed[kBgLimit] = {
+			0.0f, // 奥（background_3）: ゆっくり
+			2.5f, // 中（background_2）: 中くらい
+			4.5f  // 手前（background_1）: 速い（杭の速度 kStakeSpeed に近づける）
+		};
+
+#pragma endregion
 
 		// 主人公(触手攻撃・ひっかけ)
 		int playerIdleTex = CloudTexture("./resources/cloud/player_idle.png");

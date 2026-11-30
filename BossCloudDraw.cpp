@@ -63,8 +63,23 @@ namespace CloudRuntime {
 			};
 
 
+#pragma region 背景
+
 		// 背景
 		DrawSpriteC(sprBg, 640.0f, 360.0f, 1280.0f, 720.0f, 255.0f);
+
+		for (int i = 0; i < kBgLimit; i++) {
+			//// 1枚目（現在画面内にある分）
+			//DrawTextureAsObj(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] }, { 1280.0f, 720.0f }, 0.0f, false);
+			//// 2枚目（1枚目の真上に繋げる分：上から降りてくる）
+			//DrawTextureAsObj(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] + 720.0f }, { 1280.0f, 720.0f }, 0.0f, false);
+
+			DrawTextureAsUI(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] }, { 1280.0f, 720.0f }, 0.0f);
+			// 2枚目（1枚目の真上に繋げる分：上から降りてくる）
+			DrawTextureAsUI(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] + 720.0f }, { 1280.0f, 720.0f }, 0.0f);
+		}
+
+#pragma endregion
 
 		// 杭(ひっかけポイント。上から落ちてきて下へスクロール)
 		for (int i = 0; i < kStakeMax; i++) {

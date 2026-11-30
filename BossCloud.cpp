@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "Texture.h"
+
 namespace CloudRuntime {
 
 	// 再入場しても同じ画像を繰り返し読み込まない。
@@ -153,6 +155,10 @@ namespace CloudRuntime {
 		for (int i = 0; i < kCloudPartNum; i++) {
 			parts[i].alive = true;
 		}
+
+		bgTexture[0] = GetTexture(TextureType::Background1Form3);
+		bgTexture[1] = GetTexture(TextureType::Background2Form3);
+		bgTexture[2] = GetTexture(TextureType::Background3Form3);
 	}
 
 	void CloudBoss::Update() {
@@ -1766,6 +1772,20 @@ namespace CloudRuntime {
 		else {
 			timer = 0;
 		}
+
+#pragma region 背景のスクロール
+
+		for (int i = 0; i < kBgLimit; i++) {
+			bgScrollY[i] -= kBgScrollSpeed[i];
+			if (bgScrollY[i] <= -720.0f) {
+				bgScrollY[i] += 720.0f;
+			}
+			if (bgScrollY[i] >= 720.0f) {
+				bgScrollY[i] -= 720.0f;
+			}
+		}
+
+#pragma endregion
 
 		///
 	}
