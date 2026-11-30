@@ -29,7 +29,7 @@ namespace ExactPlayerBattle {
 		Timer attackTimer{ 3 };
 		bool isShoot = false;
 
-		Boss* bossPtr;
+		Boss* bossPtr = nullptr;
 		//ボスの当たり判定
 		float bossHitRadius = 40.0f;
 		//触手の速度倍率
@@ -768,8 +768,7 @@ namespace ExactSampleNonAlternateBattle {
 					} else if (inX < -0.1f) {
 						player.isFacingRight = false;
 					}
-				} 
-				else {
+				} else {
 					player.Velocity.x = 0.0f;
 				}
 
@@ -832,18 +831,17 @@ namespace ExactSampleNonAlternateBattle {
 				// hasExclude が true なら exIdx の杭は除外(もう片方が掴んでる杭)。candIdx には届く範囲のものを全部入れる
 				auto FindLock = [&](bool hasExclude, int exIdx, int* candIdx, int& candCount, int& lockIdx) -> bool
 					{
-						candCount = 0;
-						lockIdx = 0;
-						bool isLock = false;
-
-						// ダウン中のボスがロック範囲内なら最優先ターゲットにする（-2 = ボス本体）
-						if (isDownBossLock && !(hasExclude && exIdx == -2)) {
+						//ボスがダウン中は最優先項目にする
+						if ((GetIsFinishRush() || (isDownBossLock && !(hasExclude && exIdx == -2)))) {
 							candIdx[0] = -2;
 							candCount = 1;
 							lockIdx = -2;
 							return true;
 						}
 
+						candCount = 0;
+						lockIdx = 0;
+						bool isLock = false;
 						float adx = aimDx;
 						float ady = aimDy;
 						float lockCos = kGripLockCos;
@@ -916,7 +914,7 @@ namespace ExactSampleNonAlternateBattle {
 				downBossScreenPos = {};
 				isDownBossLock = false;
 				if (ExactPlayerBattle::dataFinishRush.bossPtr != nullptr &&
-									ExactPlayerBattle::dataFinishRush.bossPtr->GetIsStunned()) {
+					(ExactPlayerBattle::dataFinishRush.bossPtr->GetIsStunned() || GetIsFinishRush())) {
 					::Vector2 bPos = ExactPlayerBattle::dataFinishRush.bossPtr->GetPosition();
 					// ワールド座標(Y上向き) → サンプル座標(Y下向き)へ変換
 					downBossScreenPos = { bPos.x, static_cast<float>(kWindowHeight) - bPos.y };
@@ -1027,6 +1025,10 @@ namespace ExactSampleNonAlternateBattle {
 						continue;
 					}
 
+					if (GetIsFinishRush()) {
+						ExactPlayerBattle::dataFinishRush.isShoot = false; //フラグを消費
+					}
+
 					//ラッシュ中はすでに触手が伸びてても再射出させる
 					if (isOut[h] == true && !GetIsFinishRush()) {
 						if (sets[h].gripPhase == kGripHold) {
@@ -1070,6 +1072,7 @@ namespace ExactSampleNonAlternateBattle {
 					ts.timer = 0;
 					ts.gripPhase = kGripReach;
 					ts.gripIdx = shotIdx;
+					ts.isBossTarget = (shotIdx == -2 || GetIsFinishRush());
 
 					//[-2]の場合はボスを、それ以外はこれまでどおり
 					if (shotIdx == -2) {
@@ -1098,59 +1101,65 @@ namespace ExactSampleNonAlternateBattle {
 					isOut[h] = true;
 				}
 
-				// プレイヤー(重力)
-				player.Velocity.y += PlayerTuning::values.gravity;
-				if (player.Velocity.y > PlayerTuning::values.maxFallSpeed) {
-					player.Velocity.y = PlayerTuning::values.maxFallSpeed;
-				}
+				//重力・移動処理
+				if (GetIsFinishRush()) {
+					player.Velocity = { 0.0f, 0.0f };
+				} else {
+					// プレイヤー(重力)
 
-				// 引っ張り中は重力もキー入力も無視して杭へ一直線(2本とも引いてるなら向きを平均)
-				int pullCount = 0;
-				float pullSumX = 0.0f;
-				float pullSumY = 0.0f;
-				for (int h = 0; h < 2; h++) {
-					TentacleSet& ps = sets[h];
-					if (ps.isActive == false || ps.gripPhase != kGripPull) {
-						continue;
+					player.Velocity.y += PlayerTuning::values.gravity;
+					if (player.Velocity.y > PlayerTuning::values.maxFallSpeed) {
+						player.Velocity.y = PlayerTuning::values.maxFallSpeed;
 					}
-					float pullDx = ps.gripPos.x - player.pos.x;
-					float pullDy = ps.gripPos.y - player.pos.y;
-					float pullDist = sqrtf(pullDx * pullDx + pullDy * pullDy);
-					if (pullDist > 1.0f) {
-						ps.pullDir.x = pullDx / pullDist;
-						ps.pullDir.y = pullDy / pullDist;
-					}
-					pullSumX += ps.pullDir.x;
-					pullSumY += ps.pullDir.y;
-					pullCount++;
-				}
-				// 触手ごとに、巻いてる間とそのあとの勢いで飛んでる間を数える(もう片方の引きはがし判定用)
-				for (int h = 0; h < 2; h++) {
-					if (sets[h].isActive == true && sets[h].gripPhase == kGripPull) {
-						reelGrace[h] = kYankGraceFrames;
-						reelPos[h] = sets[h].gripPos;
-					} else if (reelGrace[h] > 0) {
-						reelGrace[h]--;
-					}
-				}
-				if (pullCount > 0) {
-					pullSumX /= pullCount;
-					pullSumY /= pullCount;
-					player.Velocity.x = pullSumX * PlayerTuning::values.gripPullSpeed;
-					player.Velocity.y = pullSumY * PlayerTuning::values.gripPullSpeed;
-					knockX = 0.0f;
-					knockTimer = 0;
-					if (pullSumX > 0.1f) {
-						player.isFacingRight = true;
-					} else if (pullSumX < -0.1f) {
-						player.isFacingRight = false;
-					}
-				}
 
-				// 移動(壁で止まる)
-				MoveX(player.Velocity.x);
-				if (MoveY(player.Velocity.y) == true) {
-					player.Velocity.y = 0.0f;
+					// 引っ張り中は重力もキー入力も無視して杭へ一直線(2本とも引いてるなら向きを平均)
+					int pullCount = 0;
+					float pullSumX = 0.0f;
+					float pullSumY = 0.0f;
+					for (int h = 0; h < 2; h++) {
+						TentacleSet& ps = sets[h];
+						if (ps.isActive == false || ps.gripPhase != kGripPull) {
+							continue;
+						}
+						float pullDx = ps.gripPos.x - player.pos.x;
+						float pullDy = ps.gripPos.y - player.pos.y;
+						float pullDist = sqrtf(pullDx * pullDx + pullDy * pullDy);
+						if (pullDist > 1.0f) {
+							ps.pullDir.x = pullDx / pullDist;
+							ps.pullDir.y = pullDy / pullDist;
+						}
+						pullSumX += ps.pullDir.x;
+						pullSumY += ps.pullDir.y;
+						pullCount++;
+					}
+					// 触手ごとに、巻いてる間とそのあとの勢いで飛んでる間を数える(もう片方の引きはがし判定用)
+					for (int h = 0; h < 2; h++) {
+						if (sets[h].isActive == true && sets[h].gripPhase == kGripPull) {
+							reelGrace[h] = kYankGraceFrames;
+							reelPos[h] = sets[h].gripPos;
+						} else if (reelGrace[h] > 0) {
+							reelGrace[h]--;
+						}
+					}
+					if (pullCount > 0) {
+						pullSumX /= pullCount;
+						pullSumY /= pullCount;
+						player.Velocity.x = pullSumX * PlayerTuning::values.gripPullSpeed;
+						player.Velocity.y = pullSumY * PlayerTuning::values.gripPullSpeed;
+						knockX = 0.0f;
+						knockTimer = 0;
+						if (pullSumX > 0.1f) {
+							player.isFacingRight = true;
+						} else if (pullSumX < -0.1f) {
+							player.isFacingRight = false;
+						}
+					}
+
+					// 移動(壁で止まる)
+					MoveX(player.Velocity.x);
+					if (MoveY(player.Velocity.y) == true) {
+						player.Velocity.y = 0.0f;
+					}
 				}
 
 				// 掴んでる間はその長さより遠くへ離れられない
@@ -1196,7 +1205,7 @@ namespace ExactSampleNonAlternateBattle {
 							SpawnPeel(rs.gripPos.x, rs.gripPos.y, ropeDx / ropeDist * kPeelPieceSpeed, ropeDy / ropeDist * kPeelPieceSpeed - 3.0f);
 							RemoveStake(rs.gripIdx);
 							AddPopup(rs.gripPos.x, rs.gripPos.y, 0);
-						} else {
+						} else if (rs.gripIdx != -2) {
 							stakes[rs.gripIdx].shakeUntil = frameCount + kStakeShakeFrames;
 							AddPopup(rs.gripPos.x, rs.gripPos.y, 1);
 						}
@@ -1209,6 +1218,7 @@ namespace ExactSampleNonAlternateBattle {
 					float ropeNy = ropeDy / ropeDist;
 					float ropeTargetX = rs.gripPos.x + ropeNx * rs.ropeLen;
 					float ropeTargetY = rs.gripPos.y + ropeNy * rs.ropeLen;
+
 					MoveX(ropeTargetX - player.pos.x);
 					MoveY(ropeTargetY - player.pos.y);
 					float outSpeed = player.Velocity.x * ropeNx + player.Velocity.y * ropeNy;
@@ -1289,8 +1299,37 @@ namespace ExactSampleNonAlternateBattle {
 
 						Tentacle& gt = ts.t;   // 杭に巻き付く触手
 						if (ts.gripPhase == kGripReach) {
-							// 杭の接点までまっすぐ伸びる
-							gt.len += PlayerTuning::values.gripReachSpeed;
+
+							float reachSpeed = PlayerTuning::values.gripReachSpeed;
+							if (ts.isBossTarget) {
+								reachSpeed *= ExactPlayerBattle::dataFinishRush.moveSpeedMug;
+							}
+
+							gt.len += reachSpeed;
+
+							// 先端位置取得
+							Vector2 tipPos = GripPathPoint(gp, gt.len);
+
+							// ラッシュ用ヒット判定
+							if (ts.isBossTarget && !ts.hitDone) {
+								const float dx = tipPos.x - ts.gripPos.x;
+								const float dy = tipPos.y - ts.gripPos.y;
+
+								if (dx * dx + dy * dy <= ExactPlayerBattle::dataFinishRush.bossHitRadius * ExactPlayerBattle::dataFinishRush.bossHitRadius) {
+									ts.hitDone = true;
+
+									// ボスへ通知
+									if (ExactPlayerBattle::dataFinishRush.bossPtr) {
+										if (!GetIsFinishRush()) {
+											// ダウン中ボスへの初撃ヒット → タコ殴りラッシュ開始
+											ExactPlayerBattle::dataFinishRush.bossPtr->StartFinishRush();
+										} else {
+											// ラッシュ中の連撃ヒット → ダメージを与える
+											ExactPlayerBattle::dataFinishRush.bossPtr->DamageByFinishRash();
+										}
+									}
+								}
+							}
 							if (gt.len >= gp.legLen) {
 								gt.len = gp.legLen;
 								// ボタン押しっぱなしなら引っ張る。離してたらロープでつながる
@@ -1303,7 +1342,13 @@ namespace ExactSampleNonAlternateBattle {
 								}
 								ts.ropeLen = reachDist;
 								jumpReady = true;
-								if (tentHold[s] == true) {
+
+								//--------------------------------
+								// ラッシュは刺さったら即消す
+								//--------------------------------
+								if (ts.isBossTarget) {
+									ts.gripPhase = kGripUnwind;
+								} else if (tentHold[s] == true) {
 									ts.gripPhase = kGripPull;
 									ts.gripTimer = 0;
 									ts.pullStartDist = reachDist;
@@ -1312,6 +1357,7 @@ namespace ExactSampleNonAlternateBattle {
 									ts.gripPhase = kGripHold;
 								}
 							}
+
 						} else if (ts.gripPhase == kGripHold) {
 							// 巻き付いたまま。伸びきってる間はピンと張る
 							gt.len = gp.total;
@@ -1342,27 +1388,31 @@ namespace ExactSampleNonAlternateBattle {
 										if (distRate < 0.2f) { distRate = 0.2f; }
 										float reelDmg = kStakeHpMax / kStakeFullReels * distRate * (reelProg * reelProg - ts.pullProg * ts.pullProg);
 										ts.pullProg = reelProg;
-										Stake& gs = stakes[ts.gripIdx];
-										if (ts.gripIdx >= ExactPlayerBattle::BossAnchorStart()) {
-											snapshot.loosenTarget[s] = ts.gripIdx;
-											snapshot.loosenDelta[s] += reelDmg / kStakeHpMax;
-										} else {
-											gs.hp -= reelDmg;
-										}
-										if (reelDmg > 0.05f) {
-											gs.shakeUntil = frameCount + kStakeShakeFrames;
-										}
-										if (gs.hp <= 0.5f) {   // 計算誤差で少し残らないように
-											// 外れる:引っ張りの向きへ少し飛びながら落ちる。勢いは残して触手をしまう
-											SpawnPeel(ts.gripPos.x, ts.gripPos.y, static_cast<float>(rand() % 5 - 2), -5.0f);
-											RemoveStake(ts.gripIdx);
-											AddPopup(ts.gripPos.x, ts.gripPos.y, 2);
-											player.Velocity.y = ts.pullDir.y * PlayerTuning::values.gripLaunchSpeed;
-											knockX = ts.pullDir.x * PlayerTuning::values.gripLaunchSpeed;
-											knockTimer = kKnockHoldFrames;
-											jumpReady = true;
-											ts.gripPhase = kGripUnwind;
-											isDropped = true;
+
+										//ボス以外ならば
+										if (ts.gripIdx != -2) {
+											Stake& gs = stakes[ts.gripIdx];
+											if (ts.gripIdx >= ExactPlayerBattle::BossAnchorStart()) {
+												snapshot.loosenTarget[s] = ts.gripIdx;
+												snapshot.loosenDelta[s] += reelDmg / kStakeHpMax;
+											} else {
+												gs.hp -= reelDmg;
+											}
+											if (reelDmg > 0.05f) {
+												gs.shakeUntil = frameCount + kStakeShakeFrames;
+											}
+											if (gs.hp <= 0.5f) {   // 計算誤差で少し残らないように
+												// 外れる:引っ張りの向きへ少し飛びながら落ちる。勢いは残して触手をしまう
+												SpawnPeel(ts.gripPos.x, ts.gripPos.y, static_cast<float>(rand() % 5 - 2), -5.0f);
+												RemoveStake(ts.gripIdx);
+												AddPopup(ts.gripPos.x, ts.gripPos.y, 2);
+												player.Velocity.y = ts.pullDir.y * PlayerTuning::values.gripLaunchSpeed;
+												knockX = ts.pullDir.x * PlayerTuning::values.gripLaunchSpeed;
+												knockTimer = kKnockHoldFrames;
+												jumpReady = true;
+												ts.gripPhase = kGripUnwind;
+												isDropped = true;
+											}
 										}
 									}
 								}
@@ -2649,11 +2699,11 @@ namespace ExactSampleAlternateBattle {
 
 
 
-				if (update && ExactPlayerBattle::finishRush) {
+				if (update /*&& ExactPlayerBattle::finishRush*/) {
 					player.Velocity = {};
 					stakeRemovedThisFrame = -1;
 				}
-				if (update && !ExactPlayerBattle::finishRush) {
+				if (update /*&& !ExactPlayerBattle::finishRush*/) {
 					stakeRemovedThisFrame = -1;
 					memcpy(preKeys, keys, 256);
 					Novice::GetHitKeyStateAll(keys);
@@ -4098,7 +4148,7 @@ namespace ExactPlayerBattle {
 	/// タコ殴り演出開始処理
 	/// </summary>
 	/// <param name="enabled"></param>
-	void ExactPlayerBattle::SetIsFinishRush(bool enabled) {
+	void SetIsFinishRush(bool enabled) {
 		// すでにラッシュ中なら再初期化しない
 		if (isFinishRush == enabled) return;
 
@@ -4106,7 +4156,6 @@ namespace ExactPlayerBattle {
 		::SetIsFinishRush(enabled);
 
 		if (enabled) {
-			dataFinishRush.attackTimer.Reset();
 			dataFinishRush.attackTimer.Reset();
 			dataFinishRush.hand = 0;
 			dataFinishRush.isShoot = true;
