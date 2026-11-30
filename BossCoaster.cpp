@@ -141,8 +141,8 @@ void Boss::UpdateFlightStage2() {
 
 void Boss::StartCoasterStage() {
     coasterStage_ = true;
-    armorPlates_ = 0;
-    for (int i = 1; i < BossStage1::kArmorPlates; ++i) armorAttached_[i] = false;
+    armorPlates_ = 3;
+    for (int i = 1; i < BossStage1::kArmorPlates; ++i) armorAttached_[i] = true;
     for (int i = 0; i < kAccessoryGripCount - 1; ++i) accessoryAttached_[i] = false;
 }
 

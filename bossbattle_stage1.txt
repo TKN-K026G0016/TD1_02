@@ -21,13 +21,13 @@ yoyo 490 105 34
 idle 30
 flight 4.0999999 5.5999999 78 55
 partGrip 0 0
-partGrip -112 112
-partGrip 0 148
-partGrip 112 112
-extraGrip -132 -66
-extraGrip -108 18
-extraGrip 129 25
-extraGrip 130 -73
-extraGrip 51 -115
+partGrip -196.965515 63.3103447
+partGrip -42.2068977 117.699997
+partGrip 103.172417 84.4137955
+extraGrip -136 -79.7241364
+extraGrip -37.5172424 -107.862068
+extraGrip 51.5862083 -117.241379
+extraGrip 262.620697 -117.241379
+extraGrip 171.172424 11.7241383
 extraGrip 0 4
 combat 190 1000 50 8 14 20 8 0

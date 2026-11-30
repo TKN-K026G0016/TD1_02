@@ -10,16 +10,31 @@
 class ArmorTensionSystem {
 public:
     static constexpr int kMaxParts = 16;
+
+    //通常の必要張力
     static constexpr float kBaseRequiredTension = 400.0f;
+    //最低の必要張力
     static constexpr float kLowestRequiredTension = 160.0f;
+
     void Reset() {
         for (int i = 0;i < kMaxParts;++i) loosen_[i] = 0.0f;
         displayTarget_ = -1; lastGap_ = 0.0f; resultFrames_ = 0; success_ = false;
         for (int h = 0; h < 2; ++h) previousGrip_[h] = -1;
         for (int i = 0; i < kMaxParts; ++i) hitCooldown_[i] = 0;
     }
+
     // fixedCount is the number of ordinary grip points before boss targets.
     // Return boss-part index only when a real 2-arm yank has sufficient tension.
+
+    /// <summary>
+    /// ゆるみ度の上昇や破壊処理
+    /// </summary>
+    /// <param name="snap"></param>
+    /// <param name="fixedCount"></param>
+    /// <param name="partCount"></param>
+    /// <param name="gripPoints"></param>
+    /// <param name="gripPointCount"></param>
+    /// <returns></returns>
     int Update(const ExactPlayerBattle::Snapshot& snap, int fixedCount, int partCount,
         const Vector2* gripPoints, int gripPointCount) {
         if (resultFrames_ > 0) --resultFrames_;
@@ -107,11 +122,14 @@ public:
         return BossCombatEditor::values.requiredTensionFull -
             (BossCombatEditor::values.requiredTensionFull - BossCombatEditor::values.requiredTensionLoose) * Loosen(index);
     }
+
     // AIが巻き直しを行う。緩み度を減らす（0%で完全に締まった状態）。
     void Tighten(int index, float amount) {
         if (index >= 0 && index < kMaxParts && amount>0.0f)
             loosen_[index] = Clamp01(loosen_[index] - amount);
     }
+
+
     int MostLoose(int count, float* loosenValue = nullptr) const {
         int index = -1; float best = 0.0f;
         for (int i = 0;i < count && i < kMaxParts;++i)
@@ -119,6 +137,7 @@ public:
         if (loosenValue)*loosenValue = best;
         return index;
     }
+
     int DisplayTarget() const { return displayTarget_; }
     float LastGap() const { return lastGap_; }
     int ResultFrames() const { return resultFrames_; }

@@ -94,6 +94,9 @@ void Boss::ChooseAttackStage1() {
     ++attackCount_;
 }
 
+/// <summary>
+/// Form1のプレス攻撃
+/// </summary>
 void Boss::UpdatePressStage1() {
     ++pressFrame_;
     switch (pressPhase_) {
@@ -151,7 +154,9 @@ void Boss::UpdatePressStage1() {
     }
 }
 
-//
+/// <summary>
+/// 本体の移動処理
+/// </summary>
 void Boss::UpdateFlightStage1() {
     if (--flightTimer_ <= 0) {
         const int interval = IsEnraged() ? battleSettings_.flightIntervalPhase2 : battleSettings_.flightInterval;
@@ -194,6 +199,9 @@ void Boss::UpdateFlightStage1() {
         BossStage1::kFloorY + BossStage1::kBossHeight * 0.5f, 555.0f);
 }
 
+/// <summary>
+/// おもちゃ攻撃の攻撃
+/// </summary>
 void Boss::UpdateToy() {
     if (nextAttack_ == BossAttack::Top) {
         // 落下と壁の反射を別々に管理し、空中で壁に当たっても落下を続ける。
@@ -262,6 +270,9 @@ void Boss::UpdateToy() {
     if (stateFrame_ >= battleSettings_.yoyoDuration) ChangeState(BossState::Idle);
 }
 
+/// <summary>
+/// Form1の突進攻撃
+/// </summary>
 void Boss::UpdateRushStage1() {
     position_.y = rushTargetY_;
     const float maxSpeed = (battleSettings_.rushSpeed > 1.0f ? battleSettings_.rushSpeed : 1.0f) *

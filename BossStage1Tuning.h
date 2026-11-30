@@ -12,6 +12,7 @@ namespace BossStage1 {
 	constexpr float kArmorHookSpacing = 43.0f;
 	constexpr float kArmorHookHeight = 48.0f;
 	constexpr int kMaxHp = 190;                  // 外装が剥がれた後のコアHP
+
 	constexpr int kArmorPlates = 4;              // 外装の枚数
 	constexpr int kArmorHitsPerPlate = 2;        // 通常攻撃による外装の揺れ周期（剥がすのはフック攻撃のみ）
 	constexpr int kGripArmorDamage = 2;          // 旧版互換値：外装は専用のフック攻撃で剥がす

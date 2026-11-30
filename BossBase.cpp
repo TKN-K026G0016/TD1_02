@@ -110,7 +110,10 @@ void Boss::Initialize(Vector2 spawnPos) {
     stage2SpecialMode_ = 0;
     flybyStyle_ = 0; forcedFlybyStyle_ = -1; flybyStartY_ = 0.0f;
     flybyProgress_ = 0.0f; flybySequence_ = 0; stage2FacingLeft_ = true; stage2LastSlot_ = -1;
+
+
     armorPlates_ = BossStage1::kArmorPlates - 1;
+
     for (int i = 0; i < kAccessoryGripCount - 1; ++i) {
         accessoryAttached_[i] = true;
         detachedAccessoryPosition_[i] = {};
@@ -169,6 +172,12 @@ bool Boss::IsArmorAttached(int plate) const {
     //}
     return armorAttached_[plate];
 }
+
+/// <summary>
+/// 指定したネジの位置を取得
+/// </summary>
+/// <param name="plate"></param>
+/// <returns></returns>
 Vector2 Boss::GetArmorGripPoint(int plate) const {
     if (plate < 0 || plate >= BossStage1::kArmorPlates) return position_;
     return { position_.x + battleSettings_.partGrips[plate].x,
@@ -688,6 +697,9 @@ void Boss::StartFinishRush() {
     ChangeState(BossState::BeHittedFinsihRush);
 }
 
+/// <summary>
+/// プレス攻撃の処理(ステージごとに分割)
+/// </summary>
 void Boss::UpdatePress() {
     if (coasterStage_) UpdatePressStage2();
     else UpdatePressStage1();
