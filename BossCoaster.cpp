@@ -18,6 +18,39 @@ using PortalMath::Abs;
 using PortalMath::Dist2;
 using PortalMath::Approach;
 
+
+#pragma region データ: Hovering
+
+enum class HoveringSide {
+    Right,
+    Left,
+
+    Count
+};
+
+struct DataHovering {
+    //居座る方向
+    HoveringSide hoveringSide = HoveringSide::Right;
+
+    Vector2 standbyPos[ToInt(HoveringSide::Count)] = {
+        {300, 1000}, {980, 1000}
+    };
+    Vector2 hoveringPos[ToInt(HoveringSide::Count)] = {
+    {300, 380}, {980, 380}
+    };
+
+    //画面の出入りに使う
+    float hoveringEasingT = 0.0f;
+    float easingSpeed = 0.05f;
+    //入ってくる際のイージングモード
+    EasingMode frameInEasingMode = EasingMode::EaseOutBack;
+    //出ていく際のイージングモード
+    EasingMode frameInEasingMode = EasingMode::EaseInBack;
+};
+static DataHovering dataHovering;
+
+#pragma endregion
+
 // このステージ専用のボスAI（共通Bossクラスのメンバー関数）。
 void Boss::ChooseAttackStage2() {
     // 第2ステージ専用の軽量AI。7種類すべてを機械的に順番再生するのではなく、
@@ -61,6 +94,9 @@ void Boss::ChooseAttackStage2() {
     }
 }
 
+/// <summary>
+/// プレス攻撃
+/// </summary>
 void Boss::UpdatePressStage2() {
     ++pressFrame_;
     switch (pressPhase_) {
@@ -115,6 +151,24 @@ void Boss::UpdatePressStage2() {
     }
 }
 
+#pragma region 関数: 移動関係
+
+/// <summary>
+/// 居座る方向の決定処理
+/// </summary>
+/// <param name=""></param>
+void Boss::DecideHoveringSide(void) {
+    dataHovering.hoveringEasingT = 0.0f;
+
+    dataHovering.hoveringSide = static_cast<HoveringSide>(GetRand(0, 1));
+
+}
+
+#pragma endregion
+
+/// <summary>
+/// 移動処理
+/// </summary>
 void Boss::UpdateFlightStage2() {
     // Fighter-like patrol: long lateral passes with gradual banking,
     // rather than small random hovering movements. No teleporting.
