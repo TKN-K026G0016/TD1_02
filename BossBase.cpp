@@ -906,6 +906,13 @@ void Boss::Update() {
 
         if (stateFrame_ < dataReturn.waitTime) return;
 
+        //コースターステージならFrameInにする
+        if (coasterStage_) {
+            ChangeState(BossState::FrameInForm2);
+
+            return;
+        }
+
         dataReturn.easingT += dataReturn.easingSpeed;
         if (dataReturn.easingT >= 1.0f) {
             dataReturn.easingT = 1.0f;
@@ -1131,6 +1138,8 @@ void Boss::ChangeState(BossState next) {
         break;
     case BossState::Stage2Special:
         // 特殊攻撃では実行中に別の攻撃を選ばない。
+        nextAttack_ = BossAttack::None;
+
         flightVelocity_ = {};
         visual_.SetMode(BossVfxMode::Warning);
         break;

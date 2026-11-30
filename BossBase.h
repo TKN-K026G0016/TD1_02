@@ -68,8 +68,10 @@ enum class BossAttack {
 	Top, 
 	YoYo,
 
-	TackleHorizonForm2 = 7,
-	TackleVerticalForm2 = 8,
+	TackleHorizonForm2,
+	TackleVerticalForm2,
+
+	None
 };
 
 class Boss {
