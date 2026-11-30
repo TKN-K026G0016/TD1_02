@@ -1494,6 +1494,7 @@ namespace ExactSampleNonAlternateBattle {
 				// 杭(ひっかけポイント)
 				for (int si = 0; si < kStakeNum; si++) {
 					Stake& stk = stakes[si];
+					if (si >= ExactPlayerBattle::BossAnchorStart()) continue;
 					if (ExactPlayerBattle::largeArena && stk.goneFrames >= 900000) continue;
 					int px = RoundPx(stk.pos.x) - kTileSize / 2;
 					int py = RoundPx(stk.pos.y) - kTileSize / 2;
