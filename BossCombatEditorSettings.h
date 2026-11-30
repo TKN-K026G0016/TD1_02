@@ -34,6 +34,7 @@ namespace BossCombatEditor {
         float loosenAutoPeelThreshold = 1.0f; // 自動で外れる緩み度
         bool twoGripPeelEnabled = true;     // ボスGP＋背景GPで引き剥がす
     };
+
     inline Settings values{};
     inline char status[180] = "Boss combat: defaults";
     inline bool AnyAttackEnabled() { for (bool enabled : values.attackEnabled) if (enabled)return true; return false; }
