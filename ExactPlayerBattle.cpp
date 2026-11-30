@@ -1011,10 +1011,24 @@ namespace ExactSampleNonAlternateBattle {
 
 				//1回目で射出して掴む(押しっぱなしで引っ張る)。ロープ状態でもう一度押すと巻き取り
 				for (int h = 0; h < 2; h++) {
-					if (tentPress[h] == false) {
+					bool doShoot = false;
+					//ラッシュ中
+					if (GetIsFinishRush()) {
+
+						doShoot =
+							ExactPlayerBattle::dataFinishRush.isShoot &&
+							ExactPlayerBattle::dataFinishRush.hand == h;
+					} else {
+
+						doShoot = tentPress[h];
+					}
+
+					if (doShoot == false) {
 						continue;
 					}
-					if (isOut[h] == true) {
+
+					//ラッシュ中はすでに触手が伸びてても再射出させる
+					if (isOut[h] == true && !GetIsFinishRush()) {
 						if (sets[h].gripPhase == kGripHold) {
 							// ロープでぶら下がり中にもう一度押したら離さず杭へ巻き取る(押してる間だけ。離すとロープに戻る)
 							TentacleSet& rs2 = sets[h];
@@ -1056,7 +1070,14 @@ namespace ExactSampleNonAlternateBattle {
 					ts.timer = 0;
 					ts.gripPhase = kGripReach;
 					ts.gripIdx = shotIdx;
-					ts.gripPos = stakes[shotIdx].pos;
+
+					//[-2]の場合はボスを、それ以外はこれまでどおり
+					if (shotIdx == -2) {
+						ts.gripPos = downBossScreenPos;
+					} else {
+						ts.gripPos = stakes[shotIdx].pos;
+					}
+
 					float toX = ts.gripPos.x - player.pos.x;
 					float toY = ts.gripPos.y - player.pos.y;
 					float toLen = sqrtf(toX * toX + toY * toY);
