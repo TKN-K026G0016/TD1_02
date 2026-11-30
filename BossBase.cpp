@@ -568,14 +568,14 @@ int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitS
 
 #pragma region 突進(Form2)
 
-    if (state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2) {
+    if (state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2 || state_ == BossState::BreakCoaster) {
         // 横タックルは横長、縦タックルは縦長で判定
         const float halfW = (state_ == BossState::TackleHorizonForm2) ? BossStage1::kBossWidth * 0.5f : kHitRadius;
         const float halfH = (state_ == BossState::TackleHorizonForm2) ? kHitRadius : BossStage1::kBossWidth * 0.5f;
 
         if (Abs(playerPosition.x - position_.x) <= halfW + playerRadius && Abs(playerPosition.y - position_.y) <= halfH + playerRadius) {
             if (hitSource) *hitSource = position_;
-            return 20; // ダメージ量（必要に応じて調整）
+            return kTackleForm2DamageValue;
         }
         return 0;
     }
@@ -673,7 +673,7 @@ void Boss::Update() {
                 // ChooseAttack() 内で既に Stage2Special などへ遷移していなければ次へ進む
                 if (state_ == BossState::Idle) {
                     // タックル攻撃が選ばれた場合、まずはFrameOut処理へ
-                    if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+                    if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2 ||nextAttack_ == BossAttack::BreakCoaster) {
                         ChangeState(BossState::FrameOutForm2);
                     } else {
                         ChangeState(BossState::Warning);
@@ -792,7 +792,7 @@ void Boss::Update() {
             case BossAttack::TackleVerticalForm2:
                 ChangeState(BossState::TackleVerticalForm2);
                 break;
-            case BossAttack::None:
+            case BossAttack::BreakCoaster:
                 ChangeState(BossState::BreakCoaster);
                 break;
             }
@@ -990,7 +990,7 @@ void Boss::Update() {
     case BossState::FrameOutForm2: {
         //画面外に移動完了したら、
         if (MoveFrameOutHovering()) {
-            if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+            if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2 || nextAttack_ == BossAttack::BreakCoaster) {
                 //突進方向の決定
                 DecideTackleSide();
                 //警告処理へ

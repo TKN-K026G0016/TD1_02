@@ -18,6 +18,14 @@ using PortalMath::Abs;
 using PortalMath::Dist2;
 using PortalMath::Approach;
 
+#pragma region 足場関連(Stageに移すかも)
+
+//足場破壊済みフラグ
+static bool isBreakCoaster = false;
+//足場の高さ
+static constexpr float coasterPosY = 50.0f;
+
+#pragma endregion
 
 #pragma region データ: Hovering
 
@@ -92,6 +100,12 @@ static TackleManager tackleManager;
 
 // このステージ専用のボスAI（共通Bossクラスのメンバー関数）。
 void Boss::ChooseAttackStage2() {
+
+    if (hp_ <= GetMaxHp() * 2 / 3 + 1 && !isBreakCoaster) {
+        nextAttack_ = BossAttack::BreakCoaster;
+
+        return;
+    }
 
     int randomNum = GetRand(1, 4);
     if (randomNum == 0) {
@@ -437,7 +451,9 @@ void Boss::BreakCoaster(void) {
     position_.y -= tackleManager.tackleSpeed;
 
     //足場破壊処理
-
+    if (!isBreakCoaster && position_.y <= coasterPosY) {
+        isBreakCoaster = true;
+    }
 
     //終了処理
     tackleManager.tackleTimer.CountUp();
@@ -453,6 +469,8 @@ void Boss::BreakCoaster(void) {
 
 void Boss::StartCoasterStage() {
     coasterStage_ = true;
+    isBreakCoaster = false;
+
     PeelEditor::Apply(1);
     ApplyPeelProfile();
 
@@ -537,7 +555,8 @@ void Boss::DrawCoasterArt(float bodyLean) const {
     // 戦闘機らしい機体の傾きは見た目のみ。ネジ/GPの座標はそのまま。
     // 元画像は左向きが基準。進行方向と画像の頭の向きを一致させる。
     // ステージ2で縦急降下中は必ず機首を真下へ向ける。
-    const bool dive = (state_ == BossState::Press && pressPhase_ == PressPhase::Dive) || (state_ == BossState::TackleVerticalForm2);
+    const bool dive = (state_ == BossState::Press && pressPhase_ == PressPhase::Dive)
+        || (state_ == BossState::TackleVerticalForm2) || (state_ == BossState::BreakCoaster);
     const bool faceLeft = dive ? true :
         (state_ == BossState::Rush ? rushDirection_ < 0 : stage2FacingLeft_);
     if (dive) {

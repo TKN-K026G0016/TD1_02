@@ -258,6 +258,18 @@ void Boss::Draw(const PortalArena& arena) const {
 
 			break;
 		}
+		case BossAttack::BreakCoaster: {
+			BlinkingWarningArea();
+
+			Vector2* tacklePos = GetTackleForm2StartPos();
+			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
+			float hitBoxWidth = kHitRadius;
+			//色
+			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
+			PortalDraw::Box({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
+
+			break;
+		}
 
 
 		}
