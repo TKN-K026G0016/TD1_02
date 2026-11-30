@@ -259,7 +259,21 @@ void Boss::UpdateFlightStage2() {
 
 #pragma region 関数: 攻撃関係
 
+/// <summary>
+/// タックル(ヨコ)の処理
+/// </summary>
+/// <param name=""></param>
+void Boss::TackleHorzonForm2(void) {
 
+}
+
+/// <summary>
+/// タックル(タテ)の処理
+/// </summary>
+/// <param name=""></param>
+void Boss::TackleVerticalForm2(void) {
+
+}
 
 #pragma endregion
 
