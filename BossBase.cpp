@@ -39,8 +39,6 @@ struct DataFinishRush {
     //ラッシュの終了ダメージ量
     int totalDamageLimit = 100;
 
-    //ダメージの間隔
-    int damageInterval = 5;
     //ダメージ量
     int damage = 4;
     //振動の強さ
@@ -100,6 +98,14 @@ struct DataArm {
 static constexpr DataArm dataArm;
 
 #pragma endregion
+
+#pragma region データ: 攻撃力
+
+//Tackle(Form2)の攻撃力
+static constexpr int kTackleForm2DamageValue = 10;
+
+#pragma endregion
+
 
 // オブジェクトを使い始めるときに値を初期状態へ戻す。リトライ時にも重要。
 void Boss::Initialize(Vector2 spawnPos) {
@@ -302,264 +308,7 @@ void Boss::ChooseAttack() {
     else ChooseAttackStage1();
 }
 
-// ボスの行動状態を切り替え、状態ごとの開始演出・タイマーを初期化する。
 
-/// <summary>
-/// State切り替え処理
-/// </summary>
-/// <param name="next"></param>
-void Boss::ChangeState(BossState next) {
-    state_ = next;
-    stateFrame_ = 0;
-    // 【注目】【状態別の開始処理】新状態になった瞬間に目標固定・弾消去・カメラ演出等を行う。
-    switch (state_) {
-    case BossState::Idle:
-        // 攻撃終了地点を出発点にして、次の巡回先を新しく選ぶ。
-        // 速度を急にゼロにせず、少し慣性を残す。
-        flightVelocity_.x *= 0.45f;
-        flightVelocity_.y *= 0.45f;
-        flightTimer_ = 0;
-        visual_.SetMode(BossVfxMode::Idle);
-        break;
-
-        //===================
-        // 呼び動作初期処理
-        //===================
-    case BossState::Warning:
-        // プレス予兆は最初に標的を決め、攻撃直前には追尾しない。
-        pressTargetX_ = (targetPosition_ ? targetPosition_->x : position_.x) + BossCombatEditor::values.startOffsetX[int(BossAttack::Press)];
-        // 【床上の突進】プレイヤーが空中にいても、高さを追尾しない。
-        // 予兆から本番まで床スレスレの一定高度。ジャンプ/ワイヤーで飛び越せる。
-        rushTargetY_ = (coasterStage_ ? Stage2Tuning::values.rushHeight : BossStage1::kRushGroundY)
-            + BossCombatEditor::values.startOffsetY[int(BossAttack::Rush)];
-        if (coasterStage_ && nextAttack_ == BossAttack::Rush) {
-            // 同じ横突進を4つの飛行パターンとして使う。新しい弾や画像は増やさない。
-            flybyStyle_ = forcedFlybyStyle_ >= 0 ? forcedFlybyStyle_ : flybySequence_ % 4;
-            forcedFlybyStyle_ = -1; ++flybySequence_;
-            if (!Stage2Tuning::values.flybyVariants) flybyStyle_ = 0;
-            if (flybyStyle_ == 1) rushTargetY_ += Stage2Tuning::values.flybyArcHeight * 0.75f;
-            flybyStartY_ = rushTargetY_;
-        }
-
-        //===================
-        // 突進攻撃
-        //===================
-        if (nextAttack_ == BossAttack::Rush) {
-            wireUsedDuringRush_ = false;
-            rushHitPlayer_ = false;
-            rushDodgeStunPending_ = false;
-            // 右側にいるプレイヤーには左端から、左側にいるプレイヤーには右端から突進。
-            // 予兆開始時に方向を固定し、途中でプレイヤーが動いても反転させない。
-            const float middleX = (BossStage1::kArenaLeft + BossStage1::kArenaRight) * 0.5f;
-            rushDirection_ = (!targetPosition_ || targetPosition_->x >= middleX) ? 1 : -1;
-            if (coasterStage_) stage2FacingLeft_ = rushDirection_ < 0;
-            const float halfWidth = coasterStage_ ? Stage2VisualHalfWidth() : BossStage1::kBossWidth * 0.5f;
-            if (coasterStage_) {
-                const float outside = Stage2Tuning::values.flybyOutsideMargin + halfWidth;
-                rushTargetX_ = (rushDirection_ > 0) ? 1280.0f + outside : -outside;
-            }
-            else {
-                rushTargetX_ = (rushDirection_ > 0)
-                    ? BossStage1::kArenaRight - halfWidth
-                    : BossStage1::kArenaLeft + halfWidth;
-            }
-        }
-
-        //===================
-        // ヨーヨーorコマ
-        //===================
-        if (nextAttack_ == BossAttack::Top || nextAttack_ == BossAttack::YoYo) {
-            armIsAlive_ = true;
-            armOpen_ = true;
-            armPosition_ = position_;
-            armEasingT_ = 0.0f;
-
-            //射出方向のチェック
-            if (targetPosition_ == nullptr) return;
-            float playerX = targetPosition_->x;
-            //ターゲットが右にいたら
-            if (position_.x <= playerX) {
-                armTargetOffset_ = { dataArm.basicTargetOffset.x,  dataArm.basicTargetOffset.y };
-                toyDirection_ = 1;
-            }
-            //左にいたら
-            else {
-                armTargetOffset_ = { -dataArm.basicTargetOffset.x,  dataArm.basicTargetOffset.y };
-                toyDirection_ = -1;
-            }
-
-            // コマ攻撃で壁が近すぎる場合は広い方へ反転させる
-            if (nextAttack_ == BossAttack::Top) {
-                if ((toyDirection_ < 0 && position_.x - (kTopFloorLeft + kTopVisibleHalfWidth) < 300.0f) ||
-                    (toyDirection_ > 0 && (kTopFloorRight - kTopVisibleHalfWidth) - position_.x < 300.0f)) {
-                    toyDirection_ = -toyDirection_;
-                    armTargetOffset_.x = -armTargetOffset_.x;
-                }
-            }
-            //toyAimY_ = Clamp(targetPos.y,
-            //    BossStage1::kFloorY + 75.0f, PortalConfig::kWorldCeiling - 60.0f);
-
-            // 最初はアームと同じ位置に玩具を置く
-            toyPosition_ = armPosition_;
-
-        }
-
-
-        visual_.SetMode(BossVfxMode::Warning);
-        break;
-    case BossState::Rush:
-        // 予兆中に端へ移動済み。ここでは位置を瞬間移動させない。
-        rushStart_ = position_;
-        rushVelocity_ = 0.0f;
-        visual_.SetMode(BossVfxMode::Rush);
-        break;
-    case BossState::Stage2Special:
-        // 特殊攻撃では実行中に別の攻撃を選ばない。
-        flightVelocity_ = {};
-        visual_.SetMode(BossVfxMode::Warning);
-        break;
-    case BossState::Recovery: visual_.SetMode(BossVfxMode::Recovery); break;
-    case BossState::ScrewRepair:
-        flightVelocity_ = {};
-        visual_.SetMode(BossVfxMode::Recovery);
-        break;
-    case BossState::ArmorCurl:
-        // ネジ全解除で専用イベントへ移る。飛んでいた弾が連打を邪魔しないよう消す。
-        for (auto& b : bullets_)b.active = false;
-        visual_.SetMode(BossVfxMode::Recovery);
-        ShakeCamera(6.0f, 8);
-        break;
-    case BossState::ArmorFalling:
-        // 【墜落】外装4ネジ解除後、空中から地面へ落ちる。攻撃AIは停止。
-        armorFallVelocity_ = 0.0f;
-        visual_.SetMode(BossVfxMode::Recovery);
-        break;
-    case BossState::ArmorImpact:
-        // 【激突】機体が一瞬潰れる。追加パーティクルなしで画面揺れを強める。
-        visual_.OnImpact(position_);
-        ShakeCamera(11.0f, 14);
-        break;
-    case BossState::ArmorStun:
-        //mashCount_ = 0; // 毎回の連打タイムでリセット
-        //visual_.SetMode(BossVfxMode::Recovery);
-
-        //アーム関係のリセット
-        armIsAlive_ = false;
-        armOpen_ = false;
-        armEasingT_ = 0.0f;
-
-        break;
-
-    case BossState::BeHittedFinsihRush: {
-        PunchCamera(0.2f, 20);
-        dataFinishRush.totalDamage = 0;
-
-        //GPから触手を離させる
-        ExactPlayerBattle::RequestReleaseAllGrips();
-
-        //ズームイン
-        SetBossMashCamera(true, position_.x, position_.y);
-        //プレイヤーの移動を止める
-        ExactPlayerBattle::SetIsFinishRush(true);
-
-        break;
-    }
-    case BossState::BlowAwayAfterRush: {
-
-        //ズームアウト
-        SetBossMashCamera(false, 640.0f, 360.0f);
-
-        //プレイヤーを解放
-        ExactPlayerBattle::SetIsFinishRush(false);
-
-        //吹き飛ぶ方向設定
-        if (targetPosition_) {
-            float playerX = targetPosition_->x;
-            if (position_.x >= playerX) {
-                dataBlowAway.blowToRight = true;
-            }
-            else {
-                dataBlowAway.blowToRight = false;
-            }
-        }
-
-        //振動処理
-        ShakeCamera(dataBlowAway.shakeCameraPow, dataBlowAway.shakeCameraTime);
-        PunchCamera(0.3f, 15);
-
-        break;
-    }
-    case BossState::Return: {
-        dataReturn.easingT = 0.0f;
-        position_ = dataReturn.firstPos;
-
-        break;
-    }
-
-    case BossState::WakeBlast:
-        if (rebuildOnWake_ && !armorRebuilt_) BeginArmorRebuild();
-        visual_.SetMode(BossVfxMode::Warning);
-        wakeBlastPending_ = true;
-        ShakeCamera(8.0f, 13);
-        PunchCamera(0.12f, 12);
-        break;
-    case BossState::Dizzy:
-        // 【回避→反撃→復帰】失速は一度だけ。立ち直った後の無限ループを防ぐ。
-        rushDodgeStunPending_ = false;
-        visual_.SetMode(BossVfxMode::Recovery);
-        ShakeCamera(3.0f, 6);
-        break;
-    case BossState::Press:
-        visual_.SetMode(BossVfxMode::Press);
-        // 予兆途中に固定したX座標をそのまま使う。急降下の直前に追尾しない。
-        ChangePressPhase(PressPhase::Align);
-        break;
-    case BossState::Shot: visual_.SetMode(BossVfxMode::Shot); break;
-
-
-    case BossState::Toy: {
-        visual_.SetMode(BossVfxMode::Shot);
-
-        // ヨーヨーの狙いY座標はWarning開始時に決めておくか、ここで固定
-        toyAimY_ = Clamp(targetPosition_ ? targetPosition_->y : position_.y,
-            BossStage1::kFloorY + 75.0f, PortalConfig::kWorldCeiling - 60.0f);
-
-        // Warning中にアームの先に構えていた座標(toyPosition_)をそのまま発射地点にする
-        // ※toyDirection_ も Warning 時に決定済みのものをそのまま使う
-        toyPosition_.x += BossCombatEditor::values.startOffsetX[int(nextAttack_)];
-        toyPosition_.y += BossCombatEditor::values.startOffsetY[int(nextAttack_)];
-
-        // ヨーヨー軌道計算用に、発射瞬間のボス本体からの相対位置を保存
-
-        toyLaunchOffset_ = { toyPosition_.x - position_.x, toyPosition_.y - position_.y };
-
-        toyVelocity_ = { toyDirection_ * (nextAttack_ == BossAttack::Top ? battleSettings_.topInitialSpeed : 14.5f), 3.0f };
-        toyHasHitPlayer_ = false;
-        topLanded_ = false;
-        topWallHits_ = 0;
-        topElapsed_ = 0;
-
-        if (nextAttack_ == BossAttack::Top) {
-            toyPosition_.x = Clamp(toyPosition_.x, kTopFloorLeft + kTopVisibleHalfWidth,
-                kTopFloorRight - kTopVisibleHalfWidth);
-        }
-
-        ShakeCamera(2.5f, 4); // 手から放り投げる反動
-        break;
-    }
-
-    case BossState::Defeated:
-        for (auto& b : bullets_) b.active = false;
-        visual_.SetMode(BossVfxMode::Recovery);
-        ShakeCamera(9.0f, 16);
-        PunchCamera(0.13f, 13);
-
-        //プレイヤーを解放
-        ExactPlayerBattle::SetIsFinishRush(false);
-
-        break;
-    }
-}
 
 void Boss::BeginArmorRebuild() {
     armorPlates_ = BossStage1::kArmorPlates - 1;
@@ -767,10 +516,15 @@ void Boss::UpdateBullets() {
 }
 // ボスの攻撃とプレイヤーの距離や重なりを調べ、ダメージ量を返す。
 int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitSource) {
+
+#pragma region 攻撃判定なし
     // 墜落から連打のあいだは無防備なボス。攻撃判定を完全に止める。
     if (IsDefeated() || state_ == BossState::ArmorCurl ||
         state_ == BossState::ArmorFalling || state_ == BossState::ArmorImpact ||
         state_ == BossState::ArmorStun) return 0;
+
+#pragma endregion
+
     for (auto& b : bullets_) if (b.active) {
         const float r = playerRadius + 10.0f;
         if (Dist2(playerPosition, b.position) <= r * r) {
@@ -779,26 +533,53 @@ int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitS
             return BossStage1::kBulletDamage;
         }
     }
+
+#pragma region オモチャ攻撃
     if (state_ == BossState::Toy) {
         const float toyRadius = nextAttack_ == BossAttack::Top ? battleSettings_.topHitRadius : 48.0f;
         const float r = playerRadius + toyRadius;
         if (Dist2(playerPosition, toyPosition_) <= r * r && !toyHasHitPlayer_) {
             toyHasHitPlayer_ = true;
             if (hitSource) *hitSource = toyPosition_;
+
             return BossStage1::kToyDamage;
         }
         if (Dist2(playerPosition, toyPosition_) > r * r * 4.0f) toyHasHitPlayer_ = false;
     }
+
+#pragma endregion
+
+#pragma region 突進(Old)
     if (coasterStage_ && state_ == BossState::Rush) {
         const float dx = Abs(playerPosition.x - position_.x);
         if (dx <= BossStage1::kBossWidth * 0.5f + playerRadius &&
             Abs(playerPosition.y - position_.y) <= kHitRadius + playerRadius) {
             rushHitPlayer_ = true;
             if (hitSource) *hitSource = position_;
-            return 18;
+
+            return kTackleForm2DamageValue;
         }
         return 0;
     }
+#pragma endregion
+
+
+#pragma region 突進(Form2)
+
+    if (state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2) {
+        // 横タックルは横長、縦タックルは縦長で判定
+        const float halfW = (state_ == BossState::TackleHorizonForm2) ? BossStage1::kBossWidth * 0.5f : kHitRadius;
+        const float halfH = (state_ == BossState::TackleHorizonForm2) ? kHitRadius : BossStage1::kBossWidth * 0.5f;
+
+        if (Abs(playerPosition.x - position_.x) <= halfW + playerRadius && Abs(playerPosition.y - position_.y) <= halfH + playerRadius) {
+            if (hitSource) *hitSource = position_;
+            return 20; // ダメージ量（必要に応じて調整）
+        }
+        return 0;
+    }
+
+#pragma endregion
+
     const bool dangerous = state_ == BossState::Rush ||
         (state_ == BossState::Press &&
             (pressPhase_ == PressPhase::Dive || pressPhase_ == PressPhase::Impact));
@@ -883,17 +664,27 @@ void Boss::Update() {
             (IsEnraged() ? 24 : battleSettings_.idleFrames))) {
             const bool anyAttack = BossCombatEditor::AnyAttackEnabled() ||
                 (coasterStage_ && (BossCombatEditor::values.missileEnabled || BossCombatEditor::values.cutterEnabled));
+
+
             if (anyAttack) {
                 ChooseAttack();
-                if (state_ == BossState::Idle) ChangeState(BossState::Warning);
+                // ChooseAttack() 内で既に Stage2Special などへ遷移していなければ次へ進む
+                if (state_ == BossState::Idle) {
+                    // タックル攻撃が選ばれた場合、まずはFrameOut処理へ
+                    if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+                        ChangeState(BossState::FrameOutForm2);
+                    } else {
+                        ChangeState(BossState::Warning);
+                    }
+                }
             }
         }
         break;
     }
 
-                        //==================
-                        // 予備動作処理
-                        //==================
+    //==================
+    // 予備動作処理
+    //==================
     case BossState::Warning: {
         // 技ごとに予兆時間を変える。種類は今までの5つを維持。
         int durationFrames = BossStage1::kWarningFrames;
@@ -903,9 +694,9 @@ void Boss::Update() {
         case BossAttack::Shot: durationFrames = battleSettings_.shotWarning;break;
 
 
-            //==================
-            // コマとヨーヨー
-            //==================
+        //==================
+        // コマとヨーヨー
+        //==================
         case BossAttack::Top:case BossAttack::YoYo: {
 
             //ヨーヨーとコマをアームの先に合わせる
@@ -920,6 +711,7 @@ void Boss::Update() {
             durationFrames = battleSettings_.toyWarning;
             break;
         }
+
         }
         const float duration = static_cast<float>(coasterStage_ && nextAttack_ == BossAttack::Rush ? 60 :
             (IsEnraged() ? durationFrames * 3 / 4 : durationFrames));
@@ -987,6 +779,12 @@ void Boss::Update() {
                     armOpen_ = false;
                     ChangeState(BossState::Toy);
                 }
+                break;
+            case BossAttack::TackleHorizonForm2:
+                ChangeState(BossState::TackleHorizonForm2);
+                break;
+            case BossAttack::TackleVerticalForm2:
+                ChangeState(BossState::TackleVerticalForm2);
                 break;
             }
         }
@@ -1111,6 +909,13 @@ void Boss::Update() {
 
         if (stateFrame_ < dataReturn.waitTime) return;
 
+        //コースターステージならFrameInにする
+        if (coasterStage_) {
+            ChangeState(BossState::FrameInForm2);
+
+            return;
+        }
+
         dataReturn.easingT += dataReturn.easingSpeed;
         if (dataReturn.easingT >= 1.0f) {
             dataReturn.easingT = 1.0f;
@@ -1138,7 +943,7 @@ void Boss::Update() {
             ChangeState(BossState::Recovery); // 隙の後で現在位置から飛行再開
         break;
     case BossState::Press: UpdatePress(); break;
-    case BossState::Shot:
+    case BossState::Shot: {
         if (coasterStage_) {
             // ステージ2専用：画面内で減速し、約1.5秒間に3回の射撃。
             // 画面外へ抜ける突進と交互に出し、反撃できる時間を作る。
@@ -1151,22 +956,56 @@ void Boss::Update() {
                 ShakeCamera(1.8f, 3);
             }
             if (stateFrame_ >= 90) ChangeState(BossState::Recovery);
-        }
-        else {
+        } else {
             // ステージ1は従来通り、2回の3方向射撃。
             if (stateFrame_ == 9 || stateFrame_ == 28) {
                 for (int i = -1; i <= 1; ++i) Shoot(i);
                 ShakeCamera(1.8f, 3);
                 position_.x -= rushDirection_ * 16.0f;
-            }
-            else if (stateFrame_ > 9 && stateFrame_ < 42) {
+            } else if (stateFrame_ > 9 && stateFrame_ < 42) {
                 flightVelocity_.x *= 0.88f;
                 position_.x = Clamp(position_.x + flightVelocity_.x, 225.0f, 1055.0f);
             }
             if (stateFrame_ >= 48) ChangeState(BossState::Idle);
         }
         break;
+    }
     case BossState::Toy: UpdateToy(); break;
+
+        //Form2の画面侵入動作
+    case BossState::FrameInForm2: {
+        MoveFrameInHovering();
+
+        break;
+    }
+    case BossState::FrameOutForm2: {
+        //画面外に移動完了したら、
+        if (MoveFrameOutHovering()) {
+            if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+                //突進方向の決定
+                DecideTackleSide();
+                //警告処理へ
+                ChangeState(BossState::Warning);
+            }
+        }
+
+        break;
+    }
+
+    //Form2の突進(横)
+    case BossState::TackleHorizonForm2: {
+        TackleHorzonForm2();
+
+        break;
+    }
+    //Form2の突進(縦)
+    case BossState::TackleVerticalForm2: {
+        TackleVerticalForm2();
+
+        break;
+    }
+
+
     case BossState::Defeated: break;
     }
     // 剥がした板は小さなBOX1枚が斜めへ飛ぶだけ。消えるまで24フレーム。
@@ -1177,6 +1016,302 @@ void Boss::Update() {
     UpdateBullets();
     visual_.Update(position_);
 }
+
+// ボスの行動状態を切り替え、状態ごとの開始演出・タイマーを初期化する。
+
+/// <summary>
+/// State切り替え処理
+/// </summary>
+/// <param name="next"></param>
+void Boss::ChangeState(BossState next) {
+    state_ = next;
+    stateFrame_ = 0;
+    // 【注目】【状態別の開始処理】新状態になった瞬間に目標固定・弾消去・カメラ演出等を行う。
+    switch (state_) {
+    case BossState::Idle: {
+        // 攻撃終了地点を出発点にして、次の巡回先を新しく選ぶ。
+        // 速度を急にゼロにせず、少し慣性を残す。
+        flightVelocity_.x *= 0.45f;
+        flightVelocity_.y *= 0.45f;
+        flightTimer_ = 0;
+        visual_.SetMode(BossVfxMode::Idle);
+        break;
+    }
+
+        //===================
+        // 呼び動作初期処理
+        //===================
+    case BossState::Warning: {
+        // プレス予兆は最初に標的を決め、攻撃直前には追尾しない。
+        pressTargetX_ = (targetPosition_ ? targetPosition_->x : position_.x) + BossCombatEditor::values.startOffsetX[int(BossAttack::Press)];
+        // 【床上の突進】プレイヤーが空中にいても、高さを追尾しない。
+        // 予兆から本番まで床スレスレの一定高度。ジャンプ/ワイヤーで飛び越せる。
+        rushTargetY_ = (coasterStage_ ? Stage2Tuning::values.rushHeight : BossStage1::kRushGroundY)
+            + BossCombatEditor::values.startOffsetY[int(BossAttack::Rush)];
+        if (coasterStage_ && nextAttack_ == BossAttack::Rush) {
+            // 同じ横突進を4つの飛行パターンとして使う。新しい弾や画像は増やさない。
+            flybyStyle_ = forcedFlybyStyle_ >= 0 ? forcedFlybyStyle_ : flybySequence_ % 4;
+            forcedFlybyStyle_ = -1; ++flybySequence_;
+            if (!Stage2Tuning::values.flybyVariants) flybyStyle_ = 0;
+            if (flybyStyle_ == 1) rushTargetY_ += Stage2Tuning::values.flybyArcHeight * 0.75f;
+            flybyStartY_ = rushTargetY_;
+        }
+
+        //===================
+        // 突進攻撃
+        //===================
+        if (nextAttack_ == BossAttack::Rush) {
+            wireUsedDuringRush_ = false;
+            rushHitPlayer_ = false;
+            rushDodgeStunPending_ = false;
+            // 右側にいるプレイヤーには左端から、左側にいるプレイヤーには右端から突進。
+            // 予兆開始時に方向を固定し、途中でプレイヤーが動いても反転させない。
+            const float middleX = (BossStage1::kArenaLeft + BossStage1::kArenaRight) * 0.5f;
+            rushDirection_ = (!targetPosition_ || targetPosition_->x >= middleX) ? 1 : -1;
+            if (coasterStage_) stage2FacingLeft_ = rushDirection_ < 0;
+            const float halfWidth = coasterStage_ ? Stage2VisualHalfWidth() : BossStage1::kBossWidth * 0.5f;
+            if (coasterStage_) {
+                const float outside = Stage2Tuning::values.flybyOutsideMargin + halfWidth;
+                rushTargetX_ = (rushDirection_ > 0) ? 1280.0f + outside : -outside;
+            } else {
+                rushTargetX_ = (rushDirection_ > 0)
+                    ? BossStage1::kArenaRight - halfWidth
+                    : BossStage1::kArenaLeft + halfWidth;
+            }
+        }
+
+        //===================
+        // ヨーヨーorコマ
+        //===================
+        if (nextAttack_ == BossAttack::Top || nextAttack_ == BossAttack::YoYo) {
+            armIsAlive_ = true;
+            armOpen_ = true;
+            armPosition_ = position_;
+            armEasingT_ = 0.0f;
+
+            //射出方向のチェック
+            if (targetPosition_ == nullptr) return;
+            float playerX = targetPosition_->x;
+            //ターゲットが右にいたら
+            if (position_.x <= playerX) {
+                armTargetOffset_ = { dataArm.basicTargetOffset.x,  dataArm.basicTargetOffset.y };
+                toyDirection_ = 1;
+            }
+            //左にいたら
+            else {
+                armTargetOffset_ = { -dataArm.basicTargetOffset.x,  dataArm.basicTargetOffset.y };
+                toyDirection_ = -1;
+            }
+
+            // コマ攻撃で壁が近すぎる場合は広い方へ反転させる
+            if (nextAttack_ == BossAttack::Top) {
+                if ((toyDirection_ < 0 && position_.x - (kTopFloorLeft + kTopVisibleHalfWidth) < 300.0f) ||
+                    (toyDirection_ > 0 && (kTopFloorRight - kTopVisibleHalfWidth) - position_.x < 300.0f)) {
+                    toyDirection_ = -toyDirection_;
+                    armTargetOffset_.x = -armTargetOffset_.x;
+                }
+            }
+            //toyAimY_ = Clamp(targetPos.y,
+            //    BossStage1::kFloorY + 75.0f, PortalConfig::kWorldCeiling - 60.0f);
+
+            // 最初はアームと同じ位置に玩具を置く
+            toyPosition_ = armPosition_;
+
+        }
+
+        //===================
+        // 突進(Form2)
+        //===================
+        if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+            //突進方向の決定
+
+            //背景に飛んでいくエフェクトを出す
+
+        }
+
+        visual_.SetMode(BossVfxMode::Warning);
+        break;
+    }
+
+    case BossState::Rush:
+        // 予兆中に端へ移動済み。ここでは位置を瞬間移動させない。
+        rushStart_ = position_;
+        rushVelocity_ = 0.0f;
+        visual_.SetMode(BossVfxMode::Rush);
+        break;
+    case BossState::Stage2Special:
+        // 特殊攻撃では実行中に別の攻撃を選ばない。
+        nextAttack_ = BossAttack::None;
+
+        flightVelocity_ = {};
+        visual_.SetMode(BossVfxMode::Warning);
+        break;
+    case BossState::Recovery: visual_.SetMode(BossVfxMode::Recovery); break;
+    case BossState::ScrewRepair:
+        flightVelocity_ = {};
+        visual_.SetMode(BossVfxMode::Recovery);
+        break;
+    case BossState::ArmorCurl:
+        // ネジ全解除で専用イベントへ移る。飛んでいた弾が連打を邪魔しないよう消す。
+        for (auto& b : bullets_)b.active = false;
+        visual_.SetMode(BossVfxMode::Recovery);
+        ShakeCamera(6.0f, 8);
+        break;
+    case BossState::ArmorFalling:
+        // 【墜落】外装4ネジ解除後、空中から地面へ落ちる。攻撃AIは停止。
+        armorFallVelocity_ = 0.0f;
+        visual_.SetMode(BossVfxMode::Recovery);
+        break;
+    case BossState::ArmorImpact:
+        // 【激突】機体が一瞬潰れる。追加パーティクルなしで画面揺れを強める。
+        visual_.OnImpact(position_);
+        ShakeCamera(11.0f, 14);
+        break;
+    case BossState::ArmorStun:
+        //mashCount_ = 0; // 毎回の連打タイムでリセット
+        //visual_.SetMode(BossVfxMode::Recovery);
+
+        //アーム関係のリセット
+        armIsAlive_ = false;
+        armOpen_ = false;
+        armEasingT_ = 0.0f;
+
+        break;
+
+    case BossState::BeHittedFinsihRush: {
+        PunchCamera(0.2f, 20);
+        dataFinishRush.totalDamage = 0;
+
+        //GPから触手を離させる
+        ExactPlayerBattle::RequestReleaseAllGrips();
+
+        //ズームイン
+        SetBossMashCamera(true, position_.x, position_.y);
+        //プレイヤーの移動を止める
+        ExactPlayerBattle::SetIsFinishRush(true);
+
+        break;
+    }
+    case BossState::BlowAwayAfterRush: {
+
+        //ズームアウト
+        SetBossMashCamera(false, 640.0f, 360.0f);
+
+        //プレイヤーを解放
+        ExactPlayerBattle::SetIsFinishRush(false);
+
+        //吹き飛ぶ方向設定
+        if (targetPosition_) {
+            float playerX = targetPosition_->x;
+            if (position_.x >= playerX) {
+                dataBlowAway.blowToRight = true;
+            } else {
+                dataBlowAway.blowToRight = false;
+            }
+        }
+
+        //振動処理
+        ShakeCamera(dataBlowAway.shakeCameraPow, dataBlowAway.shakeCameraTime);
+        PunchCamera(0.3f, 15);
+
+        break;
+    }
+    case BossState::Return: {
+        dataReturn.easingT = 0.0f;
+        position_ = dataReturn.firstPos;
+
+        break;
+    }
+
+    case BossState::WakeBlast:
+        if (rebuildOnWake_ && !armorRebuilt_) BeginArmorRebuild();
+        visual_.SetMode(BossVfxMode::Warning);
+        wakeBlastPending_ = true;
+        ShakeCamera(8.0f, 13);
+        PunchCamera(0.12f, 12);
+        break;
+    case BossState::Dizzy:
+        // 【回避→反撃→復帰】失速は一度だけ。立ち直った後の無限ループを防ぐ。
+        rushDodgeStunPending_ = false;
+        visual_.SetMode(BossVfxMode::Recovery);
+        ShakeCamera(3.0f, 6);
+        break;
+    case BossState::Press:
+        visual_.SetMode(BossVfxMode::Press);
+        // 予兆途中に固定したX座標をそのまま使う。急降下の直前に追尾しない。
+        ChangePressPhase(PressPhase::Align);
+        break;
+    case BossState::Shot: visual_.SetMode(BossVfxMode::Shot); break;
+
+
+    case BossState::Toy: {
+        visual_.SetMode(BossVfxMode::Shot);
+
+        // ヨーヨーの狙いY座標はWarning開始時に決めておくか、ここで固定
+        toyAimY_ = Clamp(targetPosition_ ? targetPosition_->y : position_.y,
+            BossStage1::kFloorY + 75.0f, PortalConfig::kWorldCeiling - 60.0f);
+
+        // Warning中にアームの先に構えていた座標(toyPosition_)をそのまま発射地点にする
+        // ※toyDirection_ も Warning 時に決定済みのものをそのまま使う
+        toyPosition_.x += BossCombatEditor::values.startOffsetX[int(nextAttack_)];
+        toyPosition_.y += BossCombatEditor::values.startOffsetY[int(nextAttack_)];
+
+        // ヨーヨー軌道計算用に、発射瞬間のボス本体からの相対位置を保存
+
+        toyLaunchOffset_ = { toyPosition_.x - position_.x, toyPosition_.y - position_.y };
+
+        toyVelocity_ = { toyDirection_ * (nextAttack_ == BossAttack::Top ? battleSettings_.topInitialSpeed : 14.5f), 3.0f };
+        toyHasHitPlayer_ = false;
+        topLanded_ = false;
+        topWallHits_ = 0;
+        topElapsed_ = 0;
+
+        if (nextAttack_ == BossAttack::Top) {
+            toyPosition_.x = Clamp(toyPosition_.x, kTopFloorLeft + kTopVisibleHalfWidth,
+                kTopFloorRight - kTopVisibleHalfWidth);
+        }
+
+        ShakeCamera(2.5f, 4); // 手から放り投げる反動
+        break;
+    }
+
+    case BossState::FrameInForm2: {
+        //どこに居座るのかを決定
+        DecideHoveringSide();
+
+        break;
+    }
+    case BossState::FrameOutForm2: {
+        //HoveringEasingTをリセット
+        ResetHoveringEasingT();
+
+        break;
+    }
+
+    case BossState::TackleHorizonForm2: {
+        WarpToTackleStartPos();
+        
+        break;
+    }
+    case BossState::TackleVerticalForm2: {
+        WarpToTackleStartPos();
+
+        break;
+    }
+
+    case BossState::Defeated:
+        for (auto& b : bullets_) b.active = false;
+        visual_.SetMode(BossVfxMode::Recovery);
+        ShakeCamera(9.0f, 16);
+        PunchCamera(0.13f, 13);
+
+        //プレイヤーを解放
+        ExactPlayerBattle::SetIsFinishRush(false);
+
+        break;
+    }
+}
+
 // 現在の状態を画面に表示する。基本的にゲームの座標やHPは変えない。
 
 /// <summary>
