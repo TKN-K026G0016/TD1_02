@@ -668,11 +668,14 @@ void Boss::Update() {
 
             if (anyAttack) {
                 ChooseAttack();
-                //タックル攻撃が選ばれた場合、まずはFrameOut処理へ
-                if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
-                    ChangeState(BossState::FrameOutForm2);
-                } else {
-                    ChangeState(BossState::Warning);
+                // ChooseAttack() 内で既に Stage2Special などへ遷移していなければ次へ進む
+                if (state_ == BossState::Idle) {
+                    // タックル攻撃が選ばれた場合、まずはFrameOut処理へ
+                    if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+                        ChangeState(BossState::FrameOutForm2);
+                    } else {
+                        ChangeState(BossState::Warning);
+                    }
                 }
             }
         }

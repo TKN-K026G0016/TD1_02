@@ -103,7 +103,20 @@ static TackleManager tackleManager;
 // このステージ専用のボスAI（共通Bossクラスのメンバー関数）。
 void Boss::ChooseAttackStage2() {
 
-#pragma region 怪しい
+    int randomNum = GetRand(1, 4);
+    if (randomNum == 0) {
+        nextAttack_ = BossAttack::TackleHorizonForm2;
+    }
+    else if (randomNum == 1) {
+        nextAttack_ = BossAttack::TackleVerticalForm2;
+    }
+    else if (randomNum == 2) {
+        nextAttack_ = BossAttack::TackleHorizonForm2;
+    }
+    else {
+        nextAttack_ = BossAttack::TackleVerticalForm2;
+    }
+
     //const float x = targetPosition_ ? targetPosition_->x : 640.0f;
     //const float y = targetPosition_ ? targetPosition_->y : 300.0f;
     //const float speed = Abs(targetVelocity_.x);
@@ -166,48 +179,47 @@ void Boss::ChooseAttackStage2() {
     //    nextAttack_ = static_cast<BossAttack>(bestSlot);
     //}
 
-#pragma endregion
 
 #pragma region 旧ver
-    // 第2ステージ専用の軽量AI。7種類すべてを機械的に順番再生するのではなく、
-    // プレイヤーの高度・横移動・グリップ状態・直前の技から攻撃を選択する。
-    // 0=縦突進、1=射撃、2=横突進、5=ミサイル、6=カッター。
-    const float x = targetPosition_ ? targetPosition_->x : 640.0f;
-    const float y = targetPosition_ ? targetPosition_->y : 300.0f;
-    const float speed = Abs(targetVelocity_.x);
-    const int slots[] = { 2, 0, 5, 6, 1 };
-    float score[] = {
-        45.0f + (targetUsingWire_ ? 12.0f : 0.0f),          // 横突進
-        35.0f + (y < 320.0f ? 21.0f : 0.0f),               // 縦突進
-        39.0f + (speed < 3.5f ? 18.0f : 0.0f),              // ミサイル
-        33.0f + (targetUsingWire_ ? 19.0f : 0.0f),         // 8の字カッター
-        28.0f + (x > 330.0f && x < 960.0f ? 10.0f : 0.0f) // 射撃
-    };
-    int bestSlot = -1;
-    float bestScore = -1.0e9f;
-    for (int i = 0; i < 5; ++i) {
-        const int slot = slots[i];
-        const bool enabled = slot == 5 ? BossCombatEditor::values.missileEnabled :
-            slot == 6 ? BossCombatEditor::values.cutterEnabled : BossCombatEditor::Enabled(slot);
-        if (!enabled) continue;
-        float v = score[i];
-        if (slot == stage2LastSlot_) v -= 46.0f; // 同じ攻撃の連続を避ける
-        if (slot == 6 && attackCount_ % 4 == 2) v += 32.0f; // カッターを定期的に採用
-        if (slot == 0 && attackCount_ % 4 == 3) v += 30.0f; // 縦突進も忘れない
-        // 毎回固定順にならない程度の小さな決定的変化（ランダム生成なし）。
-        v += float((attackCount_ * 11 + slot * 19) % 17);
-        if (v > bestScore) { bestScore = v; bestSlot = slot; }
-    }
-    if (bestSlot < 0) return;
-    stage2LastSlot_ = bestSlot;
-    ++attackCount_;
-    if (bestSlot >= 5) {
-        stage2SpecialMode_ = bestSlot - 4;
-        ChangeState(BossState::Stage2Special);
-    }
-    else {
-        nextAttack_ = static_cast<BossAttack>(bestSlot);
-    }
+    //// 第2ステージ専用の軽量AI。7種類すべてを機械的に順番再生するのではなく、
+    //// プレイヤーの高度・横移動・グリップ状態・直前の技から攻撃を選択する。
+    //// 0=縦突進、1=射撃、2=横突進、5=ミサイル、6=カッター。
+    //const float x = targetPosition_ ? targetPosition_->x : 640.0f;
+    //const float y = targetPosition_ ? targetPosition_->y : 300.0f;
+    //const float speed = Abs(targetVelocity_.x);
+    //const int slots[] = { 2, 0, 5, 6, 1 };
+    //float score[] = {
+    //    45.0f + (targetUsingWire_ ? 12.0f : 0.0f),          // 横突進
+    //    35.0f + (y < 320.0f ? 21.0f : 0.0f),               // 縦突進
+    //    39.0f + (speed < 3.5f ? 18.0f : 0.0f),              // ミサイル
+    //    33.0f + (targetUsingWire_ ? 19.0f : 0.0f),         // 8の字カッター
+    //    28.0f + (x > 330.0f && x < 960.0f ? 10.0f : 0.0f) // 射撃
+    //};
+    //int bestSlot = -1;
+    //float bestScore = -1.0e9f;
+    //for (int i = 0; i < 5; ++i) {
+    //    const int slot = slots[i];
+    //    const bool enabled = slot == 5 ? BossCombatEditor::values.missileEnabled :
+    //        slot == 6 ? BossCombatEditor::values.cutterEnabled : BossCombatEditor::Enabled(slot);
+    //    if (!enabled) continue;
+    //    float v = score[i];
+    //    if (slot == stage2LastSlot_) v -= 46.0f; // 同じ攻撃の連続を避ける
+    //    if (slot == 6 && attackCount_ % 4 == 2) v += 32.0f; // カッターを定期的に採用
+    //    if (slot == 0 && attackCount_ % 4 == 3) v += 30.0f; // 縦突進も忘れない
+    //    // 毎回固定順にならない程度の小さな決定的変化（ランダム生成なし）。
+    //    v += float((attackCount_ * 11 + slot * 19) % 17);
+    //    if (v > bestScore) { bestScore = v; bestSlot = slot; }
+    //}
+    //if (bestSlot < 0) return;
+    //stage2LastSlot_ = bestSlot;
+    //++attackCount_;
+    //if (bestSlot >= 5) {
+    //    stage2SpecialMode_ = bestSlot - 4;
+    //    ChangeState(BossState::Stage2Special);
+    //}
+    //else {
+    //    nextAttack_ = static_cast<BossAttack>(bestSlot);
+    //}
 
 #pragma endregion
 
