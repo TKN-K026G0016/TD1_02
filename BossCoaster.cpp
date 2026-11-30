@@ -23,7 +23,9 @@ using PortalMath::Approach;
 //足場破壊済みフラグ
 static bool isBreakCoaster = false;
 //足場の高さ
-static constexpr float coasterPosY = 50.0f;
+static constexpr float kCoasterPosY = 50.0f;
+//穴の肩幅
+static constexpr float kPitHalfWidth = 250.0f;
 
 #pragma endregion
 
@@ -451,8 +453,11 @@ void Boss::BreakCoaster(void) {
     position_.y -= tackleManager.tackleSpeed;
 
     //足場破壊処理
-    if (!isBreakCoaster && position_.y <= coasterPosY) {
+    if (!isBreakCoaster && position_.y <= kCoasterPosY) {
         isBreakCoaster = true;
+
+        //穴を生成
+        ExactPlayerBattle::SetCenterPit(true, kPitHalfWidth);
     }
 
     //終了処理
@@ -600,7 +605,7 @@ Vector2* Boss::GetTackleForm2StartPos(void) const {
 /// </summary>
 /// <returns>isBreakCoaster</returns>
 bool Boss::GetIsCoasterBroken(void) const {
-    isBreakCoaster;
+    return isBreakCoaster;
 }
 
 #pragma endregion
