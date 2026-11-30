@@ -48,15 +48,28 @@ enum class BossState {
 	Toy,
 
 	//行動(Form2)
-	FlameInForm2,
+	FrameInForm2,
 	BreakStageForm2,
+
 
 	//攻撃(Form2)
 	Stage2Special,
-
+	TackleHorizonForm2,
+	TackleVerticalForm2,
 
 };
-enum class BossAttack { Press, Shot, Rush, Top, YoYo };
+
+//ボスの攻撃種類
+enum class BossAttack {
+	Press, 
+	Shot, 
+	Rush, 
+	Top, 
+	YoYo,
+
+	TackleHorizonForm2,
+	TackleVerticalForm2,
+};
 
 class Boss {
 public:
@@ -342,11 +355,18 @@ private:
 
 #pragma region 関数: Form2
 	void UpdateFlightStage2(); // 予兆・攻撃以外の空中移動
+
 	void DecideHoveringSide();//画面内に降りる際の居座る位置決定
+	void MoveFrameInHovering(); //画面外から降りてくる処理
+	bool MoveFrameOutHovering(); //画面外に飛んでいく処理(飛んでいき終わったかを返す)
+	void ResetHoveringEasingT();
+
 	void ChooseAttackStage2();
 
 	void UpdatePressStage2();
 	void UpdateRushStage2();
+	void TackleHorzonForm2();
+	void TackleVerticalForm2();
 	void UpdateStage2Special();
 
 #pragma endregion
