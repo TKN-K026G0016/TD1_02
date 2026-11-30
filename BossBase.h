@@ -49,6 +49,7 @@ enum class BossState {
 
 	//行動(Form2)
 	FrameInForm2,
+	FrameOutForm2,
 	BreakStageForm2,
 
 
@@ -67,8 +68,8 @@ enum class BossAttack {
 	Top, 
 	YoYo,
 
-	TackleHorizonForm2,
-	TackleVerticalForm2,
+	TackleHorizonForm2 = 7,
+	TackleVerticalForm2 = 8,
 };
 
 class Boss {
@@ -365,6 +366,8 @@ private:
 
 	void UpdatePressStage2();
 	void UpdateRushStage2();
+	void DecideTackleSide();
+	void WarpToTackleStartPos();
 	void TackleHorzonForm2();
 	void TackleVerticalForm2();
 	void UpdateStage2Special();

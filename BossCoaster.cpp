@@ -59,8 +59,116 @@ static DataHovering dataHovering;
 
 #pragma endregion
 
+#pragma region データ: Tackle関係
+
+enum class TackleSide {
+    Up,
+    Down,
+    Left,
+    Right,
+    Center,
+
+    Count
+};
+
+struct TackleManager {
+    //タックルの方向
+    TackleSide nowSide = TackleSide::Right;
+
+    //タックルの開始地点
+    Vector2 startTacklePos[ToInt(TackleSide::Count)] = {
+        //Up
+        {1500, 500},
+        //Down
+        {1500, 200},
+        //Left
+        {400, 1200},
+        //Right
+        {880, 1200},
+        //Center
+        {640, 1200}
+    };
+
+    //タックルの速度
+    float tackleSpeed = 25.0f;
+    //タックルの持続時間
+    Timer tackleTimer{ 60 };
+
+};
+static TackleManager tackleManager;
+
+
+#pragma endregion
+
 // このステージ専用のボスAI（共通Bossクラスのメンバー関数）。
 void Boss::ChooseAttackStage2() {
+
+#pragma region 怪しい
+    //const float x = targetPosition_ ? targetPosition_->x : 640.0f;
+    //const float y = targetPosition_ ? targetPosition_->y : 300.0f;
+    //const float speed = Abs(targetVelocity_.x);
+
+    //// 7=横タックル、8=縦タックル、5=ミサイル、6=カッター、1=射撃
+    //const int slots[] = { 7, 8, 5, 6, 1 };
+    //float score[] = {
+    //    45.0f + (targetUsingWire_ ? 12.0f : 0.0f),          // 7: 横タックル
+    //    35.0f + (y < 320.0f ? 21.0f : 0.0f),               // 8: 縦タックル
+    //    39.0f + (speed < 3.5f ? 18.0f : 0.0f),              // 5: ミサイル
+    //    33.0f + (targetUsingWire_ ? 19.0f : 0.0f),         // 6: 8の字カッター
+    //    28.0f + (x > 330.0f && x < 960.0f ? 10.0f : 0.0f) // 1: 射撃
+    //};
+
+    //int bestSlot = -1;
+    //float bestScore = -1.0e9f;
+
+    //for (int i = 0; i < 5; ++i) {
+    //    const int slot = slots[i];
+
+    //    // エディタのON/OFF判定
+    //    bool enabled = false;
+    //    if (slot == 5) {
+    //        enabled = BossCombatEditor::values.missileEnabled;
+    //    } else if (slot == 6) {
+    //        enabled = BossCombatEditor::values.cutterEnabled;
+    //    } else if (slot == 7) {
+    //        // 従来の横突進(2)の有効フラグを流用（または常にtrue）
+    //        enabled = BossCombatEditor::Enabled(2);
+    //    } else if (slot == 8) {
+    //        // 従来の縦突進(0)の有効フラグを流用（または常にtrue）
+    //        enabled = BossCombatEditor::Enabled(0);
+    //    } else {
+    //        enabled = BossCombatEditor::Enabled(slot);
+    //    }
+
+    //    if (!enabled) continue;
+
+    //    float v = score[i];
+    //    if (slot == stage2LastSlot_) v -= 46.0f;          // 同じ攻撃の連続を避ける
+    //    if (slot == 6 && attackCount_ % 4 == 2) v += 32.0f; // カッターを定期的に採用
+    //    if (slot == 8 && attackCount_ % 4 == 3) v += 30.0f; // 縦タックルも定期的に採用
+
+    //    v += float((attackCount_ * 11 + slot * 19) % 17);
+    //    if (v > bestScore) {
+    //        bestScore = v;
+    //        bestSlot = slot;
+    //    }
+    //}
+
+    //if (bestSlot < 0) return;
+    //stage2LastSlot_ = bestSlot;
+    //++attackCount_;
+
+    //// 5, 6 なら特殊攻撃、それ以外（1, 7, 8）は BossAttack へそのままキャスト
+    //if (bestSlot == 5 || bestSlot == 6) {
+    //    stage2SpecialMode_ = bestSlot - 4; // 5→1(ミサイル), 6→2(カッター)
+    //    ChangeState(BossState::Stage2Special);
+    //} else {
+    //    nextAttack_ = static_cast<BossAttack>(bestSlot);
+    //}
+
+#pragma endregion
+
+#pragma region 旧ver
     // 第2ステージ専用の軽量AI。7種類すべてを機械的に順番再生するのではなく、
     // プレイヤーの高度・横移動・グリップ状態・直前の技から攻撃を選択する。
     // 0=縦突進、1=射撃、2=横突進、5=ミサイル、6=カッター。
@@ -100,6 +208,9 @@ void Boss::ChooseAttackStage2() {
     else {
         nextAttack_ = static_cast<BossAttack>(bestSlot);
     }
+
+#pragma endregion
+
 }
 
 /// <summary>
@@ -259,11 +370,43 @@ void Boss::UpdateFlightStage2() {
 
 #pragma region 関数: 攻撃関係
 
+void Boss::DecideTackleSide(void) {
+
+    int randomNum = GetRand(1, 4);
+
+    //ヨコ
+    if (nextAttack_ == BossAttack::TackleHorizonForm2) {
+        tackleManager.nowSide = (randomNum <= 3) ? TackleSide::Down : TackleSide::Up;
+    }
+    //タテ
+    else if(nextAttack_ == BossAttack::TackleVerticalForm2){
+        tackleManager.nowSide = (randomNum <= 2) ? TackleSide::Right : TackleSide::Left;
+    }
+
+    tackleManager.tackleTimer.Reset();
+}
+
+
+void Boss::WarpToTackleStartPos(void) {
+    position_ = tackleManager.startTacklePos[ToInt(tackleManager.nowSide)];
+}
+
 /// <summary>
 /// タックル(ヨコ)の処理
 /// </summary>
 /// <param name=""></param>
 void Boss::TackleHorzonForm2(void) {
+    position_.x -= tackleManager.tackleSpeed;
+
+
+    //終了処理
+    tackleManager.tackleTimer.CountUp();
+    if (tackleManager.tackleTimer.IsReady()) {
+        tackleManager.tackleTimer.Reset();
+
+        //舞い降りるように戻ってくる
+        ChangeState(BossState::FrameInForm2);
+    }
 
 }
 
@@ -272,7 +415,16 @@ void Boss::TackleHorzonForm2(void) {
 /// </summary>
 /// <param name=""></param>
 void Boss::TackleVerticalForm2(void) {
+    position_.y -= tackleManager.tackleSpeed;
 
+    //終了処理
+    tackleManager.tackleTimer.CountUp();
+    if (tackleManager.tackleTimer.IsReady()) {
+        tackleManager.tackleTimer.Reset();
+
+        //舞い降りるように戻ってくる
+        ChangeState(BossState::FrameInForm2);
+    }
 }
 
 #pragma endregion

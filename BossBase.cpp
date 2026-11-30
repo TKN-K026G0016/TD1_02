@@ -39,8 +39,6 @@ struct DataFinishRush {
     //ラッシュの終了ダメージ量
     int totalDamageLimit = 100;
 
-    //ダメージの間隔
-    int damageInterval = 5;
     //ダメージ量
     int damage = 4;
     //振動の強さ
@@ -100,6 +98,14 @@ struct DataArm {
 static constexpr DataArm dataArm;
 
 #pragma endregion
+
+#pragma region データ: 攻撃力
+
+//Tackle(Form2)の攻撃力
+static constexpr int kTackleForm2DamageValue = 10;
+
+#pragma endregion
+
 
 // オブジェクトを使い始めるときに値を初期状態へ戻す。リトライ時にも重要。
 void Boss::Initialize(Vector2 spawnPos) {
@@ -510,10 +516,15 @@ void Boss::UpdateBullets() {
 }
 // ボスの攻撃とプレイヤーの距離や重なりを調べ、ダメージ量を返す。
 int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitSource) {
+
+#pragma region 攻撃判定なし
     // 墜落から連打のあいだは無防備なボス。攻撃判定を完全に止める。
     if (IsDefeated() || state_ == BossState::ArmorCurl ||
         state_ == BossState::ArmorFalling || state_ == BossState::ArmorImpact ||
         state_ == BossState::ArmorStun) return 0;
+
+#pragma endregion
+
     for (auto& b : bullets_) if (b.active) {
         const float r = playerRadius + 10.0f;
         if (Dist2(playerPosition, b.position) <= r * r) {
@@ -522,26 +533,53 @@ int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitS
             return BossStage1::kBulletDamage;
         }
     }
+
+#pragma region オモチャ攻撃
     if (state_ == BossState::Toy) {
         const float toyRadius = nextAttack_ == BossAttack::Top ? battleSettings_.topHitRadius : 48.0f;
         const float r = playerRadius + toyRadius;
         if (Dist2(playerPosition, toyPosition_) <= r * r && !toyHasHitPlayer_) {
             toyHasHitPlayer_ = true;
             if (hitSource) *hitSource = toyPosition_;
+
             return BossStage1::kToyDamage;
         }
         if (Dist2(playerPosition, toyPosition_) > r * r * 4.0f) toyHasHitPlayer_ = false;
     }
+
+#pragma endregion
+
+#pragma region 突進(Old)
     if (coasterStage_ && state_ == BossState::Rush) {
         const float dx = Abs(playerPosition.x - position_.x);
         if (dx <= BossStage1::kBossWidth * 0.5f + playerRadius &&
             Abs(playerPosition.y - position_.y) <= kHitRadius + playerRadius) {
             rushHitPlayer_ = true;
             if (hitSource) *hitSource = position_;
-            return 18;
+
+            return kTackleForm2DamageValue;
         }
         return 0;
     }
+#pragma endregion
+
+
+#pragma region 突進(Form2)
+
+    if (state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2) {
+        // 横タックルは横長、縦タックルは縦長で判定
+        const float halfW = (state_ == BossState::TackleHorizonForm2) ? BossStage1::kBossWidth * 0.5f : kHitRadius;
+        const float halfH = (state_ == BossState::TackleHorizonForm2) ? kHitRadius : BossStage1::kBossWidth * 0.5f;
+
+        if (Abs(playerPosition.x - position_.x) <= halfW + playerRadius && Abs(playerPosition.y - position_.y) <= halfH + playerRadius) {
+            if (hitSource) *hitSource = position_;
+            return 20; // ダメージ量（必要に応じて調整）
+        }
+        return 0;
+    }
+
+#pragma endregion
+
     const bool dangerous = state_ == BossState::Rush ||
         (state_ == BossState::Press &&
             (pressPhase_ == PressPhase::Dive || pressPhase_ == PressPhase::Impact));
@@ -626,9 +664,16 @@ void Boss::Update() {
             (IsEnraged() ? 24 : battleSettings_.idleFrames))) {
             const bool anyAttack = BossCombatEditor::AnyAttackEnabled() ||
                 (coasterStage_ && (BossCombatEditor::values.missileEnabled || BossCombatEditor::values.cutterEnabled));
+
+
             if (anyAttack) {
                 ChooseAttack();
-                if (state_ == BossState::Idle) ChangeState(BossState::Warning);
+                //タックル攻撃が選ばれた場合、まずはFrameOut処理へ
+                if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+                    ChangeState(BossState::FrameOutForm2);
+                } else {
+                    ChangeState(BossState::Warning);
+                }
             }
         }
         break;
@@ -661,22 +706,6 @@ void Boss::Update() {
 
             //呼び動作の時間
             durationFrames = battleSettings_.toyWarning;
-            break;
-        }
-
-                            //==================
-                            // 突進(form2)
-                            //==================
-        case BossAttack::TackleHorizonForm2: case BossAttack::TackleVerticalForm2: {
-            //完全に浮き上がるまで待機
-            if (!MoveFrameOutHovering()) return;
-
-            //突進位置の決定
-
-            //一定時間経過したら
-
-            //突進開始
-
             break;
         }
 
@@ -747,6 +776,12 @@ void Boss::Update() {
                     armOpen_ = false;
                     ChangeState(BossState::Toy);
                 }
+                break;
+            case BossAttack::TackleHorizonForm2:
+                ChangeState(BossState::TackleHorizonForm2);
+                break;
+            case BossAttack::TackleVerticalForm2:
+                ChangeState(BossState::TackleVerticalForm2);
                 break;
             }
         }
@@ -933,6 +968,20 @@ void Boss::Update() {
 
         break;
     }
+    case BossState::FrameOutForm2: {
+        //画面外に移動完了したら、
+        if (MoveFrameOutHovering()) {
+            if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+                //突進方向の決定
+                DecideTackleSide();
+                //警告処理へ
+                ChangeState(BossState::Warning);
+            }
+        }
+
+        break;
+    }
+
     //Form2の突進(横)
     case BossState::TackleHorizonForm2: {
         TackleHorzonForm2();
@@ -1064,8 +1113,10 @@ void Boss::ChangeState(BossState next) {
         // 突進(Form2)
         //===================
         if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
-            //HoveringEasingTをリセット
-            ResetHoveringEasingT();
+            //突進方向の決定
+
+            //背景に飛んでいくエフェクトを出す
+
         }
 
         visual_.SetMode(BossVfxMode::Warning);
@@ -1215,6 +1266,23 @@ void Boss::ChangeState(BossState next) {
     case BossState::FrameInForm2: {
         //どこに居座るのかを決定
         DecideHoveringSide();
+
+        break;
+    }
+    case BossState::FrameOutForm2: {
+        //HoveringEasingTをリセット
+        ResetHoveringEasingT();
+
+        break;
+    }
+
+    case BossState::TackleHorizonForm2: {
+        WarpToTackleStartPos();
+        
+        break;
+    }
+    case BossState::TackleVerticalForm2: {
+        WarpToTackleStartPos();
 
         break;
     }
