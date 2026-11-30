@@ -502,6 +502,11 @@ namespace ExactSampleNonAlternateBattle {
 		static bool isGripLock = false;              // 狙ってる杭があるか
 		static int gripLockIdx = 0;                  // 狙ってる杭の番号
 
+		//ラッシュ関係
+		static bool isDownBossLock = false;
+		static Vector2 downBossScreenPos = {};
+
+
 		// 入力方向の矢印
 		static float aimArrowAng = 0.0f;             // 矢印の現在の角度(プレイヤー中心から)
 		static float aimArrowAlpha = 0.0f;           // 矢印の濃さ(0〜1)。入力が無いと消える
@@ -830,9 +835,19 @@ namespace ExactSampleNonAlternateBattle {
 						candCount = 0;
 						lockIdx = 0;
 						bool isLock = false;
+
+						// ダウン中のボスがロック範囲内なら最優先ターゲットにする（-2 = ボス本体）
+						if (isDownBossLock && !(hasExclude && exIdx == -2)) {
+							candIdx[0] = -2;
+							candCount = 1;
+							lockIdx = -2;
+							return true;
+						}
+
 						float adx = aimDx;
 						float ady = aimDy;
 						float lockCos = kGripLockCos;
+
 						if (hasAimDir == false) {
 							// 何も倒してない時:向いてる方向を基準に、どの向きの杭でも狙える(近くて向きが合うものを優先)
 							adx = player.isFacingRight ? 1.0f : -1.0f;
@@ -894,6 +909,39 @@ namespace ExactSampleNonAlternateBattle {
 				for (int h = 0; h < 2; h++) {
 					isOut[h] = (sets[h].isActive == true && sets[h].state == kSetOut && sets[h].gripPhase != kGripUnwind);
 				}
+
+#pragma region ラッシュ関係
+
+				isDownBossLock = false;
+				downBossScreenPos = {};
+				isDownBossLock = false;
+				if (ExactPlayerBattle::dataFinishRush.bossPtr != nullptr &&
+									ExactPlayerBattle::dataFinishRush.bossPtr->GetIsStunned()) {
+					::Vector2 bPos = ExactPlayerBattle::dataFinishRush.bossPtr->GetPosition();
+					// ワールド座標(Y上向き) → サンプル座標(Y下向き)へ変換
+					downBossScreenPos = { bPos.x, static_cast<float>(kWindowHeight) - bPos.y };
+
+					float dx = downBossScreenPos.x - player.pos.x;
+					float dy = downBossScreenPos.y - player.pos.y;
+					float dist = sqrtf(dx * dx + dy * dy);
+					float bossRange = PlayerTuning::values.lockRange * BossCombatEditor::values.bossGripRangeMultiplier;
+
+					if (dist <= bossRange && dist >= 40.0f) {
+						// 入力方向がある場合は向きの一致（cos）もチェック
+						bool aimOk = true;
+						if (hasAimDir) {
+							float cosA = (dx * aimDx + dy * aimDy) / dist;
+							if (cosA < BossCombatEditor::values.bossGripAimCos) {
+								aimOk = false;
+							}
+						}
+						if (aimOk) {
+							isDownBossLock = true;
+						}
+					}
+				}
+
+#pragma endregion
 
 				// 狙いマーク:まだ出してない触手が狙う杭を出す(もう片方が掴んでる杭は除く)
 				gripCandCount = 0;
@@ -1947,9 +1995,12 @@ namespace ExactSampleNonAlternateBattle {
 				// 自動照準マーク:届く範囲の杭に薄いマーク、狙ってる杭には回る大きいマーク(次に撃つ触手の色。狙ってる杭にはL/R)
 				for (int i = 0; i < gripCandCount; i++) {
 					bool isTarget = (isGripLock == true && gripCand[i] == gripLockIdx);
-					float mx = stakes[gripCand[i]].pos.x;
-					float my = stakes[gripCand[i]].pos.y;
+
+					// -2(ダウン中のボス)ならボスの座標、それ以外なら杭の座標を使う
+					float mx = (gripCand[i] == -2) ? downBossScreenPos.x : stakes[gripCand[i]].pos.x;
+					float my = (gripCand[i] == -2) ? downBossScreenPos.y : stakes[gripCand[i]].pos.y;
 					float half = (isTarget ? kGripMarkSize : kGripMarkSizeSub) * 0.5f;
+
 					float ang = 0.0f;
 					unsigned int markBase = 0xFFFFFFFFu;
 					if (gripMarkSet >= 0) {
