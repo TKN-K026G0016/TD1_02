@@ -1,9 +1,11 @@
 #pragma once
 #include "Vector2.h"
-
 class Boss;
-
 namespace ExactPlayerBattle {
+    void SetBoss(Boss* boss);
+    void SetIsFinishRush(bool enabled);
+    void SetFinishRushTarget(Vector2 target);
+    void RequestReleaseAllGrips();
     struct Snapshot {
         Vector2 position = { 420,128 }; Vector2 velocity = {}; bool gripping = false; bool pulling = false; int gripIndex = -1; int peeledStake = -1;
         int handGripIndex[2] = { -1,-1 }; bool handPulling[2] = { false,false };
@@ -14,16 +16,9 @@ namespace ExactPlayerBattle {
     // 第2ステージでスクロールする背景GPの個数（0なら通常ステージ）。
     void SetMovingAnchorCount(int count);
     void RequestReleaseBossGrips();
-    void RequestReleaseAllGrips();
-
-    void SetBoss(Boss* boss);
-    void SetIsFinishRush(bool enable);
-    bool GetIsFinishRush();
-    void SetFinishRushTarget(Vector2 targetPos);
-    Vector2 GetFinishRushTarget();
-
     int BossAnchorStart();
     void Reset();
+    void SetLargeArena(bool enabled);
     void SetAlternate(bool alternate);
     bool IsAlternate();
     void Update(const Vector2* anchors, int count);

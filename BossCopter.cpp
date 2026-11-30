@@ -389,7 +389,7 @@ void Boss::DrawCopterArt(float bodyLean) const {
     DrawImagePart(kBreakArt[0], position_, bodyLean, breakHandles[0]);
 
     //DrawTextureAsObj(BodyTexture, position_, { 256, 256 }, 0.0f, false);
-    
+
     //目の描画
     DrawImagePart(kAccessoryArt[kAccessoryGripCount - 1], position_, bodyLean, extraHandles[kAccessoryGripCount - 1]);
 }

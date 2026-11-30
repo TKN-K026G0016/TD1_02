@@ -1,4 +1,5 @@
 #include "AssetEditor.h"
+#include "PeelEditorSettings.h"
 #include "Stage2Tuning.h"
 #include "BossCombatEditorSettings.h"
 // 【このファイルの役割】BossBase.cpp — ステージ1・2共通のボス状態・外装・戦闘処理
@@ -150,9 +151,17 @@ void Boss::Initialize(Vector2 spawnPos) {
 
     LoadTexture();
 
+    PeelEditor::Apply(0);
+    ApplyPeelProfile();
     ExactPlayerBattle::SetBoss(this);
 }
 // ボスが狙うプレイヤー位置の参照先を保存する。ポインタ先の寿命に注意。
+void Boss::ApplyPeelProfile() {
+    const int form = coasterStage_ ? 1 : 0;
+    armorPlates_ = 0;
+    for (int i = 1;i < BossStage1::kArmorPlates;++i) { armorAttached_[i] = PeelEditor::Enabled(form, i); if (armorAttached_[i]) ++armorPlates_; }
+    for (int i = 0;i < kAccessoryGripCount - 1;++i) accessoryAttached_[i] = PeelEditor::Enabled(form, i + BossStage1::kArmorPlates);
+}
 void Boss::SetTarget(const Vector2* playerPosition) { targetPosition_ = playerPosition; }
 // 【調整ポイント】外装の各取っ掛かりは本体に追従する。
 // ボスのX移動と一緒に動く。0=左/1=中央/2=右。
@@ -180,11 +189,13 @@ bool Boss::IsArmorAttached(int plate) const {
 /// <returns></returns>
 Vector2 Boss::GetArmorGripPoint(int plate) const {
     if (plate < 0 || plate >= BossStage1::kArmorPlates) return position_;
+    if (plate > 0) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[plate - 1]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
     return { position_.x + battleSettings_.partGrips[plate].x,
         position_.y + battleSettings_.partGrips[plate].y };
 }
 Vector2 Boss::GetAccessoryGripPoint(int index) const {
     if (index < 0 || index >= kAccessoryGripCount) return position_;
+    if (index < kAccessoryGripCount - 1) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[index + 3]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
     return { position_.x + battleSettings_.accessoryGrips[index].x,
         position_.y + battleSettings_.accessoryGrips[index].y };
 }
@@ -392,7 +403,7 @@ void Boss::ChangeState(BossState next) {
             toyPosition_ = armPosition_;
 
         }
-        
+
 
         visual_.SetMode(BossVfxMode::Warning);
         break;
@@ -449,7 +460,7 @@ void Boss::ChangeState(BossState next) {
         //ズームイン
         SetBossMashCamera(true, position_.x, position_.y);
         //プレイヤーの移動を止める
-        SetIsFinishRush(true);
+        ExactPlayerBattle::SetIsFinishRush(true);
 
         break;
     }
@@ -459,14 +470,15 @@ void Boss::ChangeState(BossState next) {
         SetBossMashCamera(false, 640.0f, 360.0f);
 
         //プレイヤーを解放
-        SetIsFinishRush(false);
+        ExactPlayerBattle::SetIsFinishRush(false);
 
         //吹き飛ぶ方向設定
-        if(targetPosition_){
+        if (targetPosition_) {
             float playerX = targetPosition_->x;
             if (position_.x >= playerX) {
                 dataBlowAway.blowToRight = true;
-            } else {
+            }
+            else {
                 dataBlowAway.blowToRight = false;
             }
         }
@@ -480,7 +492,7 @@ void Boss::ChangeState(BossState next) {
     case BossState::Return: {
         dataReturn.easingT = 0.0f;
         position_ = dataReturn.firstPos;
-        
+
         break;
     }
 
@@ -543,7 +555,7 @@ void Boss::ChangeState(BossState next) {
         PunchCamera(0.13f, 13);
 
         //プレイヤーを解放
-        SetIsFinishRush(false);
+        ExactPlayerBattle::SetIsFinishRush(false);
 
         break;
     }
@@ -570,6 +582,7 @@ void Boss::BeginArmorRebuild() {
     armorStrain_ = 0.0f;
 
     hitCooldown_ = 0;
+    ApplyPeelProfile();
 }
 
 
@@ -857,6 +870,8 @@ void Boss::Update() {
     // 【注目】【状態別の開始処理】新状態になった瞬間に目標固定・弾消去・カメラ演出等を行う。
     switch (state_) {
     case BossState::Idle: {
+        // ネジなし設定でも攻略不能にしない。既存のダウン・ラッシュへ進む。
+        if (armorPlates_ == 0 && AllAccessoriesRemoved()) { ChangeState(BossState::ArmorCurl); break; }
         // 【直した原因③】射撃で横へノックバックした後、そのまま位置がズレ続けていた。
         // 毎回同じ位置へ戻さず、新しい巡回地点へ向かう。
         UpdateFlight();
@@ -876,9 +891,9 @@ void Boss::Update() {
         break;
     }
 
-    //==================
-    // 予備動作処理
-    //==================
+                        //==================
+                        // 予備動作処理
+                        //==================
     case BossState::Warning: {
         // 技ごとに予兆時間を変える。種類は今までの5つを維持。
         int durationFrames = BossStage1::kWarningFrames;
@@ -888,15 +903,16 @@ void Boss::Update() {
         case BossAttack::Shot: durationFrames = battleSettings_.shotWarning;break;
 
 
-        //==================
-        // コマとヨーヨー
-        //==================
+            //==================
+            // コマとヨーヨー
+            //==================
         case BossAttack::Top:case BossAttack::YoYo: {
 
             //ヨーヨーとコマをアームの先に合わせる
             if (toyDirection_ == 1) {
                 toyPosition_ = { armPosition_.x + toyReadyOffset_.x, armPosition_.y + toyReadyOffset_.y };
-            } else {
+            }
+            else {
                 toyPosition_ = { armPosition_.x - toyReadyOffset_.x, armPosition_.y + toyReadyOffset_.y };
             }
 
@@ -957,16 +973,16 @@ void Boss::Update() {
         //==================
         if (stateFrame_ >= duration && readyToRush) {
             switch (nextAttack_) {
-            case BossAttack::Press: 
-                ChangeState(BossState::Press); 
+            case BossAttack::Press:
+                ChangeState(BossState::Press);
                 break;
-            case BossAttack::Shot: 
+            case BossAttack::Shot:
                 ChangeState(BossState::Shot);
                 break;
-            case BossAttack::Rush: 
-                ChangeState(BossState::Rush); 
+            case BossAttack::Rush:
+                ChangeState(BossState::Rush);
                 break;
-            case BossAttack::Top: case BossAttack::YoYo: 
+            case BossAttack::Top: case BossAttack::YoYo:
                 if (armEasingT_ >= 1.0f) {
                     armOpen_ = false;
                     ChangeState(BossState::Toy);
@@ -1026,12 +1042,12 @@ void Boss::Update() {
         }
         break;
 
-    //ダウンに入った瞬間の処理
+        //ダウンに入った瞬間の処理
     case BossState::ArmorImpact:
         if (stateFrame_ >= BossStage1::kArmorImpactFrames)ChangeState(BossState::ArmorStun);
         break;
 
-    //ダウン中の処理
+        //ダウン中の処理
     case BossState::ArmorStun: {
 
 
@@ -1039,9 +1055,9 @@ void Boss::Update() {
         break;
     }
 
-    //==================
-    //タコ殴りラッシュ
-    //==================
+                             //==================
+                             //タコ殴りラッシュ
+                             //==================
     case BossState::BeHittedFinsihRush: {
 
         //ラッシュ演出の触手のtargetPosを更新
@@ -1061,20 +1077,21 @@ void Boss::Update() {
             else {
                 ChangeState(BossState::BlowAwayAfterRush);
             }
-            
+
         }
 
         break;
     }
-    //==================
-    //タコ殴りラッシュ後の吹き飛ばし
-    //==================
+                                      //==================
+                                      //タコ殴りラッシュ後の吹き飛ばし
+                                      //==================
     case BossState::BlowAwayAfterRush: {
 
         //プレイヤーの逆方向に吹き飛ぶ
         if (dataBlowAway.blowToRight) {
             position_.x += dataBlowAway.moveSpeedX;
-        } else {
+        }
+        else {
             position_.x -= dataBlowAway.moveSpeedX;
         }
         position_.y += dataBlowAway.moveSpeedY;
@@ -1087,9 +1104,9 @@ void Boss::Update() {
 
         break;
     }
-    //==================
-    //復帰処理
-    //==================
+                                     //==================
+                                     //復帰処理
+                                     //==================
     case BossState::Return: {
 
         if (stateFrame_ < dataReturn.waitTime) return;
@@ -1166,7 +1183,7 @@ void Boss::Update() {
 /// タコ殴りラッシュでのダメージ処理
 /// </summary>
 /// <param name=""></param>
-void Boss:: DamageByFinishRash(void) {
+void Boss::DamageByFinishRash(void) {
     if (state_ != BossState::BeHittedFinsihRush) return;
 
     dataFinishRush.totalDamage += dataFinishRush.damage;
@@ -1176,7 +1193,8 @@ void Boss:: DamageByFinishRash(void) {
 
         ShakeCamera(dataFinishRush.shakeCameraPow, dataFinishRush.shakeCameraTime);
 
-    } else {
+    }
+    else {
         hp_ = 0;
     }
-} 
+}

@@ -4,6 +4,7 @@
 // 物理・GP・ネジの座標は変更しない（表示用）。
 #include <Novice.h>
 #include "StageCollision.h"
+#include "PeelEditorSettings.h"
 #include <Windows.h>
 #include <commdlg.h>
 #include <algorithm>
@@ -226,6 +227,8 @@ namespace BossPartsEditor {
         const size_t slash = path.find_last_of("\\/");
         resourceRoot = slash == std::string::npos ? "." : path.substr(0, slash);
         initialized = true;
+        PeelEditor::path = resourceRoot + "\\boss_peel_settings.txt";
+        PeelEditor::Load();
         Load();
     }
     inline bool Active(int form) {
@@ -325,12 +328,13 @@ namespace BossPartsEditor {
     }
 #ifdef USE_IMGUI
     inline void DrawPanel() {
-        const char* forms[] = { "ボス1", "ボス2", "ボス3（準備用）", "ボス4（準備用）" };
+        const char* forms[] = { "ボス1", "ボス2", "ボス3（準備用）", "ボス4" };
         ImGui::Combo("編集するボス", &selectedBoss, forms, kBossCount);
         Profile& pf = profiles[selectedBoss];
+        PeelEditor::Draw(selectedBoss);
         ImGui::Checkbox("ゲーム描画をパーツ構成に置き換える", &pf.enabled);
-        if (selectedBoss >= 2)
-            ImGui::TextWrapped("ボス3・4は配置の保存と編集のみ。戦闘ステージへの接続は今後追加します。");
+        if (selectedBoss == 2)
+            ImGui::TextWrapped("ボス3は配置の保存と編集のみ。戦闘ステージへの接続は今後追加します。");
         if (selectedBoss == 0 && ImGui::Button("第1ボスの既存パーツを読み込む")) {
             // 現在のゲーム内で使われているPNGと配置を初期配置として登録する。
             struct Seed { const char* name; const char* path; float l, t; int w, h; int link; int layer; };
@@ -413,6 +417,8 @@ namespace BossPartsEditor {
             ImGui::DragInt("描画順", &p.layer, 1.f, -100, 100);
             const char* linkLabels[] = { "常時表示","本体GP（破壊不可）","左プロペラ","中央プロペラ","右プロペラ",
                                       "ジェット1","ジェット2","ジェット3","ジェット4","パイプ","目GP（破壊不可）" };
+            if (selectedBoss == 1) { for (int i = 2;i <= 9;++i) { static const char* names[] = { "ネジ1","ネジ2","ネジ3","ネジ4","ネジ5","ネジ6","ネジ7","ネジ8" }; linkLabels[i] = names[i - 2]; } }
+            if (selectedBoss == 3) { linkLabels[2] = "ナパーム弾"; linkLabels[3] = "連射弾"; linkLabels[4] = "反射カッター"; linkLabels[5] = "GP引き抜き・巻き直し"; }
             int linkIndex = (p.link < 0) ? 0 : (p.link < 4 ? p.link + 1 : (p.link >= 10 && p.link <= 15 ? p.link - 5 : 0));
             if (ImGui::Combo("破壊状態と連動", &linkIndex, linkLabels, 11))
                 p.link = (linkIndex == 0 ? -1 : (linkIndex <= 4 ? linkIndex - 1 : linkIndex + 5));

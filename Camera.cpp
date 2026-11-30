@@ -37,6 +37,9 @@ struct Camera {
     Matrix3x3 worldToScreenMatrix = {};
 };
 Camera camera;
+static bool largeArenaCamera = false;
+static Vector2 largeTarget{};
+void SetLargeArenaCamera(bool enabled, float x, float y) { largeArenaCamera = enabled; largeTarget = { x,y }; }
 
 /// <summary>
 /// 画面変換行列の更新処理
@@ -78,6 +81,14 @@ void SetCameraFollowY(float playerWorldY) {
 void UpdateCamera(void) {
     // 座標をいきなり変えず、8%ずつ追従。描画を一切増やさず滑らかにする。
     // カメラ設定：従来の固定モードを初期値として維持。
+    if (largeArenaCamera) {
+        camera.zoom = 1.0f;
+        const float x = (std::max)(640.0f, (std::min)(1860.0f, largeTarget.x));
+        const float y = (std::max)(360.0f, (std::min)(720.0f, largeTarget.y));
+        camera.pos.x = (std::max)(640.0f, (std::min)(1860.0f, camera.pos.x + (x - camera.pos.x) * 0.15f));
+        camera.pos.y = (std::max)(360.0f, (std::min)(720.0f, camera.pos.y + (y - camera.pos.y) * 0.15f));
+        camera.shakeOffset = {}; UpdateWorldToScreenMatrix(); return;
+    }
     auto& t = CameraBackgroundTuning::Current();
     const float goalZoom = camera.bossMashCamera ? 1.28f
         : (std::max)(1.0f, t.zoom); // ステージより広い範囲を見せない
@@ -123,8 +134,6 @@ void UpdateCamera(void) {
     else {
         camera.shakeOffset = {};
     }
-
-
     UpdateWorldToScreenMatrix();
 }
 

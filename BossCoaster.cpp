@@ -1,4 +1,5 @@
 // このボス専用のAI・移動・攻撃処理。
+#include "PeelEditorSettings.h"
 #include "BossBase.h"
 #include "BossCombatEditorSettings.h"
 #include "Camera.h"
@@ -141,9 +142,12 @@ void Boss::UpdateFlightStage2() {
 
 void Boss::StartCoasterStage() {
     coasterStage_ = true;
+    PeelEditor::Apply(1);
+    ApplyPeelProfile();
     armorPlates_ = 3;
     for (int i = 1; i < BossStage1::kArmorPlates; ++i) armorAttached_[i] = true;
     for (int i = 0; i < kAccessoryGripCount - 1; ++i) accessoryAttached_[i] = false;
+
 }
 
 bool Boss::TriggerFlybyForEditor(int style) {
