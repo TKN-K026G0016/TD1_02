@@ -137,15 +137,15 @@ public:
 	int GetAttackCount() const { return attackCount_; }
 	int GetNormalCombo() const { return normalComboHits_; }
 
-	//=====================
-	// 変数(共通)
-	//=====================
+#pragma region 変数: 共通
+
 	static constexpr int kMaxHp = BossStage1::kMaxHp;
 	static constexpr float kHitRadius = BossStage1::kBossHitRadius; // 大きくした本体に合わせた円判定
 
-	//=====================
-	// 関数(外部参照)
-	//=====================
+#pragma endregion
+
+#pragma region 関数: 外部参照
+
 	Vector2 GetPosition() const { return position_; }
 	BossState GetState() const { return state_; }
 
@@ -167,9 +167,11 @@ public:
 	//ラッシュでのダメージ処理
 	void DamageByFinishRash(void);
 
-	//=====================
-	// 関数(共通処理)
-	//=====================
+#pragma endregion
+
+
+#pragma region 関数: 共通の処理
+
 	//初期化処理
 	void Initialize(Vector2 spawnPos);
 	void Update();
@@ -180,25 +182,26 @@ public:
 	void Draw(const PortalArena& arena) const;
 	void DrawBolts(const PortalArena& arena) const;
 
-	//=====================
-	// 関数(共通の動き)
-	//=====================
+#pragma endregion
 
+#pragma region 関数: 共通の動き
 
-	//=====================
-	// 関数(Form1)
-	//=====================
+#pragma endregion
 
+#pragma region 関数: Form1
 
-	//=====================
-	// 関数(Form2)
-	//=====================
+#pragma endregion
+
+#pragma region 関数: Form2
+
 	bool IsCoasterStage() const { return coasterStage_; }
 	void StartCoasterStage();
 
 	// ステージ2専用: 1=大型ミサイル、2=8の字カッター。予兆→攻撃→離脱を共有。
 	int GetStage2SpecialMode() const { return state_ == BossState::Stage2Special ? stage2SpecialMode_ : 0; }
 	int GetStage2SpecialFrame() const { return stateFrame_; }
+
+#pragma endregion
 
 private:
 	void DrawCopterArt(float bodyLean) const;
@@ -283,15 +286,16 @@ private:
 	Vector2 pressReturnStart_ = {}, pressReturnDestination_ = {};
 
 
-	//アーム
+#pragma region 変数: アーム
 	bool armIsAlive_ = false;
 	bool armOpen_ = false;
 	Vector2 armPosition_ = {};
 	Vector2 armTargetOffset_ = {};
 	float armEasingT_ = 0.0f;
 
-	void UpdateArm(void);
+#pragma endregion
 
+#pragma region 変数: コマ・ヨーヨー
 	// コマ・ヨーヨーを共通の物理オブジェクト一個で表現する。
 	Vector2 toyPosition_ = {}, toyVelocity_ = {};
 	//コマ・ヨーヨーの待機座標
@@ -304,25 +308,46 @@ private:
 	int topWallHits_ = 0;
 	int topElapsed_ = 0;
 
+#pragma endregion
 
 
-	void UpdateFlight();
-	void UpdateFlightStage1();
-	void UpdateFlightStage2(); // 予兆・攻撃以外の空中移動
-	void ChangeState(BossState next);
 	void BeginArmorRebuild();
+	void ChangeState(BossState next);
 
-	void ChangePressPhase(PressPhase next);
+#pragma region 関数: 共通
+	void UpdateFlight();
 	void ChooseAttack();
-	void ChooseAttackStage1();
-	void ChooseAttackStage2();
+
+	void UpdateArm(void);
+
 	void UpdatePress();
-	void UpdatePressStage1();
-	void UpdatePressStage2();
-	void UpdateRushStage1();
-	void UpdateRushStage2();
-	void UpdateStage2Special();
-	void UpdateToy();
+	void ChangePressPhase(PressPhase next);
+
 	void Shoot(int spreadIndex = 0);
 	void UpdateBullets();
+
+#pragma endregion
+
+#pragma endregion
+
+#pragma region 関数: Form1
+	void UpdateFlightStage1();
+	void ChooseAttackStage1();
+
+	void UpdatePressStage1();
+	void UpdateRushStage1();
+	void UpdateToy();
+
+#pragma endregion
+
+#pragma region 関数: Form2
+	void UpdateFlightStage2(); // 予兆・攻撃以外の空中移動
+	void ChooseAttackStage2();
+
+	void UpdatePressStage2();
+	void UpdateRushStage2();
+	void UpdateStage2Special();
+
+#pragma endregion
+
 };
