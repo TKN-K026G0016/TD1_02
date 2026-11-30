@@ -14,11 +14,14 @@
 // 第1ステージの行動AI。本体・プロペラ・ジェット・パイプ・目を分割画像で描画する。
 // StageがBossの実体を所有し、Player座標への読み取り専用ポインタを渡す。
 enum class BossState {
+
+	//状態(共通)
 	Idle,
 	Warning,
-	Rush,
 	Recovery,
 	Dizzy,
+	Defeated,
+
 	ArmorCurl,
 	//ダウン時の墜落
 	ArmorFalling,
@@ -26,7 +29,6 @@ enum class BossState {
 	ArmorImpact,
 	//ダウン中
 	ArmorStun,
-
 	//タコ殴りラッシュ中の処理
 	BeHittedFinsihRush,
 	//ラッシュ後の吹き飛び処理
@@ -35,20 +37,29 @@ enum class BossState {
 	Return,
 
 	WakeBlast,
+
+	//攻撃(共通)
+	Rush,
 	Press,
 	Shot,
-	Toy,
 	ScrewRepair,
+
+	//攻撃(Form1)
+	Toy,
+
+	//行動(Form2)
+	FlameInForm2,
+	BreakStageForm2,
+
+	//攻撃(Form2)
 	Stage2Special,
-	Defeated
+
+
 };
 enum class BossAttack { Press, Shot, Rush, Top, YoYo };
 
 class Boss {
 public:
-	static constexpr int kMaxHp = BossStage1::kMaxHp;
-	static constexpr float kHitRadius = BossStage1::kBossHitRadius; // 大きくした本体に合わせた円判定
-	void Initialize(Vector2 spawnPos);
 	void ApplyPeelProfile();
 	// ゲーム起動時/F8リロード時にエディターで調整した5技とフック位置を反映。
 // エディターで保存した戦闘設定を、このオブジェクトへ反映する。
@@ -62,18 +73,11 @@ public:
 	// 【AI入力】速度・地上/空中・ワイヤーの使用状況を受け取る。
 	// PlayerをBossに所有させない（既存のクラス分担を維持）。
 	void SetTargetMotion(Vector2 velocity, bool grounded, bool usingWire);
-	void Update();
 	bool TriggerAttackForEditor(BossAttack attack); // 5技とも予兆から強制テスト
 	bool TriggerFlybyForEditor(int style); // ステージ2：0水平/1高高度/2急上昇/3 S字
 	bool BeginScrewRepair(int screwIndex);
 	bool IsRepairingScrew() const { return state_ == BossState::ScrewRepair; }
 	int RepairScrewIndex() const { return repairingScrew_; }
-
-	//テクスチャの取得
-	void LoadTexture(void) const;
-	//描画処理
-	void Draw(const PortalArena& arena) const;
-	void DrawBolts(const PortalArena& arena) const;
 
 	// グラップルの綱も外装剥がしに使う。第2引数はその判定。
 	// 戻り値: このフレームにダメージ/外装ヒットが成立したらtrue。
@@ -82,8 +86,6 @@ public:
 	bool TakeDamage(int amount, bool isGrappleHit = false,
 		bool isSpinHit = false, bool fromWireLaunch = false);
 	int TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitSource);
-	int GetHp() const { return hp_; }
-	int GetMaxHp() const { return battleSettings_.bossMaxHp; }
 	void SetCurrentHpForEditor(int value) {
 		if (IsDefeated()) return; // 撃破済み状態を数値変更だけで復活させない
 		hp_ = value < 1 ? 1 : (value > GetMaxHp() ? GetMaxHp() : value);
@@ -93,15 +95,10 @@ public:
 
 	//bool IsCoreExposed() const { /*return armorPlates_ == 0 && AllAccessoriesRemoved();*/ return false; }
 
-	bool IsDefeated() const { return state_ == BossState::Defeated/*hp_ <= 0*/; }
 	bool IsEnraged() const { return hp_ * 100 <= GetMaxHp() * battleSettings_.phase2HpPercent; }
 
 	//bool IsWeakPointOpen() const; // プレス硬直・ワイヤー回避後の失速中は弱点ダメージUP
 
-	bool IsDizzy() const { return state_ == BossState::Dizzy || state_ == BossState::ArmorStun; }
-	bool IsArmorStun() const { return state_ == BossState::ArmorStun; }
-	bool IsArmorCurling() const { return state_ == BossState::ArmorCurl; }
-	bool IsWaking() const { return state_ == BossState::WakeBlast; }
 	// スタン復帰時の吹き飛ばしをStage側に一度だけ渡す。
 	bool ConsumeWakeBlast();
 	// 【連打イベント】右スティックを弾き直した瞬間だけ呼ぶ。通常の攻撃判定と独立。
@@ -114,17 +111,8 @@ public:
 	}
 	bool IsMashActive() const { return /*state_ == BossState::ArmorStun*/false; }
 	bool IsArmorFalling() const { return state_ == BossState::ArmorFalling || state_ == BossState::ArmorImpact; }
-	bool IsCoasterStage() const { return coasterStage_; }
-	void StartCoasterStage();
-	// ステージ2専用: 1=大型ミサイル、2=8の字カッター。予兆→攻撃→離脱を共有。
-	int GetStage2SpecialMode() const { return state_ == BossState::Stage2Special ? stage2SpecialMode_ : 0; }
-	int GetStage2SpecialFrame() const { return stateFrame_; }
 
 	void NoteWireMotion(bool usingWire); // プレイヤーのワイヤー使用をAIへ報告
-	Vector2 GetPosition() const { return position_; }
-
-	void DamageByFinishRash(void);
-
 	//Vector2 GetCoreHitPoint() const { return { position_.x + battleSettings_.coreOffset.x,position_.y + battleSettings_.coreOffset.y }; }
 	//float GetCoreHitRadius() const { return battleSettings_.coreRadius; }
 
@@ -145,10 +133,30 @@ public:
 	void SetArmorStrain(int plate, float progress);
 	bool TryPeelArmor(int plate); // ポイントを狙って触手で引いた時だけ外装を剥がす
 	Vector2 GetArmorGripPoint() const { return GetArmorGripPoint(1); } // 旧API互換
-	BossState GetState() const { return state_; }
 	BossAttack GetSelectedAttack() const { return nextAttack_; }
 	int GetAttackCount() const { return attackCount_; }
 	int GetNormalCombo() const { return normalComboHits_; }
+
+	//=====================
+	// 変数(共通)
+	//=====================
+	static constexpr int kMaxHp = BossStage1::kMaxHp;
+	static constexpr float kHitRadius = BossStage1::kBossHitRadius; // 大きくした本体に合わせた円判定
+
+	//=====================
+	// 関数(外部参照)
+	//=====================
+	Vector2 GetPosition() const { return position_; }
+	BossState GetState() const { return state_; }
+
+	bool IsDizzy() const { return state_ == BossState::Dizzy || state_ == BossState::ArmorStun; }
+	bool IsArmorStun() const { return state_ == BossState::ArmorStun; }
+	bool IsArmorCurling() const { return state_ == BossState::ArmorCurl; }
+	bool IsWaking() const { return state_ == BossState::WakeBlast; }
+	bool IsDefeated() const { return state_ == BossState::Defeated; }
+
+	int GetHp() const { return hp_; }
+	int GetMaxHp() const { return battleSettings_.bossMaxHp; }
 
 	//ラッシュ開始処理
 	void StartFinishRush();
@@ -156,6 +164,41 @@ public:
 	bool GetIsStunned(void) const {
 		return state_ == BossState::ArmorStun;
 	};
+	//ラッシュでのダメージ処理
+	void DamageByFinishRash(void);
+
+	//=====================
+	// 関数(共通処理)
+	//=====================
+	//初期化処理
+	void Initialize(Vector2 spawnPos);
+	void Update();
+
+	//テクスチャの取得
+	void LoadTexture(void) const;
+	//描画処理
+	void Draw(const PortalArena& arena) const;
+	void DrawBolts(const PortalArena& arena) const;
+
+	//=====================
+	// 関数(共通の動き)
+	//=====================
+
+
+	//=====================
+	// 関数(Form1)
+	//=====================
+
+
+	//=====================
+	// 関数(Form2)
+	//=====================
+	bool IsCoasterStage() const { return coasterStage_; }
+	void StartCoasterStage();
+
+	// ステージ2専用: 1=大型ミサイル、2=8の字カッター。予兆→攻撃→離脱を共有。
+	int GetStage2SpecialMode() const { return state_ == BossState::Stage2Special ? stage2SpecialMode_ : 0; }
+	int GetStage2SpecialFrame() const { return stateFrame_; }
 
 private:
 	void DrawCopterArt(float bodyLean) const;
