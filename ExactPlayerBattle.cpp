@@ -75,11 +75,6 @@ namespace ExactSampleNonAlternateBattle {
 	float kFloorY = 656.0f;                    // 床の上面のY。左右と上の端も壁
 	const int kStakeNum = 24;                         // 杭の数(配置は kStakePos)
 
-	struct Vector2 {
-		float x;
-		float y;
-	};
-
 	const char kWindowTitle[] = "触手ウーマン(仮)";
 
 	const float kPi = 3.14159265f;
@@ -238,6 +233,9 @@ namespace ExactSampleNonAlternateBattle {
 		float pullStartDist{};  // 巻き始めの杭までの距離(巻いた割合の計算用)
 		float pullProg{};       // 巻いた割合(0〜1)。増えた分だけ耐久が減る
 		Tentacle t{};           // ゲートから出る触手
+
+		bool isBossTarget = false;
+		bool hitDone = false;
 	};
 
 	// 杭(ひっかけポイント)
@@ -635,6 +633,7 @@ namespace ExactSampleNonAlternateBattle {
 			}
 		}
 
+
 		if (update) {
 			snapshot.yankTarget = -1;
 			snapshot.yankGap = 0.0f;
@@ -683,13 +682,7 @@ namespace ExactSampleNonAlternateBattle {
 		}
 		{
 
-
-
-			if (update && ExactPlayerBattle::finishRush) {
-				player.Velocity = {};
-				stakeRemovedThisFrame = -1;
-			}
-			if (update && !ExactPlayerBattle::finishRush) {
+			if (update) {
 				stakeRemovedThisFrame = -1;
 				memcpy(preKeys, keys, 256);
 				Novice::GetHitKeyStateAll(keys);
@@ -698,6 +691,24 @@ namespace ExactSampleNonAlternateBattle {
 				/// ↓更新処理ここから
 				///
 				frameCount++;
+
+#pragma region タコ殴りラッシュの更新
+
+				if (GetIsFinishRush()) {
+
+					ExactPlayerBattle::dataFinishRush.attackTimer.CountUp();
+
+					if (ExactPlayerBattle::dataFinishRush.attackTimer.IsReady()) {
+
+						ExactPlayerBattle::dataFinishRush.isShoot = true;
+
+						ExactPlayerBattle::dataFinishRush.hand ^= 1;
+
+						ExactPlayerBattle::dataFinishRush.attackTimer.Reset();
+					}
+				}
+
+#pragma endregion
 
 				// コントローラー(未接続ならスティック0・ボタン未押下)
 				float padX = 0.0f;
@@ -744,12 +755,17 @@ namespace ExactSampleNonAlternateBattle {
 				bool jumpPress = (jumpHold == true && preJumpHold == false);
 				bool releasePress = (releaseHold == true && preReleaseHold == false);
 
-				// プレイヤーの移動
-				player.Velocity.x = inX * PlayerTuning::values.moveSpeed;
-				if (inX > 0.1f) {
-					player.isFacingRight = true;
-				} else if (inX < -0.1f) {
-					player.isFacingRight = false;
+				// プレイヤーの移動(ラッシュ中は止まる)
+				if (!GetIsFinishRush()) {
+					player.Velocity.x = inX * PlayerTuning::values.moveSpeed;
+					if (inX > 0.1f) {
+						player.isFacingRight = true;
+					} else if (inX < -0.1f) {
+						player.isFacingRight = false;
+					}
+				} 
+				else {
+					player.Velocity.x = 0.0f;
 				}
 
 				// 横の反動(触手を離した時などの勢い。飛んでる間は逆向きの入力が弱まり、反動は徐々に減る)
@@ -2054,7 +2070,6 @@ namespace ExactSampleNonAlternateBattle {
 }
 
 
-//使われてない方
 namespace ExactSampleAlternateBattle {
 	namespace ExactBattleCommon {
 		const int kWindowWidth = 1280;
