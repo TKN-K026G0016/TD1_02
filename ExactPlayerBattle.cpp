@@ -22,10 +22,28 @@ namespace ExactPlayerBattle {
 	static bool worldDraw = true;
 	static bool releaseBossGripsRequested = false;
 	static bool releaseAllGripsRequested = false;
-	static bool finishRush = false;
-	static Boss* rushBoss = nullptr;
-	static ::Vector2 rushTarget = {};
-	static int rushFrame = 0;
+
+#pragma region タコ殴りラッシュ関連
+	struct DataFinishRush {
+		int hand = 0;
+		Timer attackTimer{ 3 };
+		bool isShoot = false;
+
+		Boss* bossPtr;
+		//ボスの当たり判定
+		float bossHitRadius = 40.0f;
+		//触手の速度倍率
+		float moveSpeedMug = 2.0f;
+
+		Vector2 targetPos = {};
+	};
+	static DataFinishRush dataFinishRush;
+	//ラッシュ演出フラグ
+	static bool isFinishRush = false;
+
+
+#pragma endregion
+
 	static int movingAnchorCount = 0;
 	static unsigned int playerTint = 0xFFFFFFFF; // プレイヤー本体の描画色
 	static float playerShakeX = 0.0f; // プレイヤー本体の絵だけずらす量(ゲームオーバーの揺れ)
@@ -4007,13 +4025,40 @@ namespace ExactPlayerBattle {
 	void RequestReleaseBossGrips() { releaseBossGripsRequested = true; }
 	// ラッシュ中は通常移動を止め、全GPを解除する。
 	void RequestReleaseAllGrips() { releaseAllGripsRequested = true; }
-	void SetBoss(Boss* boss) { rushBoss = boss; }
-	void SetFinishRushTarget(::Vector2 target) { rushTarget = target; }
-	void SetIsFinishRush(bool enabled) {
-		if (enabled && !finishRush) { rushFrame = 0; RequestReleaseAllGrips(); }
-		finishRush = enabled;
-		::SetIsFinishRush(enabled);
+
+	/// <summary>
+	/// 生成されたボスを取得
+	/// </summary>
+	/// <param name="boss"></param>
+	void SetBoss(Boss* boss) { dataFinishRush.bossPtr = boss; }
+	void SetFinishRushTarget(Vector2 targetPos) {
+		dataFinishRush.targetPos = targetPos;
 	}
+	Vector2 GetFinishRushTarget() {
+		return dataFinishRush.targetPos;
+	}
+	/// <summary>
+	/// タコ殴り演出開始処理
+	/// </summary>
+	/// <param name="enabled"></param>
+		void ExactPlayerBattle::SetIsFinishRush(bool enabled) {
+			// すでにラッシュ中なら再初期化しないガードを入れておくと安全
+			if (isFinishRush == enabled) return;
+
+			isFinishRush = enabled;
+			::SetIsFinishRush(enabled); // (1).cpp の既存処理を維持
+
+			if (enabled) {
+				dataFinishRush.attackTimer.Reset();
+				dataFinishRush.attackTimer.Reset();
+				dataFinishRush.hand = 0;
+				dataFinishRush.isShoot = true;
+
+				// ラッシュ開始時に両腕の触手をリセットしてすぐ撃てる状態にする
+				RequestReleaseAllGrips();
+			}
+		}
+
 	void SetBossAnchorStart(int index) { bossAnchorStart = index; }
 	void SetMovingAnchorCount(int count) { movingAnchorCount = count > 0 ? count : 0; }
 	int BossAnchorStart() { return bossAnchorStart; }
@@ -4023,7 +4068,7 @@ namespace ExactPlayerBattle {
 		ExactSampleNonAlternateBattle::kWindowHeight = enabled ? 1080 : 720;
 		ExactSampleNonAlternateBattle::kFloorY = enabled ? 1016.0f : 656.0f;
 	}
-	void Reset() { pendingReset = true; current = {}; SetIsFinishRush(false); rushBoss = nullptr; releaseAllGripsRequested = false; releaseBossGripsRequested = false; }
+	void Reset() { pendingReset = true; current = {}; SetIsFinishRush(false); dataFinishRush = {}; releaseAllGripsRequested = false; releaseBossGripsRequested = false; }
 	void SetAlternate(bool value) { if (alternate != value) { alternate = value; pendingReset = true; } }
 	bool IsAlternate() { return alternate; }
 	void Update(const ::Vector2* anchors, int count) {
@@ -4031,24 +4076,24 @@ namespace ExactPlayerBattle {
 		else ExactSampleNonAlternateBattle::Frame(true, false, pendingReset, anchors, count, current);
 		releaseBossGripsRequested = false;
 		releaseAllGripsRequested = false;
-		// 既存ボスのダメージ処理へ接続（5Fごとの暫定ラッシュ）。
-		if (finishRush && rushBoss && rushBoss->GetState() == BossState::BeHittedFinsihRush && ++rushFrame % 5 == 0) rushBoss->DamageByFinishRash();
+		//// 既存ボスのダメージ処理へ接続（5Fごとの暫定ラッシュ）。
+		//if (finishRush && rushBoss && rushBoss->GetState() == BossState::BeHittedFinsihRush && ++rushFrame % 5 == 0) rushBoss->DamageByFinishRash();
 		pendingReset = false;
 	}
 	void Draw() {
 		if (drawHidden) { return; }
 		if (alternate) ExactSampleAlternateBattle::ExactBattleCommon::Frame<true>(false, true, false, nullptr, 0, current);
 		else ExactSampleNonAlternateBattle::Frame(false, true, false, nullptr, 0, current);
-		if (finishRush && rushBoss) {
-			// 仮のラッシュ演出：左右交互に触手の打撃線を描画。
-			const float side = (rushFrame / 5 % 2 == 0) ? -1.0f : 1.0f;
-			const float reach = static_cast<float>(rushFrame % 5 + 1) / 5.0f;
-			const ::Vector2 start = { current.position.x + side * 20.0f, current.position.y };
-			const ::Vector2 end = { start.x + (rushTarget.x - start.x) * reach, start.y + (rushTarget.y - start.y) * reach };
-			const auto a = ConvertVector2(Transform(start, GetWorldToScreenMatrix()));
-			const auto b = ConvertVector2(Transform(end, GetWorldToScreenMatrix()));
-			Novice::DrawLine(a.x, a.y, b.x, b.y, 0xDDAAFFffu);
-		}
+		//if (finishRush && rushBoss) {
+		//	// 仮のラッシュ演出：左右交互に触手の打撃線を描画。
+		//	const float side = (rushFrame / 5 % 2 == 0) ? -1.0f : 1.0f;
+		//	const float reach = static_cast<float>(rushFrame % 5 + 1) / 5.0f;
+		//	const ::Vector2 start = { current.position.x + side * 20.0f, current.position.y };
+		//	const ::Vector2 end = { start.x + (rushTarget.x - start.x) * reach, start.y + (rushTarget.y - start.y) * reach };
+		//	const auto a = ConvertVector2(Transform(start, GetWorldToScreenMatrix()));
+		//	const auto b = ConvertVector2(Transform(end, GetWorldToScreenMatrix()));
+		//	Novice::DrawLine(a.x, a.y, b.x, b.y, 0xDDAAFFffu);
+		//}
 	}
 	Snapshot GetSnapshot() { return current; }
 	void SetPlayerTint(unsigned int color) { playerTint = color; }

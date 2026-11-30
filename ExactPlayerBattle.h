@@ -2,9 +2,11 @@
 #include "Vector2.h"
 class Boss;
 namespace ExactPlayerBattle {
+
     void SetBoss(Boss* boss);
     void SetIsFinishRush(bool enabled);
-    void SetFinishRushTarget(Vector2 target);
+    void SetFinishRushTarget(Vector2 targetPos);
+    Vector2 GetFinishRushTarget();
     void RequestReleaseAllGrips();
     struct Snapshot {
         Vector2 position = { 420,128 }; Vector2 velocity = {}; bool gripping = false; bool pulling = false; int gripIndex = -1; int peeledStake = -1;
