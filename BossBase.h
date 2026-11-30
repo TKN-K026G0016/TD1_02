@@ -226,6 +226,7 @@ public:
 
 	bool IsCoasterStage() const { return coasterStage_; }
 	void StartCoasterStage();
+	bool GetIsCoasterBroken(void) const;
 
 	// ステージ2専用: 1=大型ミサイル、2=8の字カッター。予兆→攻撃→離脱を共有。
 	int GetStage2SpecialMode() const { return state_ == BossState::Stage2Special ? stage2SpecialMode_ : 0; }

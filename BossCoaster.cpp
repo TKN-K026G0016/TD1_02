@@ -595,4 +595,12 @@ Vector2* Boss::GetTackleForm2StartPos(void) const {
     return tackleManager.startTacklePos;
 };
 
+/// <summary>
+/// コースター破壊フラグ取得
+/// </summary>
+/// <returns>isBreakCoaster</returns>
+bool Boss::GetIsCoasterBroken(void) const {
+    isBreakCoaster;
+}
+
 #pragma endregion
