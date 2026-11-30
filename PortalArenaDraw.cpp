@@ -79,6 +79,8 @@ void PortalArena::DrawWorld() const {
     Vector2 sceneGrips[kEditorGripCapacity]{};
     const int additionalCount = CollectSceneGrips(sceneGrips, kEditorGripCapacity);
     const int fixedCount = anchorCount + additionalCount;
+
+#pragma region 背景描画
     // 【描画制限対策】固定アリーナは背景1BOX＋床2BOXのみ。
     // 上空の出口や高い壁は置かず、ワイヤーを「攻撃回避」に使わせる。
     if (coasterStage_) {
@@ -88,9 +90,9 @@ void PortalArena::DrawWorld() const {
             PortalDraw::Box({ 535.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
             PortalDraw::Box({ 745.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
 
-            DrawTextureAsObj(bg1Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
-            DrawTextureAsObj(bg2Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
-            DrawTextureAsObj(bg3Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
+            //DrawTextureAsObj(bg1Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
+            //DrawTextureAsObj(bg2Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
+            //DrawTextureAsObj(bg3Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
         }
     }
     else {
@@ -100,20 +102,20 @@ void PortalArena::DrawWorld() const {
 
         PortalDraw::Box({ 640.0f,64.0f }, 1270.0f, 5.0f, 0xA2A8C4FF);
 
-#pragma region 背景描画
+
         //DrawTextureAsObj(bg1Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
         //DrawTextureAsObj(bg2Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
         //DrawTextureAsObj(bg3Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
 
         DrawTextureAsObj(bgForm1Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
 
-        //背景エフェクト
-        DrawEffectAsBG();
+    }
+
+    //背景エフェクト
+    DrawEffectAsBG();
 
 #pragma endregion
 
-
-    }
     for (int i = 0;i < anchorCount;++i) {
         if (!MovingGpAvailable(i)) continue;
         const Vector2 a = AnchorPosition(i);
