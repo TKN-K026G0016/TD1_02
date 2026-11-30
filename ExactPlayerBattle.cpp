@@ -2051,6 +2051,8 @@ namespace ExactSampleNonAlternateBattle {
 
 }
 
+
+//使われてない方
 namespace ExactSampleAlternateBattle {
 	namespace ExactBattleCommon {
 		const int kWindowWidth = 1280;
