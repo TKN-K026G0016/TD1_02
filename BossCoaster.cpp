@@ -41,7 +41,7 @@ struct DataHovering {
 
     //画面の出入りに使う
     float hoveringEasingT = 0.0f;
-    float easingSpeed = 0.05f;
+    float easingSpeed = 0.04f;
     //入ってくる際のイージングモード
     EasingMode frameInEasingMode = EasingMode::EaseOutBack;
     //出ていく際のイージングモード
@@ -50,7 +50,7 @@ struct DataHovering {
     //揺れの進行度
     float waveTheta = 0.0f;
     //揺れの速度
-    float waveSpeed = ToFloat(M_PI) / 60.0f;
+    float waveSpeed = ToFloat(M_PI) / 30.0f;
     //待機中の振れ幅
     float waveAmptitude = 1.0f;
 
@@ -257,16 +257,24 @@ void Boss::UpdateFlightStage2() {
 
 #pragma endregion
 
+#pragma region 関数: 攻撃関係
 
+
+
+#pragma endregion
 
 void Boss::StartCoasterStage() {
     coasterStage_ = true;
     PeelEditor::Apply(1);
     ApplyPeelProfile();
+
+    //装甲の設定
     armorPlates_ = 3;
     for (int i = 1; i < BossStage1::kArmorPlates; ++i) armorAttached_[i] = true;
     for (int i = 0; i < kAccessoryGripCount - 1; ++i) accessoryAttached_[i] = false;
 
+    //最初はFlameInから
+    ChangeState(BossState::FrameInForm2);
 }
 
 bool Boss::TriggerFlybyForEditor(int style) {

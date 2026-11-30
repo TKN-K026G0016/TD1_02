@@ -48,15 +48,28 @@ enum class BossState {
 	Toy,
 
 	//行動(Form2)
-	FlameInForm2,
+	FrameInForm2,
 	BreakStageForm2,
+
 
 	//攻撃(Form2)
 	Stage2Special,
-
+	TackleHorizonForm2,
+	TackleVerticalForm2,
 
 };
-enum class BossAttack { Press, Shot, Rush, Top, YoYo };
+
+//ボスの攻撃種類
+enum class BossAttack {
+	Press, 
+	Shot, 
+	Rush, 
+	Top, 
+	YoYo,
+
+	TackleHorizonForm2,
+	TackleVerticalForm2,
+};
 
 class Boss {
 public:
@@ -352,6 +365,8 @@ private:
 
 	void UpdatePressStage2();
 	void UpdateRushStage2();
+	void TackleHorzonForm2();
+	void TackleVerticalForm2();
 	void UpdateStage2Special();
 
 #pragma endregion
