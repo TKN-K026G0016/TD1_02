@@ -45,7 +45,7 @@ struct DataHovering {
     //入ってくる際のイージングモード
     EasingMode frameInEasingMode = EasingMode::EaseOutBack;
     //出ていく際のイージングモード
-    EasingMode frameInEasingMode = EasingMode::EaseInBack;
+    EasingMode frameOutEasingMode = EasingMode::EaseInBack;
 };
 static DataHovering dataHovering;
 
