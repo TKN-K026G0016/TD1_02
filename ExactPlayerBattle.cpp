@@ -46,6 +46,45 @@ namespace ExactPlayerBattle {
 
 #pragma endregion
 
+#pragma region 穴関係
+
+	struct DataFallInPit {
+		//穴が空いているフラグ
+		bool centerPitEnabled = false;
+		float centerPitPos = 640;
+		float centerPitHalfWidth = 140.0f;
+
+		//落下判定の座標
+		float pitFallPosY = 720 + 30;
+		//ジャンプの量
+		float recoveryJumpPow =30.0f;
+		//ダメージ量
+		int damage = 20;
+	};
+	static DataFallInPit dataFallInPit;
+
+	/// <summary>
+	/// 穴をセットする処理
+	/// </summary>
+	/// <param name="enabled">有効化フラグ</param>
+	/// <param name="halfWidth">穴の肩幅</param>
+	void SetCenterPit(bool enabled, float halfWidth) {
+		dataFallInPit.centerPitEnabled = enabled;
+		dataFallInPit.centerPitHalfWidth = halfWidth;
+	}
+
+	/// <summary>
+	/// 穴の上にいるかの確認処理
+	/// </summary>
+	/// <param name="playerX">プレイヤーの座標</param>
+	/// <returns></returns>
+	static bool IsOverCenterPit(float playerX) {
+		if (!dataFallInPit.centerPitEnabled) return false;
+		return (playerX > dataFallInPit.centerPitPos - dataFallInPit.centerPitHalfWidth) && (playerX < dataFallInPit.centerPitPos + dataFallInPit.centerPitHalfWidth);
+	}
+
+#pragma endregion
+
 	static int movingAnchorCount = 0;
 	static unsigned int playerTint = 0xFFFFFFFF; // プレイヤー本体の描画色
 	static float playerShakeX = 0.0f; // プレイヤー本体の絵だけずらす量(ゲームオーバーの揺れ)
@@ -658,6 +697,7 @@ namespace ExactSampleNonAlternateBattle {
 				snapshot.loosenTarget[h] = -1;
 				snapshot.loosenDelta[h] = 0.0f;
 			}
+			snapshot.fellInPit = false;
 		}
 		if (anchors && anchorCount > 0 && update) {
 			for (int i = 0;i < kStakeNum;++i) {
@@ -1187,6 +1227,34 @@ namespace ExactSampleNonAlternateBattle {
 					if (MoveY(player.Velocity.y) == true) {
 						player.Velocity.y = 0.0f;
 					}
+
+#pragma region 落下処理
+
+					if (ExactPlayerBattle::IsOverCenterPit(player.pos.x)) {
+						// 画面下端（または床から一定距離下）まで落ちたら発動
+           						if (player.pos.y >= ExactPlayerBattle::dataFallInPit.pitFallPosY) {
+							// 1. 掴んでいる触手があれば解除（ロープで引っかかって戻れない現象を防ぐ）
+							for (int h = 0; h < 2; h++) {
+								if (sets[h].isActive && sets[h].state == kSetOut && sets[h].gripPhase != kGripUnwind) {
+									sets[h].isActive = false;
+									sets[h].gripIdx = -1;
+									sets[h].gripTense = 0.0f;
+									reelGrace[h] = 0;
+								}
+							}
+
+							// 2. 連続判定を防ぐため位置を少し戻し、大ジャンプの初速を与える
+							player.pos.y = ExactPlayerBattle::dataFallInPit.pitFallPosY - 1.0f;
+							player.Velocity.y = -ExactPlayerBattle::dataFallInPit.recoveryJumpPow; // ステージ上空まで戻る強さ（要調整）
+							jumpReady = true;                                          // 復帰後に空中ジャンプ可能にする
+
+							// 3. ステージ側へダメージ発生を通知
+							snapshot.fellInPit = true;
+						}
+					}
+
+#pragma endregion
+
 				}
 
 				// 掴んでる間はその長さより遠くへ離れられない
@@ -2011,6 +2079,16 @@ namespace ExactSampleNonAlternateBattle {
 						}
 					}
 				}
+
+#pragma region 穴
+
+				if (ExactPlayerBattle::dataFallInPit.centerPitEnabled) {
+					Vector2 vertex[kVertexNum] = {};
+					SetVertex({ ExactPlayerBattle::dataFallInPit.centerPitPos, 30 }, { ExactPlayerBattle::dataFallInPit.centerPitHalfWidth * 2 ,30 }, 0.0f, vertex);
+					DrawHitBox(vertex, RED);
+				}
+
+#pragma endregion
 
 				camera.Set(RenderCamera::Player);
 				// プレイヤー画像だけ描画倍率を1.0倍に固定する。
@@ -4268,7 +4346,6 @@ namespace ExactPlayerBattle {
 			RequestReleaseAllGrips();
 		}
 	}
-
 	void SetBossAnchorStart(int index) { bossAnchorStart = index; }
 	void SetMovingAnchorCount(int count) { movingAnchorCount = count > 0 ? count : 0; }
 	int BossAnchorStart() { return bossAnchorStart; }
@@ -4278,7 +4355,18 @@ namespace ExactPlayerBattle {
 		ExactSampleNonAlternateBattle::kWindowHeight = enabled ? 1080 : 720;
 		ExactSampleNonAlternateBattle::kFloorY = enabled ? 1016.0f : 656.0f;
 	}
-	void Reset() { pendingReset = true; current = {}; SetIsFinishRush(false); dataFinishRush = {}; releaseAllGripsRequested = false; releaseBossGripsRequested = false; }
+	void Reset() { 
+		pendingReset = true; 
+		current = {}; 
+		SetIsFinishRush(false); 
+		dataFinishRush = {}; 
+		dataFallInPit.centerPitEnabled = false;
+		releaseAllGripsRequested = false; 
+		releaseBossGripsRequested = false; 
+	}
+
+
+
 	void SetAlternate(bool value) { if (alternate != value) { alternate = value; pendingReset = true; } }
 	bool IsAlternate() { return alternate; }
 	void Update(const ::Vector2* anchors, int count) {

@@ -99,10 +99,12 @@ static constexpr DataArm dataArm;
 
 #pragma endregion
 
-#pragma region データ: 攻撃力
+#pragma region データ: Tackle(Form2)
 
 //Tackle(Form2)の攻撃力
 static constexpr int kTackleForm2DamageValue = 10;
+//Tackleの警告時間
+static constexpr int kTackleForm2DurationTime = 120;
 
 #pragma endregion
 
@@ -164,15 +166,9 @@ void Boss::Initialize(Vector2 spawnPos) {
 // ボスが狙うプレイヤー位置の参照先を保存する。ポインタ先の寿命に注意。
 void Boss::ApplyPeelProfile() {
     const int form = coasterStage_ ? 1 : 0;
-    for (bool& v : customScrews_)v = false;
-    for (int id = PeelEditor::BaseCount(form) + 1;id <= PeelEditor::RuntimeCount(form);++id) {
-        int target = PeelEditor::TargetId(form, id);
-        if (PeelEditor::Enabled(form, id)) { customScrews_[target - PeelEditor::kCustomFirst] = true; }
-    }
     armorPlates_ = 0;
     for (int i = 1;i < BossStage1::kArmorPlates;++i) { armorAttached_[i] = PeelEditor::Enabled(form, i); if (armorAttached_[i]) ++armorPlates_; }
-    for (int i = 0;i < kAccessoryGripCount - 1;++i) accessoryAttached_[i] = form == 0 && PeelEditor::Enabled(form, i + BossStage1::kArmorPlates);
-    initialScrewCount_ = GetArmorPlates();
+    for (int i = 0;i < kAccessoryGripCount - 1;++i) accessoryAttached_[i] = PeelEditor::Enabled(form, i + BossStage1::kArmorPlates);
 }
 void Boss::SetTarget(const Vector2* playerPosition) { targetPosition_ = playerPosition; }
 // 【調整ポイント】外装の各取っ掛かりは本体に追従する。
@@ -212,7 +208,6 @@ Vector2 Boss::GetAccessoryGripPoint(int index) const {
         position_.y + battleSettings_.accessoryGrips[index].y };
 }
 bool Boss::AllAccessoriesRemoved() const {
-    if (CustomRemaining() > 0)return false;
     for (int i = 0; i < kAccessoryGripCount - 1; ++i)
         if (accessoryAttached_[i]) return false;
     return true;
@@ -304,8 +299,7 @@ void Boss::SetTargetMotion(Vector2 velocity, bool grounded, bool usingWire) {
     // 【AIの観察】動かず地上にいるプレイヤーはコマ攻撃の優先度が上がる。
     if (grounded && Abs(velocity.x) < 1.5f) {
         if (targetStillFrames_ < 180) ++targetStillFrames_;
-    }
-    else {
+    } else {
         targetStillFrames_ = 0;
     }
 }
@@ -420,13 +414,14 @@ bool Boss::TakeDamage(int amount, bool isGrappleHit, bool isSpinHit, bool fromWi
     const bool spinCounter = isSpinHit && spinCounterCooldown_ == 0 &&
         (state_ == BossState::Rush || state_ == BossState::Shot ||
             state_ == BossState::Toy || state_ == BossState::Warning);
-    const auto applyCounter = [this, spinCounter]() {
-        if (spinCounter && !IsDefeated()) {
-            spinCounterCooldown_ = BossStage1::kSpinCounterCooldown;
-            ChangeState(BossState::Dizzy);
-        }
+    const auto applyCounter = [this, spinCounter]()
+        {
+            if (spinCounter && !IsDefeated()) {
+                spinCounterCooldown_ = BossStage1::kSpinCounterCooldown;
+                ChangeState(BossState::Dizzy);
+            }
         };
-    if (armorPlates_ > 0 || CustomRemaining() > 0) {
+    if (armorPlates_ > 0) {
         // 【攻撃の役割】通常/回転はボスを怯ませたり、スピンでカウンターを取れる。
         // ただし外装を取り外すには、その外装の取っ掛かりを狙ってJで引く必要がある。
         // ボスの胴体を叩くだけで外装が消えると、狙う駆け引きがなくなるため。
@@ -573,14 +568,14 @@ int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitS
 
 #pragma region 突進(Form2)
 
-    if (state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2) {
+    if (state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2 || state_ == BossState::BreakCoaster) {
         // 横タックルは横長、縦タックルは縦長で判定
         const float halfW = (state_ == BossState::TackleHorizonForm2) ? BossStage1::kBossWidth * 0.5f : kHitRadius;
         const float halfH = (state_ == BossState::TackleHorizonForm2) ? kHitRadius : BossStage1::kBossWidth * 0.5f;
 
         if (Abs(playerPosition.x - position_.x) <= halfW + playerRadius && Abs(playerPosition.y - position_.y) <= halfH + playerRadius) {
             if (hitSource) *hitSource = position_;
-            return 20; // ダメージ量（必要に応じて調整）
+            return kTackleForm2DamageValue;
         }
         return 0;
     }
@@ -617,8 +612,7 @@ void Boss::UpdateArm(void) {
             armEasingT_ = 1.0f;
         }
 
-    }
-    else {
+    } else {
         armEasingT_ -= dataArm.armEasingSpeed_;
         if (armEasingT_ <= 0.0f) {
             armEasingT_ = 0.0f;
@@ -678,10 +672,9 @@ void Boss::Update() {
                 // ChooseAttack() 内で既に Stage2Special などへ遷移していなければ次へ進む
                 if (state_ == BossState::Idle) {
                     // タックル攻撃が選ばれた場合、まずはFrameOut処理へ
-                    if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+                    if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2 || nextAttack_ == BossAttack::BreakCoaster) {
                         ChangeState(BossState::FrameOutForm2);
-                    }
-                    else {
+                    } else {
                         ChangeState(BossState::Warning);
                     }
                 }
@@ -700,7 +693,11 @@ void Boss::Update() {
         case BossAttack::Rush: durationFrames = battleSettings_.rushWarning;break;
         case BossAttack::Press:durationFrames = battleSettings_.pressWarning;break;
         case BossAttack::Shot: durationFrames = battleSettings_.shotWarning;break;
-
+        case BossAttack::TackleHorizonForm2:
+        case BossAttack::TackleVerticalForm2:
+        case BossAttack::BreakCoaster:
+            durationFrames = kTackleForm2DurationTime;
+            break;
 
             //==================
             // コマとヨーヨー
@@ -710,8 +707,7 @@ void Boss::Update() {
             //ヨーヨーとコマをアームの先に合わせる
             if (toyDirection_ == 1) {
                 toyPosition_ = { armPosition_.x + toyReadyOffset_.x, armPosition_.y + toyReadyOffset_.y };
-            }
-            else {
+            } else {
                 toyPosition_ = { armPosition_.x - toyReadyOffset_.x, armPosition_.y + toyReadyOffset_.y };
             }
 
@@ -769,7 +765,7 @@ void Boss::Update() {
         }
 
         //==================
-        // 呼び動作処理
+        // 予備動作処理
         //==================
         if (stateFrame_ >= duration && readyToRush) {
             switch (nextAttack_) {
@@ -793,6 +789,9 @@ void Boss::Update() {
                 break;
             case BossAttack::TackleVerticalForm2:
                 ChangeState(BossState::TackleVerticalForm2);
+                break;
+            case BossAttack::BreakCoaster:
+                ChangeState(BossState::BreakCoaster);
                 break;
             }
         }
@@ -896,8 +895,7 @@ void Boss::Update() {
         //プレイヤーの逆方向に吹き飛ぶ
         if (dataBlowAway.blowToRight) {
             position_.x += dataBlowAway.moveSpeedX;
-        }
-        else {
+        } else {
             position_.x -= dataBlowAway.moveSpeedX;
         }
         position_.y += dataBlowAway.moveSpeedY;
@@ -964,15 +962,13 @@ void Boss::Update() {
                 ShakeCamera(1.8f, 3);
             }
             if (stateFrame_ >= 90) ChangeState(BossState::Recovery);
-        }
-        else {
+        } else {
             // ステージ1は従来通り、2回の3方向射撃。
             if (stateFrame_ == 9 || stateFrame_ == 28) {
                 for (int i = -1; i <= 1; ++i) Shoot(i);
                 ShakeCamera(1.8f, 3);
                 position_.x -= rushDirection_ * 16.0f;
-            }
-            else if (stateFrame_ > 9 && stateFrame_ < 42) {
+            } else if (stateFrame_ > 9 && stateFrame_ < 42) {
                 flightVelocity_.x *= 0.88f;
                 position_.x = Clamp(position_.x + flightVelocity_.x, 225.0f, 1055.0f);
             }
@@ -991,7 +987,7 @@ void Boss::Update() {
     case BossState::FrameOutForm2: {
         //画面外に移動完了したら、
         if (MoveFrameOutHovering()) {
-            if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+            if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2 || nextAttack_ == BossAttack::BreakCoaster) {
                 //突進方向の決定
                 DecideTackleSide();
                 //警告処理へ
@@ -1014,7 +1010,11 @@ void Boss::Update() {
 
         break;
     }
+    case BossState::BreakCoaster: {
+        BreakCoaster();
 
+        break;
+    }
 
     case BossState::Defeated: break;
     }
@@ -1083,8 +1083,7 @@ void Boss::ChangeState(BossState next) {
             if (coasterStage_) {
                 const float outside = Stage2Tuning::values.flybyOutsideMargin + halfWidth;
                 rushTargetX_ = (rushDirection_ > 0) ? 1280.0f + outside : -outside;
-            }
-            else {
+            } else {
                 rushTargetX_ = (rushDirection_ > 0)
                     ? BossStage1::kArenaRight - halfWidth
                     : BossStage1::kArenaLeft + halfWidth;
@@ -1127,16 +1126,6 @@ void Boss::ChangeState(BossState next) {
 
             // 最初はアームと同じ位置に玩具を置く
             toyPosition_ = armPosition_;
-
-        }
-
-        //===================
-        // 突進(Form2)
-        //===================
-        if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
-            //突進方向の決定
-
-            //背景に飛んでいくエフェクトを出す
 
         }
 
@@ -1216,8 +1205,7 @@ void Boss::ChangeState(BossState next) {
             float playerX = targetPosition_->x;
             if (position_.x >= playerX) {
                 dataBlowAway.blowToRight = true;
-            }
-            else {
+            } else {
                 dataBlowAway.blowToRight = false;
             }
         }
@@ -1310,6 +1298,11 @@ void Boss::ChangeState(BossState next) {
 
         break;
     }
+    case BossState::BreakCoaster: {
+        WarpToTackleStartPos();
+
+        break;
+    }
 
     case BossState::Defeated:
         for (auto& b : bullets_) b.active = false;
@@ -1340,11 +1333,11 @@ void Boss::DamageByFinishRash(void) {
 
         ShakeCamera(dataFinishRush.shakeCameraPow, dataFinishRush.shakeCameraTime);
 
-    }
-    else {
+    } else {
         hp_ = 0;
     }
 }
+
 void Boss::SyncCustomScrews(PortalArena& arena, bool offscreen) const {
     const int form = coasterStage_ ? 1 : 0;
     for (int target = PeelEditor::kCustomFirst;target < PeelEditor::kTargetCount;++target) {
@@ -1362,3 +1355,4 @@ bool Boss::TryPeelCustom(int target) {
     if (armorPlates_ == 0 && AllAccessoriesRemoved()) { ChangeState(BossState::ArmorCurl);hitstop_ = 0;PunchCamera(.11f, 10); }
     return true;
 }
+

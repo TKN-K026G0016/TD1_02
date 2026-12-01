@@ -243,10 +243,18 @@ namespace BossPartsEditor {
     // テクスチャ四隅を回転させる。鏡像でも描画位置はずれない。
     inline void DrawPart(const Part& p, float baseX, float baseY, float zoom, bool flipX, int mode = 0, float time = 0.f, float extraAngle = 0.f, float groupAngle = 0.f) {
         if (!p.visible || p.handle < 0 || p.width <= 0 || p.height <= 0) return;
-        const float dx = (flipX ? -p.x : p.x) * zoom, dy = -p.y * zoom;
-        // パーツの中心座標もボス全体の中心を軸に回す。
-        const float x = baseX + dx * std::cos(groupAngle) - dy * std::sin(groupAngle);
-        const float y = baseY + dx * std::sin(groupAngle) + dy * std::cos(groupAngle);
+        // 1. 反転後のスクリーン相対オフセット（Yは上が正なのでスクリーン座標ではマイナス）
+        const float ox = (flipX ? -p.x : p.x) * zoom;
+        const float oy = -p.y * zoom;
+
+        // 2. ボス全体の回転角 (extraAngle) でパーツの相対位置自体を回転させる
+        const float bodyTheta = -extraAngle * (kPi / 180.0f) * (flipX ? -1.0f : 1.0f);
+        const float bc = std::cos(bodyTheta);
+        const float bs = std::sin(bodyTheta);
+
+        const float x = baseX + (bc * ox - bs * oy);
+        const float y = baseY + (bs * ox + bc * oy);
+
         const Clip& clip = GetClip(p, mode);
         const int cols = clip.enabled ? (std::max)(1, (std::min)(clip.columns, p.width)) : 1;
         const int rows = clip.enabled ? (std::max)(1, (std::min)(clip.rows, p.height)) : 1;
@@ -271,8 +279,7 @@ namespace BossPartsEditor {
     }
     // 可視状態を呼び出し元が返す。装甲・付属品の破壊状態と表示を一致させる。
     template<class IsLinkedVisible>
-    inline void DrawWorld(int form, Vector2 worldCenter,
-        bool flipX, IsLinkedVisible isVisible, float groupAngle = 0.f) {
+    inline void DrawWorld(int form, Vector2 worldCenter, bool flipX, IsLinkedVisible isVisible, float angle = 0.f, float groupAngle = 0.f) {
         if (!Active(form)) return;
         const auto& parts = profiles[form].parts;
         // 小数十個だけの描画順ソート。毎フレームのヒープ確保なし。
@@ -283,11 +290,12 @@ namespace BossPartsEditor {
         std::stable_sort(
             order.begin(),
             order.begin() + count,
-            [&parts](int a, int b) {
-                return parts[a].layer < parts[b].layer;
+            [&parts](int a, int b)
+ {
+     return parts[a].layer < parts[b].layer;
             }
         );
-        for (int i = 0;i < count;++i) {
+        for (int i = 0; i < count; ++i) {
             const Part& p = parts[order[i]];
             const int index = order[i];
             const bool basePart = p.name == "本体" || p.name == "目" || p.name == "Body" || p.name == "Eye" || p.name == "戦闘機本体";
@@ -298,16 +306,19 @@ namespace BossPartsEditor {
             const bool shown = p.link < 0 || isVisible(p.link);
             if (shown) {
                 breaking[index] = false;
-                if (RenderCamera::Visible())DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, 0.f, groupAngle);
-            }
-            else {
+                if (RenderCamera::Visible()) {
+                    DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, angle, groupAngle);
+                }
+            } else {
                 if (wasVisible[index] && p.clips[3].enabled) {
                     breaking[index] = true; breakTime[index] = 0.f;
                     breakX[index] = screenX; breakY[index] = screenY;
                 }
                 if (breaking[index] && breakTime[index] < .65f) {
                     const float t = breakTime[index];
-                    if (RenderCamera::Visible())DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t, groupAngle);
+                    if (RenderCamera::Visible()) {
+                        DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t, groupAngle);
+                    }
                 }
             }
             wasVisible[index] = shown;

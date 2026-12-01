@@ -138,6 +138,10 @@ bool PortalArena::Update() {
             ExactPlayerBattle::RequestReleaseBossGrips();
         ExactPlayerBattle::Update(points, totalCount);
         const auto snap = ExactPlayerBattle::GetSnapshot();
+        if (snap.fellInPit) {
+            // プレイヤーにダメージを与える処理
+        }
+
         // 第2ステージの背景GPが触手で引き抜かれたら、
         // PortalArena側の描画・照準も消す。ボスのネジは対象外。
         if (coasterStage_ && snap.peeledStake >= 0 && snap.peeledStake < anchorCount &&

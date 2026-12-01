@@ -257,23 +257,51 @@ void Boss::Draw(const PortalArena& arena) const {
 	if (BossPartsEditor::Active(coasterStage_ ? 1 : 0)) {
 		// カスタムパーツはボスの描画だけ置き換える。GP・装甲・物理は既存を使用。
 
-		const bool dive = coasterStage_ && (state_ == BossState::TackleVerticalForm2 ||
-			(state_ == BossState::Press && pressPhase_ == PressPhase::Dive));
-		const bool flip = coasterStage_ && !dive &&
-			(state_ == BossState::Rush ? rushDirection_ > 0 :
-		(state_ != BossState::TackleHorizonForm2 && GetNowHoveringSide() == HoveringSide::Right));
+#pragma region 反転処理
+		bool flip = false;
+
+		//form1
+		if (!coasterStage_) {
+			////内積
+			//float playerX = targetPosition_->x;
+			//if (position_.x < playerX) {
+			//	flip = true;
+			//}
+
+		}
+		//Form2
+		else if (coasterStage_) {
+			if (state_ != BossState::TackleHorizonForm2 && GetNowHoveringSide() == HoveringSide::Right) {
+				flip = true;
+			}
+		}
+#pragma endregion
+
+#pragma region 回転処理
+
+		float angle = 0.0f;
+		if (coasterStage_) {
+			if (state_ == BossState::TackleVerticalForm2 || state_ == BossState::BreakCoaster) {
+				flip = false;
+				angle = 90.0f;
+			}
+		}
+
+#pragma endregion
+
 		const bool stunned = state_ == BossState::Dizzy || state_ == BossState::ArmorStun || state_ == BossState::ArmorImpact;
 		const bool attacking = state_ == BossState::Rush || state_ == BossState::Press || state_ == BossState::Shot ||
 			state_ == BossState::Toy || state_ == BossState::Stage2Special ||
 			state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2;
 		BossPartsEditor::SetMode(stunned ? 2 : attacking ? 1 : 0);
-		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, position_, flip, [&](int link) -> bool {
-			if (link >= 100) return CustomScrewAlive(link - 100);
-			if (link >= 0 && link <= 3) return IsArmorAttached(link);
-			if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
-			return true;
-			}, dive ? Stage2Tuning::DiveScreenAngle() - bodyLean : 0.f);
-	}
+		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, position_, flip, [&](int link)
+			{
+				if (link >= 0 && link <= 3) return IsArmorAttached(link);
+				if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
+				return true;
+			}, angle);
+	} 
+
 	else if (coasterStage_ && AssetEditor::Handle(AssetEditor::BossForm2) >= 0) {
 		DrawCoasterArt(bodyLean);
 	}

@@ -11,12 +11,13 @@ namespace ExactPlayerBattle {
 
     //真ん中に穴をあける処理
     void SetCenterPit(bool enabled, float halfWidth = 140.0f);
-
     struct Snapshot {
         Vector2 position = { 420,128 }; Vector2 velocity = {}; bool gripping = false; bool pulling = false; int gripIndex = -1; int peeledStake = -1;
         int handGripIndex[2] = { -1,-1 }; bool handPulling[2] = { false,false };
         int loosenTarget[2] = { -1,-1 }; float loosenDelta[2] = { 0.0f,0.0f };
         int yankTarget = -1; float yankGap = 0.0f;
+
+        bool fellInPit = false;
     };
     void SetBossAnchorStart(int index);
     // 第2ステージでスクロールする背景GPの個数（0なら通常ステージ）。

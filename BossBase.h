@@ -58,6 +58,7 @@ enum class BossState {
 	Stage2Special,
 	TackleHorizonForm2,
 	TackleVerticalForm2,
+	BreakCoaster,
 
 };
 
@@ -71,6 +72,7 @@ enum class BossAttack {
 
 	TackleHorizonForm2,
 	TackleVerticalForm2,
+	BreakCoaster,
 
 	None
 };
@@ -241,12 +243,11 @@ public:
 
 	bool IsCoasterStage() const { return coasterStage_; }
 	void StartCoasterStage();
-
+	bool GetIsCoasterBroken(void) const;
+	
 	// ステージ2専用: 1=大型ミサイル、2=8の字カッター。予兆→攻撃→離脱を共有。
 	int GetStage2SpecialMode() const { return state_ == BossState::Stage2Special ? stage2SpecialMode_ : 0; }
 	int GetStage2SpecialFrame() const { return stateFrame_; }
-
-
 
 	HoveringSide GetNowHoveringSide(void) const;
 	TackleForm2Side GetTackleForm2Side(void) const;
@@ -410,6 +411,7 @@ private:
 	void WarpToTackleStartPos();
 	void TackleHorzonForm2();
 	void TackleVerticalForm2();
+	void BreakCoaster();
 	void UpdateStage2Special();
 
 #pragma endregion
