@@ -16,6 +16,7 @@
 #include "PlayerTuning.h"
 #include "Vector2.h"
 #include "BossCombatEditorSettings.h"
+#include "Effect.h"
 
 // ボスが画面外へ退場したフレームに、ボスGPとの接続だけを解除する。
 // 通常の背景GPと、プレイヤーの移動・ジャンプ計算には触れない。

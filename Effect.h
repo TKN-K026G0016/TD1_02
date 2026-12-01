@@ -164,15 +164,16 @@ public:
 	bool GetIsStandby(void) const;
 	void SetIsShoot(bool enable);
 
+	float easingT_ = 0.0f;
+	EasingMode easingMode_ = EasingMode::EaseInOut;
+
 private:
 	bool isShoot_ = false;
 
 	Vector2 pos_ = { 640, 360 };
 	Vector2 size_ = { 1280, 720 };
 
-	float easingT_ = 0.0f;
 	float easingSpeed_ = 0.1f;
-	EasingMode easingMode_ = EasingMode::EaseInOut;
 
 	//透明度
 	int alpha_ = 0;
@@ -204,6 +205,42 @@ protected:
 	bool isShoot_ = true;
 
 	TypeDrawEffect typeDraw_ = TypeDrawEffect::Obj;
+};
+
+#pragma endregion
+
+#pragma region データ: PieceEffect
+
+enum class TypePieceEffect {
+	L,
+	M,
+	S,
+
+	Count
+};
+
+class PieceEffect {
+public:
+	PieceEffect(Vector2 pos, Texture texture, Vector2 size, unsigned int color, TypeDrawEffect typeDraw);
+
+	void Update(void);
+	void Draw(void);
+
+	bool GetIsShoot(void) const;
+
+private:
+	Vector2 pos_ = {};
+	//Vector2 size_ = {};
+	//Texture texture_ = {};
+
+	bool isShoot_ = false;
+
+	TypeDrawEffect typeDraw_ = TypeDrawEffect::Obj;
+
+	Vector2 velocity = {};
+	float rotateTheta = 0.0f;
+
+	unsigned int color_ = {};
 };
 
 #pragma endregion

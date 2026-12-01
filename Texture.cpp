@@ -132,7 +132,7 @@ void InitTexture(void) {
 		{ LoadEffectTexture("./resources/texture/effect/peel_off_background.png", 1280, 720, 0), { 1280, 720 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/boss_shadow.png"), { 128, 128 }, {5}, 5, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/player_damage_effect.png"), { 256, 256 }, {2}, 5, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/effect/finish_rush_hit_effect.png"), { 512, 512 }, {2}, 5, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/effect/finish_rush_hit_effect.png"), { 512, 512 }, {1}, 5, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/action_line.png"), { 1280, 720 }, {5}, 3, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/parts_piece_l.png"), { 64, 64 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/parts_piece_m.png"), { 32, 32 }, {0}, 0, 0, WHITE },

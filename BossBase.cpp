@@ -18,6 +18,7 @@ using PortalMath::Approach;
 #include "Tool.h"
 #include "PortalDraw.h"
 #include "PortalConfig.h"
+#include "Effect.h"
 #include <cmath>
 #include <cstring>
 #include <Novice.h>
@@ -459,6 +460,9 @@ void Boss::StartFinishRush() {
 
     ExactPlayerBattle::SetIsFinishRush(true);
     ChangeState(BossState::BeHittedFinsihRush);
+
+    //Effect開始
+    TriggerFinishRushScreenEffect(true);
 }
 
 /// <summary>
@@ -873,6 +877,9 @@ void Boss::Update() {
         if (dataFinishRush.totalDamage >= dataFinishRush.totalDamageLimit) {
 
             ExactPlayerBattle::SetIsFinishRush(false);
+
+            //Effect開始
+            TriggerFinishRushScreenEffect(false);
 
             //削り切ったらクリア処理へ
             if (hp_ <= 0) {
@@ -1327,6 +1334,9 @@ void Boss::DamageByFinishRash(void) {
     if (state_ != BossState::BeHittedFinsihRush) return;
 
     dataFinishRush.totalDamage += dataFinishRush.damage;
+
+    //Effectの生成
+    CreateFinishRushHitEffect(position_, TypeDrawEffect::Obj);
 
     if (hp_ - dataFinishRush.damage >= 0) {
         hp_ -= dataFinishRush.damage;

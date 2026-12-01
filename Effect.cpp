@@ -180,6 +180,48 @@ static FinishRushScreenEffect finishRushScreenEffect;
 
 #pragma endregion
 
+#pragma region データ: FinishRushBackgroundEffect
+
+struct FinishRushBackgroundEffect {
+	Vector2 pos = { 640, 360 };
+	Vector2 size = { 1280, 720 };
+
+	int alpha = 0;
+	int alphaMax = 180;
+
+	Texture texture = {};
+};
+static FinishRushBackgroundEffect finishRushBackgroundEffect;
+
+#pragma endregion
+
+#pragma region PieceEffect
+
+struct DataPieceEffect {
+	int firstSpeed[2] = { 1, 20 };
+	float gravityScale = 1.0f;
+
+	//rotateSpeed
+	float rotateSpeed = ToFloat(M_PI) / 12.0f;
+
+	//サイズ
+	Vector2 size[ToInt(TypePieceEffect::Count)] = {
+		{64, 64},
+		{32, 32},
+		{16, 16}
+	};
+
+	//テクスチャ
+	Texture texture[ToInt(TypePieceEffect::Count)] = {};
+
+};
+static DataPieceEffect dataPieceEffect;
+
+static std::vector<PieceEffect> pieceEffects;
+
+
+#pragma endregion
+
 #pragma region データ: HitStopEffect
 
 struct HitStopEffect {
@@ -229,6 +271,10 @@ static void InitFinishRushScreenEffect(void);
 static void UpdateFinishRushScreenEffect(void);
 static void DrawFinishRushScreenEffect(void);
 
+static void InitFinishRushBackgroundEffect(void);
+static void UpdateFinishRushBackgroundEffect(void);
+static void DrawFinishRushBackgroundEffect(void);
+
 static void InitHitStop(void);
 static void UpdateHitStop(void);
 
@@ -248,6 +294,7 @@ void InitEffect(void) {
 	InitFinishRushHitEffect();
 
 	InitFinishRushScreenEffect();
+	InitFinishRushBackgroundEffect();
 
 	InitHitStop();
 }
@@ -261,6 +308,7 @@ void UpdateEffect(void) {
 	UpdateAnimEffect();
 
 	UpdateFinishRushScreenEffect();
+	UpdateFinishRushBackgroundEffect();
 	UpdateHitStop();
 }
 
@@ -269,6 +317,7 @@ void DrawEffectAsBG(void) {
 
 	DrawTackleForm2Background();
 	DrawPeelOffBackground();
+	DrawFinishRushBackgroundEffect();
 }
 
 void DrawEffectAsObj(void) {
@@ -1082,47 +1131,43 @@ void FinishRushScreenEffect::SetIsShoot(bool enable) {
 
 #pragma endregion
 
-#pragma region 関数: HitStopEffect
+#pragma region 関数: FinishRushBackgroundEffect
 
-static void InitHitStop(void) {
-	hitStopEffect.isHitStop = false;
-	hitStopEffect.time = 0;
-	hitStopEffect.count = 0;
+static void InitFinishRushBackgroundEffect(void) {
+	finishRushBackgroundEffect = {};
+	finishRushBackgroundEffect.texture = GetTexture(TextureType::White1x1);
 }
 
-static void UpdateHitStop(void) {
-	if (!hitStopEffect.isHitStop) return;
+static void UpdateFinishRushBackgroundEffect(void) {
+	if (finishRushScreenEffect.GetIsStandby()) return;
 
-	hitStopEffect.count++;
-	if (hitStopEffect.count >= hitStopEffect.time) {
-		hitStopEffect.time = 0;
-		hitStopEffect.count = 0;
-		hitStopEffect.isHitStop = false;
-	}
-
+	float easedT = CreateEasedT(finishRushScreenEffect.easingT_, finishRushScreenEffect.easingMode_);
+	finishRushBackgroundEffect.alpha = UpdateValueByEasing(kAlphaMin, finishRushBackgroundEffect.alphaMax, easedT);
 }
 
-/// <summary>
-/// ヒットストップ発生処理
-/// </summary>
-/// <param name="time">持続時間</param>
-void TriggerHitStopEffect(int time) {
-	hitStopEffect.isHitStop = true;
+static void DrawFinishRushBackgroundEffect(void) {
+	if (finishRushScreenEffect.GetIsStandby()) return;
 
-	if (time <= 0) {
-		time = hitStopEffect.basicTime;
-	}
+	Texture texture = finishRushBackgroundEffect.texture;
+	texture.color = (BLACK & 0xFFFFFF00) | finishRushBackgroundEffect.alpha;
 
-	hitStopEffect.time = time;
-	hitStopEffect.count = 0;
-}
-
-/// <summary>
-/// HitStop状態化の確認処理
-/// </summary>
-/// <returns>hitStopEffect.isHitStop</returns>
-bool GetIsHitStop(void) {
-	return hitStopEffect.isHitStop;
+	DrawTextureAsUI(texture, finishRushBackgroundEffect.pos, finishRushBackgroundEffect.size, 0.0f);
 }
 
 #pragma endregion
+
+#pragma region 関数: PieceEffect
+
+static void InitPieceEffect(void) {
+	dataPieceEffect.texture[0] = GetTexture(TextureType::PartsPieceL);
+	dataPieceEffect.texture[1] = GetTexture(TextureType::PartsPieceM);
+	dataPieceEffect.texture[2] = GetTexture(TextureType::PartsPieceS);
+}
+
+static void UpdatePieceEffect(void) {
+
+}
+
+#pragma endregion
+
+
