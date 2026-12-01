@@ -1,3 +1,4 @@
+#include "Effect.h"
 #include "ScrewManagementEditor.h"
 #include "RenderCameraDraw.h"
 #include "CameraBackgroundTuning.h"
@@ -139,12 +140,13 @@ static void SyncTargets() {
     arena.SetBossArmorTargets(armor, enabled);arena.SetBossExtraTargets(extra, ex);
     for (int target = PeelEditor::kCustomFirst;target < PeelEditor::kTargetCount;++target) {
         int id = PeelEditor::LogicalId(3, target);Vector2 p = body;
-        if (id <= PeelEditor::runtime[3].count) { const auto& screw = PeelEditor::runtime[3].screws[id - 1];p.x += screw.x;p.y += screw.y; }
+        if (id >= 1 && id <= PeelEditor::RuntimeCount(3)) { const auto& screw = PeelEditor::runtime[3].screws[id - 1];p.x += screw.x;p.y += screw.y; }
         arena.SetCustomScrew(target, p, s.custom[target - PeelEditor::kCustomFirst]);
     }
 }
 void Stage4::Init() {
-    s = State{}; PeelEditor::Apply(3); partPos = defaultPartPos; for (int i = 0;i < 4;++i) { const auto& screw = PeelEditor::runtime[3].screws[i]; s.parts[i] = PeelEditor::Enabled(3, i + 1) ? 1 : 0; if (screw.customPosition) partPos[i] = { body.x + screw.x,body.y + screw.y }; } for (int id = 5;id <= PeelEditor::runtime[3].count;++id)if (PeelEditor::Enabled(3, id))s.custom[PeelEditor::TargetId(3, id) - PeelEditor::kCustomFirst] = true;
+    InitEffect();
+    s = State{}; PeelEditor::Apply(3); partPos = defaultPartPos; for (int i = 0;i < 4;++i) { const auto& screw = PeelEditor::runtime[3].screws[i]; s.parts[i] = PeelEditor::Enabled(3, i + 1) ? 1 : 0; if (screw.customPosition) partPos[i] = { body.x + screw.x,body.y + screw.y }; } for (int id = 5;id <= PeelEditor::RuntimeCount(3);++id)if (PeelEditor::Enabled(3, id))s.custom[PeelEditor::TargetId(3, id) - PeelEditor::kCustomFirst] = true;
     s.maxParts = remaining();arena.Initialize();arena.ConfigureForm4(gpPos.data());SyncTargets();
     BossPartsEditor::selectedBoss = 3; BossPartsEditor::ResetAnimation();GameHudEditor::SelectAndReset(4);
     SetLargeArenaCamera(true, 420.0f, 128.0f);
@@ -257,6 +259,7 @@ void Stage4::Draw() {
     Novice::DrawBox(0, 0, 1280, 720, 0, 0x182333FF, kFillModeSolid);
     box({ W / 2,H / 2 }, W, H, 0x26384AFF);
     camera.Set(RenderCamera::Floor); box({ W / 2,Floor / 2 }, W, Floor, 0x566879FF);
+    DrawEffectAsBG();
     camera.Set(RenderCamera::Boss);
     if (BossPartsEditor::Active(3)) { BossPartsEditor::SetMode(remaining() == 0 ? 2 : (s.attack >= 0 ? 1 : 0));BossPartsEditor::DrawWorld(3, body, false, [](int link) {if (link >= 100) { int id = link - 100;return PeelEditor::CustomTarget(id) && s.custom[id - PeelEditor::kCustomFirst]; }if (link >= 1 && link <= 3)return s.parts[link - 1] > 0;if (link == 10)return s.parts[3] > 0;return true;}); }
     else if (art >= 0 && RenderCamera::Visible())Novice::DrawSprite(sx(body.x - 750), sy(body.y + 450), art, GetCameraZoom(), GetCameraZoom(), 0, 0xFFFFFFFF);else box(body, 1500, 900, 0x607080FF);
@@ -302,7 +305,9 @@ void Stage4::Draw() {
         circle(target, 55.0f, 0x80FF80FF, false);
     }
     camera.Set(RenderCamera::None);
+    DrawEffectAsObj();
     arena.DrawPlayer();
+    DrawEffectAsUI();
     GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, 100, remaining(), s.maxParts, false);
     camera.Set(RenderCamera::Text);
     RenderCameraDraw::Print(20, 190, "FORM 4 / PARTS %d/%d", remaining(), s.maxParts);

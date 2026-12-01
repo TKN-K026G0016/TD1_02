@@ -18,9 +18,18 @@ namespace PeelEditor {
     inline constexpr int kTargetCount = kCustomFirst + kMaxScrews - 3;
     static_assert(kMaxScrews >= 8, "Existing stage1 slots must fit");
     inline constexpr int kGripCapacity = 12 + kTargetCount + 2; // 背景GP 8 + 配置GP 4 + ボス対象 + 余裕
-    inline int BaseCount(int form) { return kBuiltInScrewCount[form]; }
-    inline int TargetId(int form, int id) { return id <= BaseCount(form) ? id : kCustomFirst + id - BaseCount(form) - 1; }
-    inline int LogicalId(int form, int target) { return target >= kCustomFirst ? BaseCount(form) + target - kCustomFirst + 1 : target; }
+    inline bool ValidForm(int form) { return form >= 0 && form < 4; }
+    inline int BaseCount(int form) { return ValidForm(form) ? kBuiltInScrewCount[form] : 0; }
+    inline int TargetId(int form, int id) {
+        if (!ValidForm(form) || form == 2 || id < 1 || id > kMaxScrews) return -1;
+        return id <= BaseCount(form) ? id : kCustomFirst + id - BaseCount(form) - 1;
+    }
+    inline int LogicalId(int form, int target) {
+        if (!ValidForm(form) || form == 2 || target < 1 || target >= kTargetCount) return -1;
+        if (target < kCustomFirst) return target <= BaseCount(form) ? target : -1;
+        const int id = BaseCount(form) + target - kCustomFirst + 1;
+        return id <= kMaxScrews ? id : -1;
+    }
     inline bool CustomTarget(int target) { return target >= kCustomFirst && target < kTargetCount; }
     struct Screw { bool enabled = true; bool customPosition = false; float x = 0, y = 0; float resistance = 1; };
     struct Profile { bool enabled = true; int count = 0; std::array<Screw, kMaxScrews> screws{}; };
@@ -36,19 +45,26 @@ namespace PeelEditor {
     inline auto runtime = Defaults();
     inline std::string path;
     inline const char* status = "未保存";
-    inline bool Enabled(int form, int id) { return id >= 1 && id <= runtime[form].count && runtime[form].enabled && runtime[form].screws[id - 1].enabled; }
-    inline float Resistance(int form, int target) { int id = LogicalId(form, target);return id >= 1 && id <= runtime[form].count ? runtime[form].screws[id - 1].resistance : 1.f; }
-    inline void Apply(int form) { runtime[form] = edited[form]; }
+    // countは外部設定・GUIから変更されるので、配列の実サイズを上限にする。
+    inline int SafeCount(const Profile& p, int form) {
+        return !ValidForm(form) || form == 2 ? 0 : std::clamp(p.count, BaseCount(form), kMaxScrews);
+    }
+    inline int EditedCount(int form) { return ValidForm(form) ? SafeCount(edited[form], form) : 0; }
+    inline int RuntimeCount(int form) { return ValidForm(form) ? SafeCount(runtime[form], form) : 0; }
+    inline bool Enabled(int form, int id) { return ValidForm(form) && id >= 1 && id <= RuntimeCount(form) && runtime[form].enabled && runtime[form].screws[id - 1].enabled; }
+    inline float Resistance(int form, int target) { int id = LogicalId(form, target);return id >= 1 && id <= RuntimeCount(form) ? runtime[form].screws[id - 1].resistance : 1.f; }
+    inline void Apply(int form) { if (!ValidForm(form))return;runtime[form] = edited[form];runtime[form].count = RuntimeCount(form); }
     inline bool Add(int form) {
-        auto& p = edited[form];if (form == 2 || p.count >= kMaxScrews)return false;
+        if (!ValidForm(form) || form == 2)return false;
+        auto& p = edited[form];p.count = EditedCount(form);if (p.count >= kMaxScrews)return false;
         int i = p.count++;p.screws[i] = Screw{};
         if (i >= BaseCount(form)) { p.screws[i].customPosition = true;p.screws[i].x = float((i % 5) - 2) * 65.f;p.screws[i].y = float(1 + (i / 5) % 4) * 55.f; }
         return true;
     }
-    inline bool RemoveLast(int form) { auto& p = edited[form];if (p.count <= BaseCount(form))return false;--p.count;p.screws[p.count].enabled = false;return true; }
+    inline bool RemoveLast(int form) { if (!ValidForm(form) || form == 2)return false;auto& p = edited[form];p.count = EditedCount(form);if (p.count <= BaseCount(form))return false;--p.count;p.screws[p.count].enabled = false;return true; }
     inline bool Save() {
         std::ofstream f(path);if (!f)return false;f << "PEEL_V3\n";
-        for (const auto& p : edited) { f << p.enabled << ' ' << p.count << '\n';for (int i = 0;i < p.count;++i) { const auto& s = p.screws[i];f << s.enabled << ' ' << s.customPosition << ' ' << s.x << ' ' << s.y << ' ' << s.resistance << '\n'; } }
+        for (int form = 0;form < 4;++form) { const auto& p = edited[form];const int count = EditedCount(form);f << p.enabled << ' ' << count << '\n';for (int i = 0;i < count;++i) { const auto& s = p.screws[i];f << s.enabled << ' ' << s.customPosition << ' ' << s.x << ' ' << s.y << ' ' << s.resistance << '\n'; } }
         f.close();return bool(f);
     }
     inline bool Load() {

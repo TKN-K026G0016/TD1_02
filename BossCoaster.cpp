@@ -98,15 +98,7 @@ static TackleManager tackleManager;
 void Boss::ChooseAttackStage2() {
 
 
-    int randomNum = GetRand(1, 4);
-    if (randomNum == 0) {
-
-    if (hp_ <= GetMaxHp() * 2 / 3 + 1 && !isBreakCoaster) {
-        nextAttack_ = BossAttack::BreakCoaster;
-
-        return;
-    }
-
+    // コースター破壊攻撃は実装が未接続のため、既存の3種類から選択する。
     int randomNum = GetRand(1, 3);
     if (randomNum == 1) {
 
@@ -530,7 +522,8 @@ void Boss::DrawCoasterArt(float bodyLean) const {
     // 戦闘機らしい機体の傾きは見た目のみ。ネジ/GPの座標はそのまま。
     // 元画像は左向きが基準。進行方向と画像の頭の向きを一致させる。
     // ステージ2で縦急降下中は必ず機首を真下へ向ける。
-    const bool dive = state_ == BossState::Press && pressPhase_ == PressPhase::Dive;
+    const bool dive = state_ == BossState::TackleVerticalForm2 ||
+        (state_ == BossState::Press && pressPhase_ == PressPhase::Dive);
     const bool faceLeft = dive ? true :
         (state_ == BossState::Rush ? rushDirection_ < 0 : stage2FacingLeft_);
     if (dive) {
@@ -573,19 +566,11 @@ HoveringSide Boss::GetNowHoveringSide(void) const {
 /// </summary>
 /// <returns>tackleManager.nowSide</returns>
 TackleForm2Side Boss::GetTackleForm2Side(void) const {
-    return tackleManager.nowSide;
+    return static_cast<TackleForm2Side>(tackleManager.nowSide);
 };
 Vector2* Boss::GetTackleForm2StartPos(void) const {
     return tackleManager.startTacklePos;
 };
-
-/// <summary>
-/// コースター破壊フラグ取得
-/// </summary>
-/// <returns>isBreakCoaster</returns>
-bool Boss::GetIsCoasterBroken(void) const {
-    return isBreakCoaster;
-}
 
 #pragma endregion
 

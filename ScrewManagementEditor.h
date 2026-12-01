@@ -6,7 +6,7 @@
 #include "AssetEditor.h"
 #ifdef USE_IMGUI
 namespace ScrewManagementEditor {
-    inline int Count(int form) { return PeelEditor::edited[form].count; }
+    inline int Count(int form) { return PeelEditor::EditedCount(form); }
     inline const char* Name(int form, int id) {
         static const char* f1[] = { "左プロペラ","中央プロペラ","右プロペラ","ジェット1","ジェット2","ジェット3","ジェット4","パイプ" };
         static const char* f2[] = { "ネジ1","ネジ2","ネジ3" };

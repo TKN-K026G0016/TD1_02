@@ -165,7 +165,7 @@ void Boss::Initialize(Vector2 spawnPos) {
 void Boss::ApplyPeelProfile() {
     const int form = coasterStage_ ? 1 : 0;
     for (bool& v : customScrews_)v = false;
-    for (int id = PeelEditor::BaseCount(form) + 1;id <= PeelEditor::runtime[form].count;++id) {
+    for (int id = PeelEditor::BaseCount(form) + 1;id <= PeelEditor::RuntimeCount(form);++id) {
         int target = PeelEditor::TargetId(form, id);
         if (PeelEditor::Enabled(form, id)) { customScrews_[target - PeelEditor::kCustomFirst] = true; }
     }
@@ -1350,7 +1350,7 @@ void Boss::SyncCustomScrews(PortalArena& arena, bool offscreen) const {
     for (int target = PeelEditor::kCustomFirst;target < PeelEditor::kTargetCount;++target) {
         int id = PeelEditor::LogicalId(form, target);
         Vector2 p = position_;
-        if (id <= PeelEditor::runtime[form].count) { const auto& s = PeelEditor::runtime[form].screws[id - 1];p.x += s.x;p.y += s.y; }
+        if (id >= 1 && id <= PeelEditor::RuntimeCount(form)) { const auto& s = PeelEditor::runtime[form].screws[id - 1];p.x += s.x;p.y += s.y; }
         arena.SetCustomScrew(target, p, !offscreen && CustomScrewAlive(target));
     }
 }

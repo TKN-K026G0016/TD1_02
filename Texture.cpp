@@ -1,4 +1,5 @@
 #include "RenderCamera.h"
+#include "TextureLoad.h"
 #include "AssetEditor.h"
 #include "Texture.h"
 #include "Timer.h"
@@ -8,8 +9,25 @@
 
 #include <Novice.h>
 #include <algorithm>
+#include <stdexcept>
 
 Texture textures[ToInt(TextureType::Count)] = {};
+
+namespace {
+	// 演出画像が差し替えられた場合にも、画像の範囲外を切り出さない。
+	int LoadEffectTexture(const char* path, int frameW, int frameH, int lastFrame) {
+		int w = 0, h = 0;
+		if (!AssetEditor::ReadPNGSize(path, w, h) || w < frameW * (lastFrame + 1) || h < frameH)
+			return -1;
+		try {
+			return TextureLoad::Optional(path);
+		}
+		catch (const std::out_of_range&) {
+			std::fprintf(stderr, "[EffectTexture] load rejected: %s\n", path);
+			return -1;
+		}
+	}
+}
 
 void InitTexture(void) {
 	Texture temp[ToInt(TextureType::Count)] = {
@@ -101,14 +119,14 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/stage/form2/background_3.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
 
 		//Effect
-		{ Novice::LoadTexture("./resources/texture/effect/particle/triangle.png"), { 26, 22 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/effect/particle/circle.png"), { 256, 256 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/effect/particle/square.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ LoadEffectTexture("./resources/texture/effect/particle/triangle.png", 26, 22, 0), { 26, 22 }, {0}, 0, 0, WHITE },
+		{ LoadEffectTexture("./resources/texture/effect/particle/circle.png", 256, 256, 0), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ LoadEffectTexture("./resources/texture/effect/particle/square.png", 128, 128, 0), { 128, 128 }, {0}, 0, 0, WHITE },
 
-		{ Novice::LoadTexture("./resources/texture/effect/explosion_effect.png"), { 128, 128 }, {3}, 7, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/effect/wind_screw_effect.png"), { 128, 128 }, {2}, 10, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/effect/peel_off_effect.png"), { 256, 256 }, {3}, 5, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/effect/peel_off_background.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
+		{ LoadEffectTexture("./resources/texture/effect/explosion_effect.png", 128, 128, 7), { 128, 128 }, {3}, 7, 0, WHITE },
+		{ LoadEffectTexture("./resources/texture/effect/wind_screw_effect.png", 128, 128, 10), { 128, 128 }, {2}, 10, 0, WHITE },
+		{ LoadEffectTexture("./resources/texture/effect/peel_off_effect.png", 256, 256, 5), { 256, 256 }, {3}, 5, 0, WHITE },
+		{ LoadEffectTexture("./resources/texture/effect/peel_off_background.png", 1280, 720, 0), { 1280, 720 }, {0}, 0, 0, WHITE },
 
 		//UI
 
@@ -126,8 +144,9 @@ void InitTexture(void) {
 
 
 Texture GetTexture(TextureType type) {
-	Texture result = textures[ToInt(type)];
-	return result;
+	const int index = ToInt(type);
+	if (index < 0 || index >= ToInt(TextureType::Count)) return Texture{};
+	return textures[index];
 }
 
 
@@ -142,7 +161,7 @@ Texture GetTexture(TextureType type) {
 /// <param name="rotateTheta">回転量</param>
 /// <param name="reverseSwitch">判定スイッチ</param>
 void DrawTextureAsObj(Texture texture, Vector2 pos, Vector2 size, float rotateTheta, bool reverseSwitch) {
-	if (!RenderCamera::Visible())return;
+	if (!RenderCamera::Visible() || !CanDrawTexture(texture))return;
 	Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f,1.0f }, rotateTheta, pos);
 	Matrix3x3 wvpVpMatrix = Multiply(worldMatrix, GetWorldToScreenMatrix());
 
@@ -194,7 +213,7 @@ void DrawTextureAsObj(Texture texture, Vector2 pos, Vector2 size, float rotateTh
 /// <param name="size">サイズ</param>
 /// <param name="rotateTheta">回転量</param>
 void DrawTextureAsUI(Texture texture, Vector2 pos, Vector2 size, float rotateTheta) {
-	if (!RenderCamera::Visible())return;
+	if (!RenderCamera::Visible() || !CanDrawTexture(texture))return;
 	Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f,1.0f }, rotateTheta, pos);
 
 	//ローカル頂点座標
@@ -229,7 +248,7 @@ void DrawTextureAsUI(Texture texture, Vector2 pos, Vector2 size, float rotateThe
 /// <param name="size">サイズ</param>
 /// <param name="rate">ゲージの割合</param>
 void DrawGaugeAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
-	if (!RenderCamera::Visible())return;
+	if (!RenderCamera::Visible() || !CanDrawTexture(texture))return;
 	if (rate <= 0.0f) return;
 
 	//割合に補正を掛ける
@@ -275,7 +294,7 @@ void DrawGaugeAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate
 /// <param name="size">サイズ</param>
 /// <param name="rate">ゲージの割合</param>
 void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
-	if (!RenderCamera::Visible())return;
+	if (!RenderCamera::Visible() || !CanDrawTexture(texture))return;
 	if (rate <= 0.0f) return;
 
 	//割合に補正を掛ける
@@ -323,7 +342,7 @@ void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rat
 /// <param name="size">サイズ</param>
 /// <param name="rate">ゲージの割合</param>
 void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
-	if (!RenderCamera::Visible())return;
+	if (!RenderCamera::Visible() || !CanDrawTexture(texture))return;
 	if (rate <= 0.0f) return;
 
 	//割合に補正を掛ける
@@ -368,7 +387,7 @@ void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate)
 /// <param name="size">サイズ</param>
 /// <param name="rate">ゲージの割合</param>
 void DrawGaugeYAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
-	if (!RenderCamera::Visible())return;
+	if (!RenderCamera::Visible() || !CanDrawTexture(texture))return;
 	//割合に補正を掛ける
 	rate = std::clamp(rate, 0.0f, 1.0f);
 	float gaugeHeight = size.y * rate;

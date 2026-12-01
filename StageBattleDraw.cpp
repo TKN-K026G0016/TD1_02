@@ -1,3 +1,4 @@
+#include "Effect.h"
 #include "RenderCameraDraw.h"
 #include "StageBattle.h"
 #include "Stage1.h"
@@ -52,7 +53,9 @@ void StageBattle::Draw() {
     PrepareGameOverStagePlayerDraw();
 
     // 【注目】【描画順③】プレイヤーと触手は最後に描いて手前へ。
+    DrawEffectAsObj();
     battleContext.arena.DrawPlayer();
+    DrawEffectAsUI();
     MiniUnityEditor::DrawWorld(int(GetStageId()), 2);
     camera.Set(RenderCamera::Text);
     if (battleContext.showDebugOverlay) { battleContext.arena.DrawHUD(); battleContext.creatorRuntime.DrawHUD(); }

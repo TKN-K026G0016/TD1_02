@@ -8,6 +8,7 @@
 #include "CloudStage.h"
 #include "Stage4.h"
 #include "Camera.h"
+#include "Effect.h"
 #include "ExactPlayerBattle.h"
 #include <Novice.h>
 #include <dinput.h>
@@ -47,6 +48,7 @@ void RetryStage(void) {
 }
 
 void UpdateStage() {
+    UpdateEffect(); // ヒットストップ中も演出タイマーは進める。
     char liveKeys[256] = {};
     Novice::GetHitKeyStateAll(liveKeys);
     StageBattle::UpdateShortcuts(liveKeys);

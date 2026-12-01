@@ -44,6 +44,7 @@ StageBattleInternal::BattleContext StageBattleInternal::battleContext;
 using namespace StageBattleInternal;
 
 void StageBattle::Reset(StageId stage) {
+    InitEffect(); // ネジ演出のテクスチャ取得と前回の演出の初期化。
     BossPartsEditor::ResetAnimation();
     GameHudEditor::SelectAndReset(int(stage));
     CameraBackgroundTuning::SelectStage(int(stage));

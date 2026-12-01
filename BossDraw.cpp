@@ -257,71 +257,34 @@ void Boss::Draw(const PortalArena& arena) const {
 	if (BossPartsEditor::Active(coasterStage_ ? 1 : 0)) {
 		// カスタムパーツはボスの描画だけ置き換える。GP・装甲・物理は既存を使用。
 
-		const bool dive = coasterStage_ && state_ == BossState::Press && pressPhase_ == PressPhase::Dive;
+		const bool dive = coasterStage_ && (state_ == BossState::TackleVerticalForm2 ||
+			(state_ == BossState::Press && pressPhase_ == PressPhase::Dive));
 		const bool flip = coasterStage_ && !dive &&
-			(state_ == BossState::Rush ? rushDirection_ > 0 : !stage2FacingLeft_);
-
-		const Vector2i point = PortalDraw::ToScreen(position_);
-
-#pragma region 反転処理
-		bool flip = false;
-
-		//form1
-		if (!coasterStage_) {
-			////内積
-			//float playerX = targetPosition_->x;
-			//if (position_.x < playerX) {
-			//	flip = true;
-			//}
-
-		}
-		//Form2
-		else if (coasterStage_) {
-			if (state_ != BossState::TackleHorizonForm2 && GetNowHoveringSide() == HoveringSide::Right) {
-				flip = true;
-			}
-		}
-#pragma endregion
-
-
-
+			(state_ == BossState::Rush ? rushDirection_ > 0 :
+		(state_ != BossState::TackleHorizonForm2 && GetNowHoveringSide() == HoveringSide::Right));
 		const bool stunned = state_ == BossState::Dizzy || state_ == BossState::ArmorStun || state_ == BossState::ArmorImpact;
-		const bool attacking = state_ == BossState::Rush || state_ == BossState::Press || state_ == BossState::Shot || state_ == BossState::Toy || state_ == BossState::Stage2Special;
-
-
+		const bool attacking = state_ == BossState::Rush || state_ == BossState::Press || state_ == BossState::Shot ||
+			state_ == BossState::Toy || state_ == BossState::Stage2Special ||
+			state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2;
 		BossPartsEditor::SetMode(stunned ? 2 : attacking ? 1 : 0);
-
-		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, position_, flip, [&](int link) -> bool
-			{
-				if (link >= 100)return CustomScrewAlive(link - 100);
-				if (link >= 0 && link <= 3) return IsArmorAttached(link);
-				if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
-				return true;
+		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, position_, flip, [&](int link) -> bool {
+			if (link >= 100) return CustomScrewAlive(link - 100);
+			if (link >= 0 && link <= 3) return IsArmorAttached(link);
+			if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
+			return true;
 			}, dive ? Stage2Tuning::DiveScreenAngle() - bodyLean : 0.f);
 	}
 	else if (coasterStage_ && AssetEditor::Handle(AssetEditor::BossForm2) >= 0) {
 		DrawCoasterArt(bodyLean);
 	}
-
-		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, float(point.x), float(point.y),
-			GetCameraZoom(), flip, [&](int link)
- {
-	 if (link >= 0 && link <= 3) return IsArmorAttached(link);
-	 if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
-	 return true;
-			});
-	} 
-	else if (coasterStage_ && AssetEditor::Handle(AssetEditor::BossForm2) >= 0) {
-		DrawCoasterArt(bodyLean);
-	} 
-
 	else if (!coasterStage_) {
 		DrawCopterArt(bodyLean);
 	}
 	else {
-		// ステージ2でPNGが無い場合にも第1形態へ戻さず、仮の機体を表示。
+		const bool dive = state_ == BossState::TackleVerticalForm2 ||
+			(state_ == BossState::Press && pressPhase_ == PressPhase::Dive);
 		PortalDraw::RotatedBox(position_, 145.0f, 52.0f,
-			state_ == BossState::Press && pressPhase_ == PressPhase::Dive ? -Stage2Tuning::DiveScreenAngle() + bodyLean : 0.0f, 0xC8D7E8FF);
+			dive ? -Stage2Tuning::DiveScreenAngle() + bodyLean : 0.0f, 0xC8D7E8FF);
 	}
 
 	//ネジの描画

@@ -40,14 +40,80 @@ enum class TextureType {
 	PlayerArm,
 
 	//Enemy
+
+	//Common
+	Bolt,
+	BoltMeter,
+
+	//form1
 	BossForm1Body,
+
+	BossForm1Propeller1,
+	BossForm1Propeller2,
+	BossForm1Propeller3,
+	BossForm1Jet1,
+	BossForm1Jet2,
+	BossForm1Jet3,
+	BossForm1Jet4,
+
+	BossForm1Pipe,
+
+	BossForm1EyeNormal,
+	BossForm1EyeDown,
+	BossForm1EyeUp,
+	BossForm1EyeStun,
+	BossForm1EyeDamage,
+	BossForm1EyeLess,
+
+	BossForm1Arm,
+	BossForm1Gyro,
+	BossForm1YoYo,
+	BossForm1WarnSign,
+	BossForm1Dryer,
+	BossForm1Shot,
+
+	//form2
+	BossForm2Body,
+
+	BossForm2Propeller,
+	BossForm2WingSide,
+	BossForm2WingRear,
+	BossForm2WingRearSide,
+	BossForm2WingTop,
+
+	BossForm2EyeNormal,
+
+	BossForm2Shadow,
+	BossForm2Missile,
+	BossForm2Cutter,
+
+	//form3
+
+
+	//form4
 
 	//MapChip
 	SampleMapChip,
 
 	//background
+	BackgroundForm1,
+
+	Background1Form2,
+	Background2Form2,
+	Background3Form2,
+
+	//Effect
+	ParticleTriangle,
+	ParticleCircle,
+	ParticleSquare,
+
+	ExplosionEffect,
+	WindScrewEffect,
+	PeelOffEffect,
+	PeelOffBackground,
 
 	//UI
+
 
 	//===============
 	//Gameover
@@ -70,6 +136,12 @@ struct Texture {
 	unsigned int color = WHITE;
 };
 
+// 負のテクスチャIDや不正な切り出しサイズは描画ライブラリへ渡さない。
+inline bool CanDrawTexture(const Texture& texture) {
+	return texture.tHandle >= 0 && texture.refSize.x > 0 && texture.refSize.y > 0 &&
+		texture.animLimit >= 0 && texture.animNum >= 0 && texture.animNum <= texture.animLimit;
+}
+
 /// <summary>
 /// テクスチャの読み込み処理
 /// </summary>
@@ -86,7 +158,10 @@ Texture GetTexture(TextureType type);
 void DrawTextureAsObj(Texture texture, Vector2 pos, Vector2 size, float rotateTheta, bool reverseSwitch);
 void DrawTextureAsUI(Texture texture, Vector2 pos, Vector2 size, float rotateTheta);
 
+
 void DrawGaugeAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate);
+void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate);
 void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate);
+void DrawGaugeYAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate);
 
 void UpdateAnimation(Texture& texture);
