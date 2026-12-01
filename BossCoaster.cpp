@@ -31,13 +31,6 @@ static constexpr float kPitHalfWidth = 250.0f;
 
 #pragma region データ: Hovering
 
-enum class HoveringSide {
-    Right,
-    Left,
-
-    Count
-};
-
 struct DataHovering {
     //居座る方向
     HoveringSide hoveringSide = HoveringSide::Right;
@@ -109,18 +102,16 @@ void Boss::ChooseAttackStage2() {
         return;
     }
 
-    int randomNum = GetRand(1, 4);
-    if (randomNum == 0) {
+    int randomNum = GetRand(1, 3);
+    if (randomNum == 1) {
         nextAttack_ = BossAttack::TackleHorizonForm2;
-    }
-    else if (randomNum == 1) {
-        nextAttack_ = BossAttack::TackleVerticalForm2;
     }
     else if (randomNum == 2) {
-        nextAttack_ = BossAttack::TackleHorizonForm2;
-    }
-    else {
         nextAttack_ = BossAttack::TackleVerticalForm2;
+    }
+    else if (randomNum == 3) {
+        stage2SpecialMode_ = GetRand(1, 2); // 1: 大型ミサイル, 2: 8の字カッター
+        ChangeState(BossState::Stage2Special);
     }
 
     //const float x = targetPosition_ ? targetPosition_->x : 640.0f;
@@ -588,6 +579,14 @@ void Boss::DrawCoasterArt(float bodyLean) const {
 }
 
 #pragma region 関数: 外部参照
+
+/// <summary>
+/// 待機している側を取得
+/// </summary>
+/// <returns>dataHovering.hoveringSide</returns>
+HoveringSide Boss::GetNowHoveringSide(void) const {
+    return dataHovering.hoveringSide;
+}
 
 /// <summary>
 /// TackleForm2の方向取得

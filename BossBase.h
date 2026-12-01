@@ -76,6 +76,15 @@ enum class BossAttack {
 	None
 };
 
+#pragma region Form2
+
+enum class HoveringSide {
+	Right,
+	Left,
+
+	Count
+};
+
 //Tackle(Form2)の突進方向
 enum class TackleForm2Side {
 	Up,
@@ -86,6 +95,8 @@ enum class TackleForm2Side {
 
 	Count
 };
+
+#pragma endregion
 
 class Boss {
 public:
@@ -232,6 +243,7 @@ public:
 	int GetStage2SpecialMode() const { return state_ == BossState::Stage2Special ? stage2SpecialMode_ : 0; }
 	int GetStage2SpecialFrame() const { return stateFrame_; }
 
+	HoveringSide GetNowHoveringSide(void) const;
 	TackleForm2Side GetTackleForm2Side(void) const;
 	Vector2* GetTackleForm2StartPos(void) const;
 
