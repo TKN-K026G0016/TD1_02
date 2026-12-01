@@ -1,3 +1,4 @@
+#include "RenderCameraDraw.h"
 // ステージ2の進行管理。ボス固有の処理は専用のBossファイルへ。
 #include "Stage2.h"
 #include "StageBattle.h"
@@ -20,5 +21,5 @@ namespace Stage2 {
     int HitPlayer(PortalArena& arena, Vector2 player, Vector2* source) {
         return arena.Stage2HitPlayer(player, source);
     }
-    void DrawClearGuide() { Novice::ScreenPrintf(518, 330, "SPACE: STAGE 3    R: RETRY"); }
+    void DrawClearGuide() { RenderCameraDraw::Print(518, 330, "SPACE: STAGE 3    R: RETRY"); }
 }

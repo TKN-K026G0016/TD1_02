@@ -1,4 +1,5 @@
 #pragma once
+#include "RenderCameraDraw.h"
 // ボス1～4共通の軽量パーツ配置エディター。
 // 画像を変更した時だけ読み込み、通常フレームではキャッシュ済みハンドルを使う。
 // 物理・GP・ネジの座標は変更しない（表示用）。
@@ -42,6 +43,7 @@ namespace BossPartsEditor {
         float scale = 1.0f;
         float angle = 0.0f; // 度
         int layer = 0;
+        int cameraMode = 0; // 0:グループ設定 / 1:カメラON / 2:OFF
         int link = -1;     // -1:常時 / 0..3:装甲 / 10..15:アクセサリー
         bool visible = true;
         int collisionType = 0; // 0=なし、1=固体、2=すり抜け床、3=接触ダメージ
@@ -158,7 +160,7 @@ namespace BossPartsEditor {
                     << p.x << ' ' << p.y << ' ' << p.scale << ' ' << p.angle << ' '
                     << p.layer << ' ' << p.link << ' ' << int(p.visible) << ' ' << p.collisionType << ' ' << p.colliderScale << ' ' << p.contactDamage << ' ' << p.spin;
                 for (const auto& c : p.clips) f << ' ' << int(c.enabled) << ' ' << c.columns << ' ' << c.rows << ' ' << c.frames << ' ' << c.fps << ' ' << int(c.loop);
-                f << '\n';
+                f << ' ' << p.cameraMode << '\n';
             }
         }
         const bool ok = bool(f);
@@ -200,6 +202,7 @@ namespace BossPartsEditor {
                             if (next.columns < 1 || next.columns > 64 || next.rows < 1 || next.rows > 64 || next.frames < 1 || next.frames > next.columns * next.rows || !std::isfinite(next.fps) || next.fps < 1.f || next.fps > 60.f) return false;
                             next.enabled = clipEnabled != 0; next.loop = loop != 0; c = next;
                         }
+                        int mode = 0;if (extra >> mode && mode >= 0 && mode <= 2)p.cameraMode = mode;
                     }
                 }
                 if (p.collisionType < 0 || p.collisionType>3 ||
@@ -238,7 +241,7 @@ namespace BossPartsEditor {
         return false;
     }
     // テクスチャ四隅を回転させる。鏡像でも描画位置はずれない。
-    inline void DrawPart(const Part& p, float baseX, float baseY, float zoom, bool flipX, int mode = 0, float time = 0.f, float extraAngle = 0.f) {
+    inline void DrawPart(const Part& p, float baseX, float baseY, float zoom, bool flipX, int mode = 0, float time = 0.f, float extraAngle = 0.f, float groupAngle = 0.f) {
         if (!p.visible || p.handle < 0 || p.width <= 0 || p.height <= 0) return;
         // 1. 反転後のスクリーン相対オフセット（Yは上が正なのでスクリーン座標ではマイナス）
         const float ox = (flipX ? -p.x : p.x) * zoom;
@@ -259,7 +262,7 @@ namespace BossPartsEditor {
         const int count = (std::max)(1, (std::min)(clip.frames, cols * rows));
         const double raw = clip.enabled ? double(time) * clip.fps : 0.0;
         const int frame = clip.loop ? int(std::fmod(raw, double(count))) : int((std::min)(raw, double(count - 1)));
-        const float theta = -(p.angle + extraAngle + std::fmod(p.spin * time, 360.f)) * (kPi / 180.0f) * (flipX ? -1.0f : 1.0f);
+        const float theta = -(p.angle + extraAngle + std::fmod(p.spin * time, 360.f)) * (kPi / 180.0f) * (flipX ? -1.0f : 1.0f) + groupAngle;
         const float c = std::cos(theta), s = std::sin(theta);
         const float hw = w * p.scale * zoom * 0.5f;
         const float hh = h * p.scale * zoom * 0.5f;
@@ -294,10 +297,16 @@ namespace BossPartsEditor {
         for (int i = 0;i < count;++i) {
             const Part& p = parts[order[i]];
             const int index = order[i];
+            const bool basePart = p.name == "本体" || p.name == "目" || p.name == "Body" || p.name == "Eye" || p.name == "戦闘機本体";
+            RenderCamera::Scope camera(basePart ? RenderCamera::Boss : RenderCamera::BossPart);
+            RenderCamera::PartScope individual(p.cameraMode);
+            const auto center = ConvertVector2(Transform(worldCenter, GetWorldToScreenMatrix()));
+            const float screenX = float(center.x), screenY = float(center.y), cameraZoom = GetCameraZoom();
             const bool shown = p.link < 0 || isVisible(p.link);
             if (shown) {
                 breaking[index] = false;
                 DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, angle);
+                if (RenderCamera::Visible())DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, 0.f, groupAngle);
             }
             else {
                 if (wasVisible[index] && p.clips[3].enabled) {
@@ -306,7 +315,7 @@ namespace BossPartsEditor {
                 }
                 if (breaking[index] && breakTime[index] < .65f) {
                     const float t = breakTime[index];
-                    DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t);
+                    if (RenderCamera::Visible())DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t, groupAngle);
                 }
             }
             wasVisible[index] = shown;
@@ -340,7 +349,7 @@ namespace BossPartsEditor {
         const char* forms[] = { "ボス1", "ボス2", "ボス3（準備用）", "ボス4" };
         ImGui::Combo("編集するボス", &selectedBoss, forms, kBossCount);
         Profile& pf = profiles[selectedBoss];
-        PeelEditor::Draw(selectedBoss);
+        ImGui::TextDisabled("ネジ・破壊連動の設定は「ボス → ネジ管理」に移動しました。");
         ImGui::Checkbox("ゲーム描画をパーツ構成に置き換える", &pf.enabled);
         if (selectedBoss == 2)
             ImGui::TextWrapped("ボス3は配置の保存と編集のみ。戦闘ステージへの接続は今後追加します。");
@@ -424,14 +433,8 @@ namespace BossPartsEditor {
             ImGui::DragFloat("倍率", &p.scale, 0.01f, 0.05f, 10.f);
             ImGui::DragFloat("回転（度）", &p.angle, 1.f, -360.f, 360.f);
             ImGui::DragInt("描画順", &p.layer, 1.f, -100, 100);
-            const char* linkLabels[] = { "常時表示","本体GP（破壊不可）","左プロペラ","中央プロペラ","右プロペラ",
-                                      "ジェット1","ジェット2","ジェット3","ジェット4","パイプ","目GP（破壊不可）" };
-            if (selectedBoss == 1) { for (int i = 2;i <= 9;++i) { static const char* names[] = { "ネジ1","ネジ2","ネジ3","ネジ4","ネジ5","ネジ6","ネジ7","ネジ8" }; linkLabels[i] = names[i - 2]; } }
-            if (selectedBoss == 3) { linkLabels[2] = "ナパーム弾"; linkLabels[3] = "連射弾"; linkLabels[4] = "反射カッター"; linkLabels[5] = "GP引き抜き・巻き直し"; }
-            int linkIndex = (p.link < 0) ? 0 : (p.link < 4 ? p.link + 1 : (p.link >= 10 && p.link <= 15 ? p.link - 5 : 0));
-            if (ImGui::Combo("破壊状態と連動", &linkIndex, linkLabels, 11))
-                p.link = (linkIndex == 0 ? -1 : (linkIndex <= 4 ? linkIndex - 1 : linkIndex + 5));
-            ImGui::TextWrapped("同じネジを複数パーツに指定すると一緒に消えます。本体・目は常時表示を推奨。");
+            const char* cameraModes[] = { "カメラ影響設定に従う","このパーツだけカメラON","このパーツだけカメラOFF" };
+            ImGui::Combo("個別カメラ方式", &p.cameraMode, cameraModes, 3);
             if (ImGui::CollapsingHeader("パーツアニメーション")) {
                 const char* modes[] = { "通常", "攻撃", "スタン", "破壊" };
                 if (ImGui::Combo("アニメーション状態", &previewClip, modes, 4)) previewTime = 0.f;

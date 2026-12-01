@@ -1,9 +1,12 @@
+#include "RenderCamera.h"
 #include "Effect.h"
 
 #include "Texture.h"
 
 #include <vector>
 #include <algorithm>
+#include <stdexcept>
+#include <cstdio>
 
 #pragma region データ: Common
 
@@ -184,10 +187,12 @@ void UpdateEffect(void) {
 }
 
 void DrawEffectAsBG(void) {
+	RenderCamera::Scope camera(RenderCamera::Effect);
 	DrawPeelOffBackground();
 }
 
 void DrawEffectAsObj(void) {
+	RenderCamera::Scope camera(RenderCamera::Effect);
 
 	DrawTriangleEffectAsObj();
 	DrawCircleEffectAsObj();
@@ -196,6 +201,7 @@ void DrawEffectAsObj(void) {
 }
 
 void DrawEffectAsUI(void) {
+	RenderCamera::Scope camera(RenderCamera::Effect);
 	DrawTriangleEffectAsUI();
 	DrawCircleEffectAsUI();
 
@@ -309,7 +315,8 @@ void TriangleEffect::Draw(TypeDrawEffect typeDraw) {
 
 	if (typeDraw_ == TypeDrawEffect::Obj) {
 		DrawTextureAsObj(texture, pos_, size, rotateTheta_, false);
-	} else {
+	}
+	else {
 		DrawTextureAsUI(texture, pos_, size, rotateTheta_);
 	}
 }
@@ -479,7 +486,8 @@ void CircleEffect::Draw(TypeDrawEffect typeDraw) {
 
 	if (typeDraw_ == TypeDrawEffect::Obj) {
 		DrawTextureAsObj(texture, pos_, size, 0.0f, false);
-	} else {
+	}
+	else {
 		DrawTextureAsUI(texture, pos_, size, 0.0f);
 	}
 
@@ -529,6 +537,7 @@ static void DrawPeelOffBackground(void) {
 /// 引き剝がし背景演出の生成処理
 /// </summary>
 void CreatePeelOffBackground(void) {
+	if (!CanDrawTexture(dataPeelOffBackground.texture)) return;
 	peelOffBackgrounds.push_back(PeelOffBackground());
 }
 
@@ -540,6 +549,7 @@ PeelOffBackground::PeelOffBackground() {
 }
 
 void PeelOffBackground::Update(void) {
+	if (!isShoot_) return;
 	easingT_ += dataPeelOffBackground.easingSpeed;
 	if (easingT_ >= 1.0f) {
 		easingT_ = 1.0f;
@@ -562,10 +572,19 @@ void PeelOffBackground::Update(void) {
 }
 
 void PeelOffBackground::Draw(void) {
+	if (!isShoot_) return;
 	Texture texture = dataPeelOffBackground.texture;
 	texture.color = (WHITE & 0xFFFFFF00) | alpha_;
 
-	DrawTextureAsUI(texture, dataPeelOffBackground.pos, dataPeelOffBackground.size, 0.0f);
+	if (!CanDrawTexture(texture)) { isShoot_ = false; return; }
+	try {
+		DrawTextureAsUI(texture, dataPeelOffBackground.pos, dataPeelOffBackground.size, 0.0f);
+	}
+	catch (const std::out_of_range& e) {
+		// 描画ライブラリの無効ハンドル等で背景演出だけ失敗した場合。
+		std::fprintf(stderr, "[PeelOffBackground] handle=%d: %s\n", texture.tHandle, e.what());
+		isShoot_ = false;
+	}
 }
 
 bool PeelOffBackground::GetIsShoot(void) const {
@@ -639,6 +658,7 @@ AnimEffect::AnimEffect(Vector2 pos, Texture texture, Vector2 size, TypeDrawEffec
 
 //更新処理
 void AnimEffect::Update(void) {
+	if (!isShoot_) return;
 	UpdateAnimation(texture_);
 
 	//最後のアニメーションまでいったら削除
@@ -652,14 +672,21 @@ void AnimEffect::Update(void) {
 /// </summary>
 /// <param name="typeDraw"></param>
 void AnimEffect::Draw(TypeDrawEffect typeDraw) {
-	if (typeDraw_ != typeDraw) return;
-
-
-	if (typeDraw_ == TypeDrawEffect::Obj) {
-		DrawTextureAsObj(texture_, pos_, size_, 0.0f, false);
-
-	} else {
-		DrawTextureAsUI(texture_, pos_, size_, 0.0f);
+	if (!isShoot_ || typeDraw_ != typeDraw) return;
+	if (!CanDrawTexture(texture_)) { isShoot_ = false; return; }
+	try {
+		if (typeDraw_ == TypeDrawEffect::Obj) {
+			DrawTextureAsObj(texture_, pos_, size_, 0.0f, false);
+		}
+		else {
+			DrawTextureAsUI(texture_, pos_, size_, 0.0f);
+		}
+	}
+	catch (const std::out_of_range& e) {
+		// 描画だけが失敗した時は該当エフェクトを終了。ネジ破壊とゲーム進行は維持。
+		std::fprintf(stderr, "[AnimEffect] handle=%d frame=%d: %s\n",
+			texture_.tHandle, texture_.animNum, e.what());
+		isShoot_ = false;
 	}
 }
 
@@ -688,6 +715,7 @@ static void InitExplosionEffect(void) {
 /// <param name="color">色</param>
 /// <param name="typeDraw">表示タイプ</param>
 void CreateExplosionEffect(Vector2 pos, TypeDrawEffect typeDraw) {
+	if (!CanDrawTexture(dataExplosionEffect.texture)) return;
 	animEffects.push_back(AnimEffect(pos, dataExplosionEffect.texture, dataExplosionEffect.size, typeDraw));
 }
 
@@ -710,6 +738,7 @@ static void InitWindScrewEffect(void) {
 /// <param name="pos">生成座標</param>
 /// <param name="typeDraw">表示タイプ</param>
 void CreateWindScrewEffect(Vector2 pos, TypeDrawEffect typeDraw) {
+	if (!CanDrawTexture(dataWindScrewEffect.texture)) return;
 	animEffects.push_back(AnimEffect(pos, dataWindScrewEffect.texture, dataWindScrewEffect.size, typeDraw));
 }
 
@@ -730,6 +759,7 @@ static void InitPeelOffEffect(void) {
 /// <param name="pos">生成座標</param>
 /// <param name="typeDraw">表示タイプ</param>
 void CreatePeelOffEffect(Vector2 pos, TypeDrawEffect typeDraw) {
+	if (!CanDrawTexture(dataPeelOffEffect.texture)) return;
 	animEffects.push_back(AnimEffect(pos, dataPeelOffEffect.texture, dataPeelOffEffect.size, typeDraw));
 }
 
@@ -738,6 +768,7 @@ void CreatePeelOffEffect(Vector2 pos, TypeDrawEffect typeDraw) {
 #pragma region 関数: HitStopEffect
 
 static void InitHitStop(void) {
+	hitStopEffect.isHitStop = false;
 	hitStopEffect.time = 0;
 	hitStopEffect.count = 0;
 }

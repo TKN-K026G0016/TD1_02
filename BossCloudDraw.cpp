@@ -1,3 +1,6 @@
+#include "RenderCameraDraw.h"
+#include "CameraBackgroundTuning.h"
+#include "AssetEditor.h"
 #include "BossCloud.h"
 #include <cmath>
 #include <cstdio>
@@ -7,6 +10,7 @@
 
 namespace CloudRuntime {
 	void CloudBoss::Draw() {
+		RenderCamera::Scope camera(RenderCamera::Background);
 
 		auto RoundPx = [](float v) -> int {
 			return static_cast<int>(floorf(v + 0.5f));
@@ -17,7 +21,7 @@ namespace CloudRuntime {
 			float half = size * 0.5f;
 			float c = cosf(ang);
 			float sn = sinf(ang);
-			Novice::DrawQuad(
+			RenderCameraDraw::Quad(
 				RoundPx(cx + (-half) * c - (-half) * sn), RoundPx(cy + (-half) * sn + (-half) * c),
 				RoundPx(cx + half * c - (-half) * sn), RoundPx(cy + half * sn + (-half) * c),
 				RoundPx(cx + (-half) * c - half * sn), RoundPx(cy + (-half) * sn + half * c),
@@ -32,8 +36,8 @@ namespace CloudRuntime {
 			}
 			else {
 				int rad = static_cast<int>(size * 0.5f);
-				Novice::DrawEllipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
-				Novice::ScreenPrintf(RoundPx(cx) - 4, RoundPx(cy) - 8, (setIdx == 0) ? "L" : "R");
+				RenderCameraDraw::Ellipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
+				RenderCameraDraw::Print(RoundPx(cx) - 4, RoundPx(cy) - 8, (setIdx == 0) ? "L" : "R");
 			}
 			};
 
@@ -44,7 +48,7 @@ namespace CloudRuntime {
 			}
 			else {
 				float rad = size * 0.5f;
-				Novice::DrawEllipse(RoundPx(cx), RoundPx(cy), static_cast<int>(rad), static_cast<int>(rad), 0.0f, col, kFillModeWireFrame);
+				RenderCameraDraw::Ellipse(RoundPx(cx), RoundPx(cy), static_cast<int>(rad), static_cast<int>(rad), 0.0f, col, kFillModeWireFrame);
 				for (int a = 0; a < 2; a++) {
 					float th = ang + a * kPi;
 					float rx = cosf(th);              // 外向き
@@ -53,7 +57,7 @@ namespace CloudRuntime {
 					float ty = rx;
 					float px2 = cx + rx * rad;
 					float py2 = cy + ry * rad;
-					Novice::DrawTriangle(
+					RenderCameraDraw::Triangle(
 						RoundPx(px2 + tx * 10.0f), RoundPx(py2 + ty * 10.0f),
 						RoundPx(px2 - tx * 4.0f + rx * 7.0f), RoundPx(py2 - ty * 4.0f + ry * 7.0f),
 						RoundPx(px2 - tx * 4.0f - rx * 7.0f), RoundPx(py2 - ty * 4.0f - ry * 7.0f),
@@ -63,25 +67,11 @@ namespace CloudRuntime {
 			};
 
 
-#pragma region 背景
-
 		// 背景
 		DrawSpriteC(sprBg, 640.0f, 360.0f, 1280.0f, 720.0f, 255.0f);
 
-		for (int i = 0; i < kBgLimit; i++) {
-			//// 1枚目（現在画面内にある分）
-			//DrawTextureAsObj(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] }, { 1280.0f, 720.0f }, 0.0f, false);
-			//// 2枚目（1枚目の真上に繋げる分：上から降りてくる）
-			//DrawTextureAsObj(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] + 720.0f }, { 1280.0f, 720.0f }, 0.0f, false);
-
-			DrawTextureAsUI(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] }, { 1280.0f, 720.0f }, 0.0f);
-			// 2枚目（1枚目の真上に繋げる分：上から降りてくる）
-			DrawTextureAsUI(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] + 720.0f }, { 1280.0f, 720.0f }, 0.0f);
-		}
-
-#pragma endregion
-
 		// 杭(ひっかけポイント。上から落ちてきて下へスクロール)
+		camera.Set(RenderCamera::Grip);
 		for (int i = 0; i < kStakeMax; i++) {
 			if (stakeOn[i] == true) {
 				// 耐久度が減っている杭は、赤黒くなって、耐久バーが出る。引き伸ばされた直後は震える
@@ -99,19 +89,20 @@ namespace CloudRuntime {
 				}
 				int stakeDrawX = static_cast<int>(stakeX[i]) + shakeX;
 				int stakeDrawY = static_cast<int>(stakeY[i]);
-				Novice::DrawEllipse(stakeDrawX, stakeDrawY, static_cast<int>(kGripRadius), static_cast<int>(kGripRadius), 0.0f, stakeTint, kFillModeSolid);
+				RenderCameraDraw::Ellipse(stakeDrawX, stakeDrawY, static_cast<int>(kGripRadius), static_cast<int>(kGripRadius), 0.0f, stakeTint, kFillModeSolid);
 				if (hpRate < 1.0f) {
 					int barW = static_cast<int>(kGripRadius * 2.0f);
 					int barX = stakeDrawX - barW / 2;
 					int barY = stakeDrawY - static_cast<int>(kGripRadius) - 10;
 					unsigned int barCol = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
-					Novice::DrawBox(barX, barY, barW, 5, 0.0f, 0x000000B0u, kFillModeSolid);
-					Novice::DrawBox(barX, barY, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
+					RenderCameraDraw::Box(barX, barY, barW, 5, 0.0f, 0x000000B0u, kFillModeSolid);
+					RenderCameraDraw::Box(barX, barY, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
 				}
 			}
 		}
 
 		// 太陽の危険地帯(円が広がる範囲)。20〜60でふわっと出て(太陽のそばから広がる)、220〜250でふわっと消える
+		camera.Set(RenderCamera::Attack);
 		if (attack == 5 && timer >= 20 && timer < 250) {
 			float dangerRate = 1.0f;
 			if (timer < 60) {
@@ -126,8 +117,8 @@ namespace CloudRuntime {
 			int dangerR = int((80.0f + 25.0f + 350.0f) * (0.5f + 0.5f * dangerRate)); // 円が一番広がったときの半径(出る・消える時は小さめから)
 			unsigned int dangerFillA = static_cast<unsigned int>(40.0f * dangerRate);
 			unsigned int dangerLineA = static_cast<unsigned int>(230.0f * dangerRate);
-			Novice::DrawEllipse(int(kSunX), int(kSunY), dangerR, dangerR, 0.0f, 0xFF000000 | dangerFillA, kFillModeSolid);
-			Novice::DrawEllipse(int(kSunX), int(kSunY), dangerR, dangerR, 0.0f, 0xFF000000 | dangerLineA, kFillModeWireFrame);
+			RenderCameraDraw::Ellipse(int(kSunX), int(kSunY), dangerR, dangerR, 0.0f, 0xFF000000 | dangerFillA, kFillModeSolid);
+			RenderCameraDraw::Ellipse(int(kSunX), int(kSunY), dangerR, dangerR, 0.0f, 0xFF000000 | dangerLineA, kFillModeWireFrame);
 		}
 
 		// 太陽(雲の後ろから出てくる)
@@ -157,8 +148,8 @@ namespace CloudRuntime {
 				else if (sunHpRate > 0.3f) {
 					sunBarCol = 0xF0C030FFu;
 				}
-				Novice::DrawBox(sunBarX, sunBarY, sunBarW, 6, 0.0f, 0x000000B0u, kFillModeSolid);
-				Novice::DrawBox(sunBarX, sunBarY, static_cast<int>(sunBarW * sunHpRate), 6, 0.0f, sunBarCol, kFillModeSolid);
+				RenderCameraDraw::Box(sunBarX, sunBarY, sunBarW, 6, 0.0f, 0x000000B0u, kFillModeSolid);
+				RenderCameraDraw::Box(sunBarX, sunBarY, static_cast<int>(sunBarW * sunHpRate), 6, 0.0f, sunBarCol, kFillModeSolid);
 			}
 			// 60〜220フレームで、回りながら外へ広がって、また太陽のそばへ戻ってくる
 			float spread = 0.0f;
@@ -218,7 +209,7 @@ namespace CloudRuntime {
 							boltSrcCrop = (boltTopY - boltDestTop) / kBoltScale;
 							boltDestTop = boltTopY;
 						}
-						Novice::DrawQuad(boltDestLeft, boltDestTop, boltDestLeft + boltTileH, boltDestTop, boltDestLeft, boltDestBottom, boltDestLeft + boltTileH, boltDestBottom,
+						RenderCameraDraw::Quad(boltDestLeft, boltDestTop, boltDestLeft + boltTileH, boltDestTop, boltDestLeft, boltDestBottom, boltDestLeft + boltTileH, boltDestBottom,
 							boltFrame * kBoltSrcSize, boltSrcCrop, kBoltSrcSize, kBoltSrcSize - boltSrcCrop, boltTex, 0xFFFFFFFF);
 						boltDestBottom -= boltTileH;
 					}
@@ -270,7 +261,7 @@ namespace CloudRuntime {
 				if (wx1 <= 0 || wx0 >= 1280) {
 					continue;
 				}
-				Novice::DrawQuad(wx0, waterTopY, wx1, waterTopY, wx0, waterTopY + waterTileH, wx1, waterTopY + waterTileH,
+				RenderCameraDraw::Quad(wx0, waterTopY, wx1, waterTopY, wx0, waterTopY + waterTileH, wx1, waterTopY + waterTileH,
 					waterFrame * kWaterTopFrameW, 0, kWaterTopFrameW, kWaterTopSrcH, waterTex, waterCol);
 			}
 		}
@@ -297,7 +288,7 @@ namespace CloudRuntime {
 						boltSrcCrop = (boltTopY - boltDestTop) / kBoltScale;
 						boltDestTop = boltTopY;
 					}
-					Novice::DrawQuad(boltDestLeft, boltDestTop, boltDestLeft + boltTileH, boltDestTop, boltDestLeft, boltDestBottom, boltDestLeft + boltTileH, boltDestBottom,
+					RenderCameraDraw::Quad(boltDestLeft, boltDestTop, boltDestLeft + boltTileH, boltDestTop, boltDestLeft, boltDestBottom, boltDestLeft + boltTileH, boltDestBottom,
 						boltFrame * kBoltSrcSize, boltSrcCrop, kBoltSrcSize, kBoltSrcSize - boltSrcCrop, boltTex, 0xFFFFFFFF);
 					boltDestBottom -= boltTileH;
 				}
@@ -315,13 +306,14 @@ namespace CloudRuntime {
 					int frogShotTop = static_cast<int>(fy[i] - frogShotHalf);
 					int frogShotRight = static_cast<int>(fx[i] + frogShotHalf);
 					int frogShotBottom = static_cast<int>(fy[i] + frogShotHalf);
-					Novice::DrawQuad(frogShotLeft, frogShotTop, frogShotRight, frogShotTop, frogShotLeft, frogShotBottom, frogShotRight, frogShotBottom,
+					RenderCameraDraw::Quad(frogShotLeft, frogShotTop, frogShotRight, frogShotTop, frogShotLeft, frogShotBottom, frogShotRight, frogShotBottom,
 						frogShotFrame * kFrogShotSrcSize, 0, kFrogShotSrcSize, kFrogShotSrcSize, frogShotTex, 0xFFFFFFFF);
 				}
 			}
 		}
 
 		// ボス(雷と雨のときは暗い雲)。雲はかたまりごとに描く(剥がれたかたまりは描かない)。残りが0になると、目玉だけが残る
+		camera.Set(RenderCamera::BossPart);
 		if (isClear == false || clearT < kClearScatterAt) {
 			const Sprite& bossSprite = (attack == 1 || attack == 3) ? sprCloudDark : sprCloud;
 			float bossH = bossSprite.h * bossScale;
@@ -346,10 +338,12 @@ namespace CloudRuntime {
 				float partScale = kPartDef[i][2] * bossScale;
 				DrawSpriteC(bossSprite, partX, partY, bossSprite.w * partScale * stretchSX, bossSprite.h * partScale * stretchSY, bossAlpha);
 			}
+			camera.Set(RenderCamera::Boss);
 			// 雲の中央の目玉(雲と同じ位置・大きさ・濃さで描く)
 			DrawEyeC(sprEye, bossX + hitShake, bossDrawY, kEyeSize * bossScale * stretchSX, bossAlpha);
 		}
 
+		camera.Set(RenderCamera::BossPart);
 		// 剥がれて飛んでいく雲のかたまり
 		for (int i = 0; i < kCloudPartNum; i++) {
 			if (peels[i].on == true) {
@@ -358,15 +352,17 @@ namespace CloudRuntime {
 			}
 		}
 
+		camera.Set(RenderCamera::Grip);
 		// 抜けて飛んでいく杭
 		for (int i = 0; i < kStakePeelMax; i++) {
 			if (stakePeels[i].on == true) {
 				float stakeFade = 1.0f - static_cast<float>(stakePeels[i].t) / kPeelPieceFrames;
 				unsigned int stakeColor = 0x8B5A2B00u | static_cast<unsigned int>(255.0f * stakeFade);
-				Novice::DrawEllipse(static_cast<int>(stakePeels[i].x), static_cast<int>(stakePeels[i].y), static_cast<int>(kGripRadius), static_cast<int>(kGripRadius), 0.0f, stakeColor, kFillModeSolid);
+				RenderCameraDraw::Ellipse(static_cast<int>(stakePeels[i].x), static_cast<int>(stakePeels[i].y), static_cast<int>(kGripRadius), static_cast<int>(kGripRadius), 0.0f, stakeColor, kFillModeSolid);
 			}
 		}
 
+		camera.Set(RenderCamera::Boss);
 		// 倒した後:四散する雲のかけらと、上へ逃げていく目玉
 		if (isClear == true && clearT >= kClearScatterAt) {
 			float eyeD = kEyeSize * eyeScale;
@@ -417,6 +413,7 @@ namespace CloudRuntime {
 		unsigned int glowAlpha = static_cast<unsigned int>(kPullGlowAlphaMin + (kPullGlowAlphaMax - kPullGlowAlphaMin) * glowWave);
 
 		if (playerOn == true) {
+			camera.Set(RenderCamera::Tentacle);
 			// ゲート(触手の色で出す)
 			for (int s = 0; s < 2; s++) {
 				TentacleSet& ts = sets[s];
@@ -433,7 +430,7 @@ namespace CloudRuntime {
 				float by = nx;
 				float hw = kGateHalfW * (0.3f + 0.7f * ts.gateOpen);
 				float hh = kGateHalfLen * ts.gateOpen;
-				Novice::DrawQuad(
+				RenderCameraDraw::Quad(
 					static_cast<int>(cx - nx * hw - bx * hh), static_cast<int>(cy - ny * hw - by * hh),
 					static_cast<int>(cx + nx * hw - bx * hh), static_cast<int>(cy + ny * hw - by * hh),
 					static_cast<int>(cx - nx * hw + bx * hh), static_cast<int>(cy - ny * hw + by * hh),
@@ -560,7 +557,7 @@ namespace CloudRuntime {
 							float cy1 = sampleY[n + 1];
 
 							// 左半分
-							Novice::DrawQuad(
+							RenderCameraDraw::Quad(
 								static_cast<int>(floorf((cx0 - perpX[n] * wTop) + 0.5f)), static_cast<int>(floorf((cy0 - perpY[n] * wTop) + 0.5f)),
 								static_cast<int>(floorf((cx0)+0.5f)), static_cast<int>(floorf((cy0)+0.5f)),
 								static_cast<int>(floorf((cx1 - perpX[n + 1] * wBot) + 0.5f)), static_cast<int>(floorf((cy1 - perpY[n + 1] * wBot) + 0.5f)),
@@ -568,7 +565,7 @@ namespace CloudRuntime {
 								0, srcY, srcHalfW, srcRows, tentacleTex, tentCol);
 
 							// 右半分
-							Novice::DrawQuad(
+							RenderCameraDraw::Quad(
 								static_cast<int>(floorf((cx0)+0.5f)), static_cast<int>(floorf((cy0)+0.5f)),
 								static_cast<int>(floorf((cx0 + perpX[n] * wTop) + 0.5f)), static_cast<int>(floorf((cy0 + perpY[n] * wTop) + 0.5f)),
 								static_cast<int>(floorf((cx1)+0.5f)), static_cast<int>(floorf((cy1)+0.5f)),
@@ -583,22 +580,24 @@ namespace CloudRuntime {
 			}
 
 
+			camera.Set(RenderCamera::Player);
 			// プレイヤー(左向きの時は左右の角を入れ替えて反転)
 			{
 				float sideX = player.isFacingRight ? kPlayerHalfW : -kPlayerHalfW;
 				float cx = player.pos.x;
 				float cy = player.pos.y;
-				Novice::DrawQuad(
+				RenderCameraDraw::Quad(
 					static_cast<int>(cx - sideX), static_cast<int>(cy - kPlayerHalfH),
 					static_cast<int>(cx + sideX), static_cast<int>(cy - kPlayerHalfH),
 					static_cast<int>(cx - sideX), static_cast<int>(cy + kPlayerHalfH),
 					static_cast<int>(cx + sideX), static_cast<int>(cy + kPlayerHalfH),
-					animationFrame* kPlayerSpriteW, 0, kPlayerSpriteW, kPlayerSpriteH,
+					animationFrame * kPlayerSpriteW, 0, kPlayerSpriteW, kPlayerSpriteH,
 					playerTex, 0xFFFFFFFF);
 			}
 
+			camera.Set(RenderCamera::Aim);
 			// L/R の表示:プレイヤーの左下に L、右下に R(触手の色で色分け)。
-			// 触手がひっかけポイントに着いている間は、その L/R のまわりを半円形の矢印2本がぐるぐる回る
+				// 触手がひっかけポイントに着いている間は、その L/R のまわりを半円形の矢印2本がぐるぐる回る
 			for (int s = 0; s < 2; s++) {
 				float sideSign = (s == 0) ? -1.0f : 1.0f;
 				float lrX = player.pos.x + sideSign * kLRUiOffsetX;
@@ -623,7 +622,7 @@ namespace CloudRuntime {
 				unsigned int arrowColor = ((isGripLock == true) ? 0xFFE040FFu : 0xFFFFFFFFu) & 0xFFFFFF00u;
 				arrowColor |= arrowAlpha;
 				if (aimArrowTex >= 0) {
-					Novice::DrawQuad(
+					RenderCameraDraw::Quad(
 						static_cast<int>(floorf((ax + (-half) * c - (-half) * sn) + 0.5f)), static_cast<int>(floorf((ay + (-half) * sn + (-half) * c) + 0.5f)),
 						static_cast<int>(floorf((ax + half * c - (-half) * sn) + 0.5f)), static_cast<int>(floorf((ay + half * sn + (-half) * c) + 0.5f)),
 						static_cast<int>(floorf((ax + (-half) * c - half * sn) + 0.5f)), static_cast<int>(floorf((ay + (-half) * sn + half * c) + 0.5f)),
@@ -632,7 +631,7 @@ namespace CloudRuntime {
 				}
 				else {
 					// 絵が無い時の仮の矢印(三角)
-					Novice::DrawTriangle(
+					RenderCameraDraw::Triangle(
 						static_cast<int>(floorf((ax + c * half) + 0.5f)), static_cast<int>(floorf((ay + sn * half) + 0.5f)),
 						static_cast<int>(floorf((ax - c * half - (-sn) * half * 0.7f) + 0.5f)), static_cast<int>(floorf((ay - sn * half - c * half * 0.7f) + 0.5f)),
 						static_cast<int>(floorf((ax - c * half + (-sn) * half * 0.7f) + 0.5f)), static_cast<int>(floorf((ay - sn * half + c * half * 0.7f) + 0.5f)),
@@ -661,12 +660,12 @@ namespace CloudRuntime {
 				}
 				int ringX = RoundPx(ts.gripPos.x);
 				int ringY = RoundPx(ts.gripPos.y);
-				Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR), static_cast<int>(ringR), 0.0f, drawCol[s], kFillModeWireFrame);
-				Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 1, static_cast<int>(ringR) + 1, 0.0f, drawCol[s], kFillModeWireFrame);
+				RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR), static_cast<int>(ringR), 0.0f, drawCol[s], kFillModeWireFrame);
+				RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR) + 1, static_cast<int>(ringR) + 1, 0.0f, drawCol[s], kFillModeWireFrame);
 				if (ts.gripPhase == kGripPull || isPeelReady[s] == true) {
 					// 引っ張っている先・引きはがせる時は、輪を太く(外側にもう2本)
-					Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
-					Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
+					RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
+					RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
 				}
 				DrawLRBadge(s, static_cast<float>(ringX), ringY - ringR - kLRMarkSize * 0.5f - 2.0f, kLRMarkSize, drawCol[s]);
 			}
@@ -698,7 +697,7 @@ namespace CloudRuntime {
 				if (gripMarkTex >= 0) {
 					float c = cosf(ang);
 					float sn = sinf(ang);
-					Novice::DrawQuad(
+					RenderCameraDraw::Quad(
 						static_cast<int>(floorf((mx + (-half) * c - (-half) * sn) + 0.5f)), static_cast<int>(floorf((my + (-half) * sn + (-half) * c) + 0.5f)),
 						static_cast<int>(floorf((mx + half * c - (-half) * sn) + 0.5f)), static_cast<int>(floorf((my + half * sn + (-half) * c) + 0.5f)),
 						static_cast<int>(floorf((mx + (-half) * c - half * sn) + 0.5f)), static_cast<int>(floorf((my + (-half) * sn + half * c) + 0.5f)),
@@ -707,13 +706,14 @@ namespace CloudRuntime {
 				}
 				else {
 					// 絵が無い時の仮のマーク(丸い枠)
-					Novice::DrawEllipse(static_cast<int>(floorf((mx)+0.5f)), static_cast<int>(floorf((my)+0.5f)), static_cast<int>(half), static_cast<int>(half), 0.0f, markColor, kFillModeWireFrame);
+					RenderCameraDraw::Ellipse(static_cast<int>(floorf((mx)+0.5f)), static_cast<int>(floorf((my)+0.5f)), static_cast<int>(half), static_cast<int>(half), 0.0f, markColor, kFillModeWireFrame);
 				}
 			}
 
 		}
 
 
+		camera.Set(RenderCamera::Attack);
 		// 火の玉
 		for (int i = 0; i < 100; i++) {
 			if (bullets[i].on) {
@@ -768,9 +768,10 @@ namespace CloudRuntime {
 			}
 		}
 
+		camera.Set(RenderCamera::Effect);
 		// 突撃の着弾フラッシュ
 		if (attack == 2 && timer >= 155 && timer < 162) {
-			Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF60, kFillModeSolid);
+			RenderCameraDraw::Box(0, 0, 1280, 720, 0.0f, 0xFFFFFF60, kFillModeSolid);
 		}
 
 		// 風(下に落ちた時の、吹き上げる演出)
@@ -779,26 +780,27 @@ namespace CloudRuntime {
 			for (int i = 0; i < 12; i++) {
 				int windX = 80 + i * 100;
 				int windY = 720 - (frame * 30 + i * 97) % 720;
-				Novice::DrawLine(windX, windY, windX, windY + 60, 0xFFFFFF00 | windA);
+				RenderCameraDraw::Line(windX, windY, windX, windY + 60, 0xFFFFFF00 | windA);
 			}
 		}
 
+		camera.Set(RenderCamera::Hud);
 		// 雲の体力
 		if (playerOn == true) {
-			Novice::DrawBox(340, 12, 600, 14, 0.0f, 0x00000080, kFillModeSolid);
+			RenderCameraDraw::Box(340, 12, 600, 14, 0.0f, 0x00000080, kFillModeSolid);
 			if (bossHp > 0) {
 				float bossBarRate = (bossHp - bossChip) / kBossHpMax;
 				if (bossBarRate < 0.0f) {
 					bossBarRate = 0.0f;
 				}
-				Novice::DrawBox(340, 12, static_cast<int>(600.0f * bossBarRate), 14, 0.0f, 0xFF4040FF, kFillModeSolid);
+				RenderCameraDraw::Box(340, 12, static_cast<int>(600.0f * bossBarRate), 14, 0.0f, 0xFF4040FF, kFillModeSolid);
 			}
 		}
 
 		// 触手の状態(色つきの四角がL/Rの触手の色)
 		if (playerOn == true) {
 			for (int h = 0; h < 2; h++) {
-				Novice::DrawBox(10, 662 + h * 26, 18, 18, 0.0f, kTentColor[h], kFillModeSolid);
+				RenderCameraDraw::Box(10, 662 + h * 26, 18, 18, 0.0f, kTentColor[h], kFillModeSolid);
 				const char* tentName = "L";
 				if (h == 1) {
 					tentName = "R";
@@ -818,29 +820,31 @@ namespace CloudRuntime {
 						stateText = "RETURN";
 					}
 				}
-				Novice::ScreenPrintf(36, 662 + h * 26, "%s : %s", tentName, stateText);
+				RenderCameraDraw::Print(36, 662 + h * 26, "%s : %s", tentName, stateText);
 			}
 		}
 
+		camera.Set(RenderCamera::Text);
 		// 説明
-		Novice::ScreenPrintf(8, 40, "A/D:MOVE  W/S:AIM  SPACE:JUMP  Q/E:TENTACLE L/R(HOLD:PULL)");
-		Novice::ScreenPrintf(8, 60, "LSHIFT:RELEASE  F:RESET  TAB:PAD DEBUG  F7:STAGE 1");
+		RenderCameraDraw::Print(8, 40, "A/D:MOVE  W/S:AIM  SPACE:JUMP  Q/E:TENTACLE L/R(HOLD:PULL)");
+		RenderCameraDraw::Print(8, 60, "LSHIFT:RELEASE  F:RESET  TAB:PAD DEBUG  F7:STAGE 1");
 
 		if (isPadDebug == true) {
-			Novice::ScreenPrintf(10, 80, "stick: %.2f %.2f", padX, padY);
+			RenderCameraDraw::Print(10, 80, "stick: %.2f %.2f", padX, padY);
 			int debugY = 100;
 			for (int i = 0; i < 32; i++) {
 				if (Novice::IsPressButton(0, static_cast<PadButton>(i))) {
-					Novice::ScreenPrintf(10, debugY, "pad button: %d", i);
+					RenderCameraDraw::Print(10, debugY, "pad button: %d", i);
 					debugY += 20;
 				}
 			}
 		}
 
+		camera.Set(RenderCamera::None);
 		// フェードアウト(目玉が画面の外へ出たら、だんだん暗くなる)
 		if (endT > 0) {
 			float fadeRate = Clamp01(static_cast<float>(endT) / kEndFadeFrames);
-			Novice::DrawBox(0, 0, kWindowWidth, kWindowHeight, 0.0f, 0x00000000 | static_cast<unsigned int>(ClampAlpha(255.0f * fadeRate)), kFillModeSolid);
+			RenderCameraDraw::Box(0, 0, kWindowWidth, kWindowHeight, 0.0f, 0x00000000 | static_cast<unsigned int>(ClampAlpha(255.0f * fadeRate)), kFillModeSolid);
 			if (endT >= kEndFadeFrames) {
 				//クリア処理
 			}
@@ -848,16 +852,34 @@ namespace CloudRuntime {
 
 		///
 
-		if (endT >= kEndFadeFrames) Novice::ScreenPrintf(510, 340, "STAGE 3 CLEAR!  F7: STAGE 1");
+		camera.Set(RenderCamera::Text);
+		if (endT >= kEndFadeFrames) RenderCameraDraw::Print(510, 340, "STAGE 3 CLEAR!  F7: STAGE 1");
 #ifdef USE_IMGUI
+		camera.Set(RenderCamera::None);
 		if (showCloudEditor) {
-			if (ImGui::Begin("ステージ3：雲ボス", &showCloudEditor)) {
-				ImGui::Text("HP: %d / %d", bossHp, kBossHpMax);
-				ImGui::Text("攻撃番号: %d", attack);
-				ImGui::SliderFloat("剥がす距離", &kPeelNeedLen, 100.0f, 800.0f);
-				ImGui::SliderFloat("巻き取りダメージ", &kCloudReelChip, 0.05f, 1.0f);
-				ImGui::SliderInt("攻撃間隔（フレーム）", &kRestFrames, 30, 360);
-				ImGui::TextUnformatted("F: リトライ / F7: ステージ1");
+			ImGui::SetNextWindowSize(ImVec2(640, 680), ImGuiCond_FirstUseEver);
+			if (ImGui::Begin("ゲーム調整エディター / ステージ3###CloudEditor", &showCloudEditor)) {
+				ImGui::Text("HP: %d / %d  攻撃番号: %d", bossHp, kBossHpMax, attack);
+				ImGui::TextUnformatted("F5: 開閉 / F: リトライ / F7: ステージ切替");
+				if (ImGui::Button("カメラ設定をまとめて保存")) {
+					RenderCamera::Save();
+					CameraBackgroundTuning::Save((AssetEditor::resourceRoot + "/camera_background_settings.txt").c_str());
+				}
+				ImGui::SameLine();if (ImGui::Button("カメラ設定を再読込")) {
+					RenderCamera::Load();
+					CameraBackgroundTuning::Load((AssetEditor::resourceRoot + "/camera_background_settings.txt").c_str());
+				}
+				if (ImGui::BeginTabBar("CloudEditTabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
+					if (ImGui::BeginTabItem("攻撃・GP")) {
+						ImGui::SliderFloat("剥がす距離", &kPeelNeedLen, 100.0f, 800.0f);
+						ImGui::SliderFloat("巻き取りダメージ", &kCloudReelChip, 0.05f, 1.0f);
+						ImGui::SliderInt("攻撃間隔（フレーム）", &kRestFrames, 30, 360);
+						ImGui::EndTabItem();
+					}
+					if (ImGui::BeginTabItem("カメラ・背景")) { CameraBackgroundTuning::DrawPanel();ImGui::EndTabItem(); }
+					if (ImGui::BeginTabItem("カメラ影響")) { RenderCamera::DrawPanel();ImGui::EndTabItem(); }
+					ImGui::EndTabBar();
+				}
 			}
 			ImGui::End();
 		}

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <algorithm>
 #include "PortalDraw.h"
+#include "RenderCameraDraw.h"
 #include "CreatorRuntimeData.h" // エディターで「ゲーム用出力」した後に再ビルドすると反映
 
 // エディターで作った配置をボス戦に重ねるための軽量ランタイム。
@@ -30,6 +31,7 @@ namespace CreatorGameRuntime {
         }
         void Update() { ++frame; }
         void DrawWorld() const {
+            RenderCamera::Scope camera(RenderCamera::Map);
             if (showStage) for (const auto& t : tiles) {
                 if (t.tile == 0) continue;
                 static const unsigned colors[] = { 0x5ABF6FFF,0x986742FF,0x8F9AA7FF,0x46A5C7FF,0xE3AD49FF,0xB86D9FFF,0xDDD5B5FF };
@@ -55,10 +57,12 @@ namespace CreatorGameRuntime {
                         PortalDraw::Line(ToWorld(shape, shape.points[i]), ToWorld(shape, shape.points[(i + 1) % count]), c);
                 }
             }
+            camera.Set(RenderCamera::SceneObject);
             if (showGimmicks) for (int i = 0;i < CreatorRuntime::kGimmickCount;i++) {
                 const auto& g = CreatorRuntime::kGimmicks[i];
                 if (g.enabled) PortalDraw::Box({ g.x,720.0f - g.y }, 24.0f, 24.0f, 0xFFCB7D99);
             }
+            camera.Set(RenderCamera::Effect);
             if (showEffects) {
                 const auto& fx = CreatorRuntime::kEffect;
                 // パーティクルは負荷を抑えるため最大32個のプレビュー
@@ -71,6 +75,7 @@ namespace CreatorGameRuntime {
                     PortalDraw::Circle({ x,y }, (std::max)(1.0f, fx.size * (1.0f - t / (std::max)(fx.life, 1))), 0xFFAA69AA);
                 }
             }
+            camera.Set(RenderCamera::SceneObject);
             if (showAnimation && CreatorRuntime::kAnimationKeyCount > 0) {
                 const int n = CreatorRuntime::kAnimationKeyCount;
                 const auto& k = CreatorRuntime::kAnimationKeys[(frame / 16) % n];
@@ -78,6 +83,7 @@ namespace CreatorGameRuntime {
             }
         }
         void DrawHUD() const {
+            RenderCamera::Scope camera(RenderCamera::Hud);
             if (!showCreatorUI)return;
             // 生成ヘッダーは0件の場合もダミー要素を1つ持つため、実際の件数だけ描画する。
             int widgetIndex = 0;
@@ -87,9 +93,9 @@ namespace CreatorGameRuntime {
                 if (!w.visible)continue;
                 const int x = (int)w.x, y = (int)w.y;
                 const unsigned int color = 0x4CADD8FF;
-                Novice::DrawBox(x, y, w.width, w.height, 0, color, kFillModeWireFrame);
-                if (w.type == 2)Novice::ScreenPrintf(x + 4, y + 4, "%s", w.text);
-                if (w.type == 0 && w.maxValue > 0) Novice::DrawBox(x, y, (int)((float)w.width * std::clamp(w.value, 0, w.maxValue) / w.maxValue), w.height, 0, color, kFillModeSolid);
+                RenderCameraDraw::Box(x, y, w.width, w.height, 0, color, kFillModeWireFrame);
+                if (w.type == 2)RenderCameraDraw::Print(x + 4, y + 4, "%s", w.text);
+                if (w.type == 0 && w.maxValue > 0) RenderCameraDraw::Box(x, y, (int)((float)w.width * std::clamp(w.value, 0, w.maxValue) / w.maxValue), w.height, 0, color, kFillModeSolid);
             }
         }
         // この判定はエディターの「危険」エリアの当たり確認に使う。

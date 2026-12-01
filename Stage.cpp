@@ -1,3 +1,5 @@
+#include "RenderCamera.h"
+#include "CameraBackgroundTuning.h"
 // ステージ管理：初期化・切り替え・更新・描画の振り分けのみを担当。
 #include "Stage.h"
 #include "StageBattle.h"
@@ -6,6 +8,7 @@
 #include "CloudStage.h"
 #include "Stage4.h"
 #include "Camera.h"
+#include "Effect.h"
 #include "ExactPlayerBattle.h"
 #include <Novice.h>
 #include <dinput.h>
@@ -21,6 +24,9 @@ StageId GetStageId() { return currentStage; }
 
 void ResetStageBattle(StageId stage) {
     currentStage = stage;
+    RenderCamera::SelectStage(int(stage));
+    CameraBackgroundTuning::SelectStage(int(stage));
+    SetBossMashCamera(false, 640, 360);
     ExactPlayerBattle::SetLargeArena(stage == StageId::Form4);
     SetLargeArenaCamera(stage == StageId::Form4);
     switch (currentStage) {
@@ -42,6 +48,7 @@ void RetryStage(void) {
 }
 
 void UpdateStage() {
+    UpdateEffect(); // ヒットストップ中も演出タイマーは進める。
     char liveKeys[256] = {};
     Novice::GetHitKeyStateAll(liveKeys);
     StageBattle::UpdateShortcuts(liveKeys);

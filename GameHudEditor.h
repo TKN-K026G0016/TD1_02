@@ -1,4 +1,5 @@
 #pragma once
+#include "RenderCameraDraw.h"
 // ステージ別HUDと勝敗ルール。Noviceの文字/矩形描画だけで軽量に動作する。
 #include <cstdio>
 #include <algorithm>
@@ -206,6 +207,10 @@ namespace GameHudEditor {
     // カメラ追従の場合はその点をステージのワールド位置として扱い、ズーム・移動を反映。
     // テキストの文字サイズはNovice::ScreenPrintfの仕様により固定のまま。
     inline void ResolvePosition(int x, int y, bool worldAttached, int& screenX, int& screenY) {
+        if (RenderCamera::IsOverride()) {
+            const auto p = RenderCameraDraw::Point(x, y);
+            screenX = p.x;screenY = p.y;return;
+        }
         screenX = x; screenY = y;
         if (!worldAttached) return;
         const float z = GetCameraZoom();
@@ -254,7 +259,7 @@ namespace GameHudEditor {
         }
     }
     inline float EffectiveScale(float base, bool attached) {
-        return base * (attached ? GetCameraZoom() : 1.0f);
+        return base * ((attached || RenderCamera::IsOverride()) ? GetCameraZoom() : 1.0f);
     }
     inline void DrawScaledText(int x, int y, const char* value, float scale) {
         if (std::fabs(scale - 1.0f) < 0.015f) { Novice::ScreenPrintf(x, y, "%s", value); return; }
@@ -284,6 +289,8 @@ namespace GameHudEditor {
     }
     inline void Draw(int playerHp, int maxPlayerHp, int bossHp, int maxBossHp,
         int armor, int maxArmor, bool enraged) {
+        RenderCamera::Scope camera(RenderCamera::Hud);
+        if (!RenderCamera::Visible())return;
         const Settings& s = Current();
         int px = 0, py = 0, bx = 0, by = 0, tx = 0, ty = 0;
         ResolvePosition(s.playerX, s.playerY, s.playerWorldAttached, px, py);

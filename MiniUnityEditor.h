@@ -1,4 +1,5 @@
 #pragma once
+#include "RenderCamera.h"
 // 第3段階：GP・接触判定・簡易敵・Prefabをシーン編集へ追加。
 #if defined(_MSC_VER)
 #pragma execution_character_set("utf-8")
@@ -559,7 +560,8 @@ namespace MiniUnityEditor {
         }
     }
     inline void DrawWorld(int stage, int layer) {
-        if (!drawingEnabled) return;
+        RenderCamera::Scope camera(RenderCamera::SceneObject);
+        if (!drawingEnabled || !RenderCamera::Visible()) return;
         for (const Object& o : objects) {
             if (!o.visible || !InStage(o, stage) || o.layer != layer) continue;
             Object shown = o;
@@ -573,9 +575,10 @@ namespace MiniUnityEditor {
             const Vector2i center = PortalDraw::ToScreen({ centerX, float(kCanvasH) - centerY });
             // 「位置のみ連動」はワールド座標に置くが大きさはズームしない。
             // 「画面固定」はエディターで設定したx/yをそのまま画面座標として描く。
-            const float scale = o.cameraMode == 0 ? GetCameraZoom() : 1.0f;
+            const int mode = RenderCamera::IsOverride() ? 0 : o.cameraMode;
+            const float scale = mode == 0 ? GetCameraZoom() : 1.0f;
             for (Point& point : p) {
-                if (o.cameraMode == 2) {
+                if (mode == 2) {
                     // pの値はすでに画面左上原点の値
                 }
                 else {

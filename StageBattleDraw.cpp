@@ -1,3 +1,5 @@
+#include "Effect.h"
+#include "RenderCameraDraw.h"
 #include "StageBattle.h"
 #include "Stage1.h"
 #include "Stage2.h"
@@ -24,35 +26,41 @@ using namespace StageBattleInternal;
 // ------------------------------------------------------------------------
 
 void StageBattle::Draw() {
+    RenderCamera::Scope camera(RenderCamera::None);
     // 描画順：背景・杭 → ボス → プレイヤー・触手 → HUD。
     // ボスの後に背景を描くとボスが隠れるため、この順序を守る。
     // 【注目】【描画順①】床・背景・杭を先に描く（最も奥）。
 
     battleContext.arena.DrawWorld();
-    battleContext.creatorRuntime.DrawWorld();
+    { RenderCamera::Scope map(RenderCamera::Map); battleContext.creatorRuntime.DrawWorld(); }
     TileMapEditor::DrawWorld(int(GetStageId()));
     MiniUnityEditor::DrawWorld(int(GetStageId()), 0);
     // 【注目】【描画順②】ボスはプレイヤーより後ろに描く。
     battleContext.boss.Draw(battleContext.arena);
+    if (!battleContext.boss.IsDefeated())battleContext.arena.DrawCustomScrews();
 
     if (!(battleContext.boss.IsCoasterStage() && Stage2::IsBossOffscreen(battleContext.boss)) &&
         battleContext.boss.IsRepairingScrew() && battleContext.arena.ScrewExists(battleContext.boss.RepairScrewIndex())) {
         // 既存のボス絵に重ねる軽量な巻き直し演出。新しいPNGは不要。
+        RenderCamera::Scope repairCamera(RenderCamera::Attack);
         const Vector2 screw = battleContext.arena.GetScrewWorldPosition(battleContext.boss.RepairScrewIndex());
         const Vector2 body = battleContext.boss.GetPosition();
         PortalDraw::Line({ body.x,body.y + 20.0f }, screw, 0xFFBE63FF);
         PortalDraw::Circle(screw, 18.0f, 0xFFE19AFF);
-        Novice::ScreenPrintf(500, 155, "BOSS REPAIRING SCREW %d", battleContext.boss.RepairScrewIndex() + 1);
+        RenderCameraDraw::Print(500, 155, "BOSS REPAIRING SCREW %d", battleContext.boss.RepairScrewIndex() + 1);
     }
     MiniUnityEditor::DrawWorld(int(GetStageId()), 1);
     PrepareGameOverStagePlayerDraw();
 
     // 【注目】【描画順③】プレイヤーと触手は最後に描いて手前へ。
+    DrawEffectAsObj();
     battleContext.arena.DrawPlayer();
+    DrawEffectAsUI();
     MiniUnityEditor::DrawWorld(int(GetStageId()), 2);
+    camera.Set(RenderCamera::Text);
     if (battleContext.showDebugOverlay) { battleContext.arena.DrawHUD(); battleContext.creatorRuntime.DrawHUD(); }
-    if (battleContext.showDebugOverlay && battleContext.reloadIndicatorFrames > 0)Novice::ScreenPrintf(18, 210, "BOSS EDITOR DATA RELOADED (F8)");
-    else if (battleContext.showDebugOverlay && battleContext.reloadIndicatorFrames < 0)Novice::ScreenPrintf(18, 210, "NO VALID bossbattle_stage1.txt");
+    if (battleContext.showDebugOverlay && battleContext.reloadIndicatorFrames > 0)RenderCameraDraw::Print(18, 210, "BOSS EDITOR DATA RELOADED (F8)");
+    else if (battleContext.showDebugOverlay && battleContext.reloadIndicatorFrames < 0)RenderCameraDraw::Print(18, 210, "NO VALID bossbattle_stage1.txt");
     // HUDはシーンのカメラに影響されないスクリーン座標で描く。
     const int playerHp = battleContext.arena.GetPlayer().GetHp();
     const int bossHp = battleContext.boss.GetHp();
@@ -67,21 +75,21 @@ void StageBattle::Draw() {
             if (battleContext.boss.IsAccessoryGripEnabled(i)) { hasAccessory = true; break; }
         }
         if (battleContext.boss.IsCoasterStage() && !battleContext.boss.IsDefeated()) {
-            Novice::ScreenPrintf(18, 145, "STAGE 2: COASTER / GRAPPLE ABOVE THE RUSH!");
+            RenderCameraDraw::Print(18, 145, "STAGE 2: COASTER / GRAPPLE ABOVE THE RUSH!");
             if (battleContext.boss.GetState() == BossState::Dizzy)
-                Novice::ScreenPrintf(18, 168, "COUNTER NOW! AIM FOR THE EYE!");
+                RenderCameraDraw::Print(18, 168, "COUNTER NOW! AIM FOR THE EYE!");
         }
         else if (hasAccessory) {
-            Novice::ScreenPrintf(18, 145, "STEP 1: REMOVE JETS AND PIPES!");
+            RenderCameraDraw::Print(18, 145, "STEP 1: REMOVE JETS AND PIPES!");
         }
         else if (battleContext.boss.GetArmorPlates() > 0) {
-            Novice::ScreenPrintf(18, 145, "STEP 2: REMOVE THREE PROPELLERS!");
+            RenderCameraDraw::Print(18, 145, "STEP 2: REMOVE THREE PROPELLERS!");
         }
         else if (!battleContext.boss.IsDefeated()) {
-            Novice::ScreenPrintf(18, 145, "STEP 3: BODY AND EYE REMAIN! ATTACK THE EYE!");
+            RenderCameraDraw::Print(18, 145, "STEP 3: BODY AND EYE REMAIN! ATTACK THE EYE!");
         }
         else {
-            Novice::ScreenPrintf(18, 145, "COPTER DOWN! STAGE CLEAR IN A MOMENT!");
+            RenderCameraDraw::Print(18, 145, "COPTER DOWN! STAGE CLEAR IN A MOMENT!");
         }
         // 【読みやすさ優先】技ごとに避け方を教える。予兆だけ1行表示、追加BOXゼロ。
         // 単調な攻撃ではなく「予兆を読む→対処を選ぶ」遊びにする。
@@ -95,37 +103,39 @@ void StageBattle::Draw() {
             case BossAttack::Top:  guide = "TOP: JUMP OVER THE SPINNING TOP!";break;
             case BossAttack::YoYo: guide = "YOYO: OUT AND BACK - CHANGE HEIGHT!";break;
             }
-            Novice::ScreenPrintf(18, 168, "%s", guide);
+            RenderCameraDraw::Print(18, 168, "%s", guide);
         }
     }
     // 【連打タイム】既存ScreenPrintfとBOX2枚だけのUI。追加パーティクルなし。
+    camera.Set(RenderCamera::Hud);
     if (battleContext.boss.IsMashActive()) {
         const int hits = battleContext.boss.GetMashCount();
         const int remaining = battleContext.boss.GetMashTimeLeft();
         const int bar = remaining * 320 / BossStage1::kMashTimeFrames;
-        Novice::DrawBox(430, 145, 420, 106, 0, 0x131526D9, kFillModeSolid);
-        Novice::ScreenPrintf(492, 160, "RENDA!! RIGHT STICK / J !!");
-        Novice::ScreenPrintf(515, 188, "COMBO %d HITS", hits);
-        Novice::DrawBox(480, 215, 320, 12, 0, 0x292E44FF, kFillModeSolid);
-        Novice::DrawBox(480, 215, bar, 12, 0, 0xFFD35CFF, kFillModeSolid);
+        RenderCameraDraw::Box(430, 145, 420, 106, 0, 0x131526D9, kFillModeSolid);
+        RenderCameraDraw::Print(492, 160, "RENDA!! RIGHT STICK / J !!");
+        RenderCameraDraw::Print(515, 188, "COMBO %d HITS", hits);
+        RenderCameraDraw::Box(480, 215, 320, 12, 0, 0x292E44FF, kFillModeSolid);
+        RenderCameraDraw::Box(480, 215, bar, 12, 0, 0xFFD35CFF, kFillModeSolid);
     }
     else if (battleContext.boss.IsArmorFalling()) {
-        Novice::ScreenPrintf(490, 157, "ARMOR BROKEN! COPTER FALLING!");
+        RenderCameraDraw::Print(490, 157, "ARMOR BROKEN! COPTER FALLING!");
     }
-    if (battleContext.boss.IsArmorStun()) Novice::ScreenPrintf(975, 155, "ARMOR OPEN! MASH NOW!");
-    else if (battleContext.boss.IsWaking()) Novice::ScreenPrintf(975, 155, "WAKE BLAST! FALL BACK!");
+    if (battleContext.boss.IsArmorStun()) RenderCameraDraw::Print(975, 155, "ARMOR OPEN! MASH NOW!");
+    else if (battleContext.boss.IsWaking()) RenderCameraDraw::Print(975, 155, "WAKE BLAST! FALL BACK!");
     else if (battleContext.boss.IsDizzy())
-        Novice::ScreenPrintf(975, 155, "WIRE DODGE SUCCESS! COUNTER CHANCE!");
+        RenderCameraDraw::Print(975, 155, "WIRE DODGE SUCCESS! COUNTER CHANCE!");
     //else if (battleContext.boss.IsWeakPointOpen())
-    //    Novice::ScreenPrintf(975, 155, "CORE BONUS DAMAGE!");
+    //    RenderCameraDraw::Print(975, 155, "CORE BONUS DAMAGE!");
+    camera.Set(RenderCamera::Text);
     if (battleContext.stageCleared) {
-        Novice::DrawBox(370, 258, 545, 140, 0, 0x161B27DD, kFillModeSolid);
-        Novice::ScreenPrintf(555, 300, "STAGE %d CLEAR!", static_cast<int>(GetStageId()));
+        RenderCameraDraw::Box(370, 258, 545, 140, 0, 0x161B27DD, kFillModeSolid);
+        RenderCameraDraw::Print(555, 300, "STAGE %d CLEAR!", static_cast<int>(GetStageId()));
         if (GetStageId() == StageId::Copter) Stage1::DrawClearGuide();
         else Stage2::DrawClearGuide();
     }
     else if (battleContext.boss.IsDefeated()) {
-        Novice::ScreenPrintf(513, 180, "COPTER DOWN! GREAT FIGHT!");
+        RenderCameraDraw::Print(513, 180, "COPTER DOWN! GREAT FIGHT!");
     }
 #ifdef _DEBUG
     const char* attack = "SHOT";
@@ -137,8 +147,9 @@ void StageBattle::Draw() {
     case BossAttack::Top:attack = "TOP";break;
     case BossAttack::YoYo:attack = "YOYO";break;
     }
-    Novice::ScreenPrintf(18, 189, "AI attack: %s, cycle: %d", attack, battleContext.boss.GetAttackCount());
+    RenderCameraDraw::Print(18, 189, "AI attack: %s, cycle: %d", attack, battleContext.boss.GetAttackCount());
 #endif
+    camera.Set(RenderCamera::None);
     DrawGameOverStageOverlay();
 #ifdef USE_IMGUI
     StageBattleEditor::Draw();

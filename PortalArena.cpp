@@ -35,6 +35,10 @@ void PortalArena::Initialize() {
     form4_ = false;
     armorTension_.SetForm(0);
     for (bool& removed : removedForm4_) removed = false;
+    for (int i = 0; i < PeelEditor::kTargetCount - PeelEditor::kCustomFirst; ++i) {
+        customEnabled_[i] = false;
+        customPoints_[i] = {};
+    }
     frame_ = 0;lastFailedYankFrame_ = -1000;
     for (int i = 0; i < kMaxAnchors; ++i) movingGpRespawnAt_[i] = 0;
     stage2_.Reset();armorTension_.Reset();connected_ = false;mashPulse_ = false;
@@ -95,10 +99,10 @@ int PortalArena::CollectSceneGrips(Vector2* grips, int capacity) const {
 bool PortalArena::Update() {
     const int anchorCount = ActiveAnchorCount();
     // エディターのGPは目標配列に直接書き込む。中間配列とコピーを省く。
-    Vector2 points[kMaxAnchors + kEditorGripCapacity + BossBattleSettings::kArmorHooks + kExtraBossPoints] = {};
+    Vector2 points[kMaxAnchors + kEditorGripCapacity + PeelEditor::kTargetCount] = {};
     const int additionalCount = CollectSceneGrips(points + anchorCount, kEditorGripCapacity);
     const int fixedCount = anchorCount + additionalCount;
-    const int totalCount = fixedCount + BossBattleSettings::kArmorHooks + kExtraBossPoints;
+    const int totalCount = fixedCount + PeelEditor::kTargetCount;
     // 【注目】【入力取得】キーボード／ゲームパッドを共通形式へ変換。
     const PortalCommands commands = input_.Read();
     connected_ = commands.connected;
@@ -121,6 +125,7 @@ bool PortalArena::Update() {
     for (int i = 0; i < kExtraBossPoints; ++i)
         points[fixedCount + BossBattleSettings::kArmorHooks + i] = extraPointEnabled_[i]
         ? extraPoints_[i] : Vector2{ 100000.0f,100000.0f };
+    for (int id = PeelEditor::kCustomFirst;id < PeelEditor::kTargetCount;++id)points[fixedCount + id] = ScrewExists(id) ? GetScrewWorldPosition(id) : Vector2{ 100000,100000 };
     // Run the exact source physical simulation once, not PortalPlayer's old physics.
     // 第2操作パターンは廃止。既存サンプルの非交互パターンのみ使用。
     if (ExactPlayerBattle::IsAlternate()) ExactPlayerBattle::SetAlternate(false);
@@ -148,10 +153,10 @@ bool PortalArena::Update() {
         // 「ボスGP＋背景GPを引っ張る」いずれかで外せる。
         // プレイヤーの2本触手の物理・巻き取り計算は変更しない。
         const int part = armorTension_.Update(snap, fixedCount,
-            BossBattleSettings::kArmorHooks + kExtraBossPoints,
+            PeelEditor::kTargetCount,
             points, totalCount);
         // 本体(0)と目(最終番号)は移動用GP。張力が足りても破壊要求しない。
-        if (part > 0 && part != BossBattleSettings::kArmorHooks + kExtraBossPoints - 1 && ScrewExists(part))
+        if (part > 0 && part != 9 && ScrewExists(part))
             player_.QueueSampleArmorPeel(part);
         // 実際に引っ張るイベントが発生したときだけ失敗判定する。
         // 緩ませだけで外れた場合に失敗扱いしない。
@@ -167,7 +172,7 @@ bool PortalArena::Update() {
 }
 // ボス巻き直し用インターフェイス。操作と触手シミュレーションは変更しない。
 int PortalArena::MostLooseScrew(float* loosenValue) const {
-    const int count = BossBattleSettings::kArmorHooks + kExtraBossPoints;
+    const int count = PeelEditor::kTargetCount;
     float best = 0.0f;int chosen = -1;
     for (int i = 0;i < count;++i) {
         if (!ScrewExists(i))continue;
@@ -181,11 +186,13 @@ void PortalArena::TightenScrew(int index, float perFrame) {
     if (ScrewExists(index))armorTension_.Tighten(index, perFrame);
 }
 bool PortalArena::ScrewExists(int index) const {
+    if (PeelEditor::CustomTarget(index))return customEnabled_[index - PeelEditor::kCustomFirst];
     if (index >= 0 && index < BossBattleSettings::kArmorHooks)return armorPointEnabled_[index];
     const int extra = index - BossBattleSettings::kArmorHooks;
     return extra >= 0 && extra < kExtraBossPoints && extraPointEnabled_[extra];
 }
 Vector2 PortalArena::GetScrewWorldPosition(int index) const {
+    if (PeelEditor::CustomTarget(index))return customPoints_[index - PeelEditor::kCustomFirst];
     if (index >= 0 && index < BossBattleSettings::kArmorHooks)return armorPoints_[index];
     const int extra = index - BossBattleSettings::kArmorHooks;
     return extra >= 0 && extra < kExtraBossPoints ? extraPoints_[extra] : Vector2{};

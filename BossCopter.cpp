@@ -1,3 +1,4 @@
+#include "RenderCamera.h"
 // このボス専用のAI・移動・攻撃処理。
 #include "BossBase.h"
 #include "BossCombatEditorSettings.h"
@@ -314,6 +315,7 @@ namespace {
                 (256.0f - art.top - art.height * 0.5f) * kArtScale };
     }
     void DrawImagePart(const BossPartArt& art, Vector2 base, float angle, int& handle) {
+        if (!RenderCamera::Visible())return;
         if (handle == -2) handle = Novice::LoadTexture(art.path);
         if (std::strcmp(art.path, "./resources/texture/boss/form1/boss_body.png") == 0)
             handle = AssetEditor::Handle(AssetEditor::BossBody);
@@ -347,6 +349,7 @@ namespace {
 /// </summary>
 /// <param name="bodyLean"></param>
 void Boss::DrawCopterArt(float bodyLean) const {
+    RenderCamera::Scope camera(RenderCamera::BossPart);
     static int breakHandles[BossStage1::kArmorPlates] = { -2,-2,-2,-2 };
     static int extraHandles[kAccessoryGripCount] = { -2,-2,-2,-2,-2,-2 };
 
@@ -386,6 +389,7 @@ void Boss::DrawCopterArt(float bodyLean) const {
 
     //本体の描画
     // 本体装甲は最後まで残し、ほかのパーツの上に重ねる。
+    camera.Set(RenderCamera::Boss);
     DrawImagePart(kBreakArt[0], position_, bodyLean, breakHandles[0]);
 
     //DrawTextureAsObj(BodyTexture, position_, { 256, 256 }, 0.0f, false);

@@ -1,4 +1,5 @@
 #include "Camera.h"
+#include "RenderCamera.h"
 
 #include "Vector2.h"
 #include "Common.h"
@@ -39,7 +40,10 @@ struct Camera {
 Camera camera;
 static bool largeArenaCamera = false;
 static Vector2 largeTarget{};
-void SetLargeArenaCamera(bool enabled, float x, float y) { largeArenaCamera = enabled; largeTarget = { x,y }; }
+void SetLargeArenaCamera(bool enabled, float x, float y) {
+    if (enabled && !largeArenaCamera) camera.zoom = (std::max)(1.0f, CameraBackgroundTuning::Current().zoom);
+    largeArenaCamera = enabled;largeTarget = { x,y };
+}
 
 /// <summary>
 /// 画面変換行列の更新処理
@@ -82,12 +86,23 @@ void UpdateCamera(void) {
     // 座標をいきなり変えず、8%ずつ追従。描画を一切増やさず滑らかにする。
     // カメラ設定：従来の固定モードを初期値として維持。
     if (largeArenaCamera) {
-        camera.zoom = 1.0f;
-        const float x = (std::max)(640.0f, (std::min)(1860.0f, largeTarget.x));
-        const float y = (std::max)(360.0f, (std::min)(720.0f, largeTarget.y));
-        camera.pos.x = (std::max)(640.0f, (std::min)(1860.0f, camera.pos.x + (x - camera.pos.x) * 0.15f));
-        camera.pos.y = (std::max)(360.0f, (std::min)(720.0f, camera.pos.y + (y - camera.pos.y) * 0.15f));
-        camera.shakeOffset = {}; UpdateWorldToScreenMatrix(); return;
+        const auto& cfg = CameraBackgroundTuning::Current();
+        camera.zoom += ((std::max)(1.0f, cfg.zoom) - camera.zoom) * 0.15f;
+        const float hx = 640.0f / camera.zoom, hy = 360.0f / camera.zoom;
+        const float x = (std::max)(hx, (std::min)(2500.0f - hx, largeTarget.x));
+        const float y = (std::max)(hy, (std::min)(1080.0f - hy, largeTarget.y));
+        const float ease = cfg.followEase;
+        camera.pos.x = (std::max)(hx, (std::min)(2500.0f - hx, camera.pos.x + (x - camera.pos.x) * ease));
+        camera.pos.y = (std::max)(hy, (std::min)(1080.0f - hy, camera.pos.y + (y - camera.pos.y) * ease));
+        CameraBackgroundTuning::cameraX = camera.pos.x; CameraBackgroundTuning::cameraY = camera.pos.y;
+        if (camera.shakeRemaining > 0) {
+            const float decay = float(camera.shakeRemaining) / float((std::max)(1, camera.shakeTotal));
+            ++camera.shakeTick;
+            camera.shakeOffset = { std::sin(camera.shakeTick * 2.37f) * camera.shakePower * decay,std::cos(camera.shakeTick * 1.71f) * camera.shakePower * decay };
+            --camera.shakeRemaining;
+        }
+        else camera.shakeOffset = {};
+        UpdateWorldToScreenMatrix(); return;
     }
     auto& t = CameraBackgroundTuning::Current();
     const float goalZoom = camera.bossMashCamera ? 1.28f
@@ -159,7 +174,9 @@ void ShakeCamera(float power, int frames) {
 /// </summary>
 /// <returns>camera.zoom</returns>
 float GetCameraZoom(void) {
-    return camera.zoom;
+    const auto* s = RenderCamera::Current();
+    if (!s || s->mode == RenderCamera::Legacy) return camera.zoom;
+    return s->scale * (s->mode == RenderCamera::Linked && s->zoom ? camera.zoom : 1.0f);
 }
 
 /// <summary>
@@ -167,7 +184,16 @@ float GetCameraZoom(void) {
 /// </summary>
 /// <returns>camera.worldToScreenMatrix</returns>
 Matrix3x3 GetWorldToScreenMatrix(void) {
-    return camera.worldToScreenMatrix;
+    const auto* s = RenderCamera::Current();
+    if (!s || s->mode == RenderCamera::Legacy) return camera.worldToScreenMatrix;
+    const bool linked = s->mode == RenderCamera::Linked;
+    const float z = GetCameraZoom();
+    const float cx = linked && s->x ? camera.pos.x : 640.0f;
+    const float cy = linked && s->y ? camera.pos.y : 360.0f;
+    const float shx = linked && s->shake ? camera.shakeOffset.x : 0.0f;
+    const float shy = linked && s->shake ? camera.shakeOffset.y : 0.0f;
+    Matrix3x3 m = { {{z,0,0},{0,-z,0},{640.0f - (cx + shx) * z + s->offsetX,360.0f + (cy + shy) * z + s->offsetY,1}} };
+    return m;
 }
 
 #pragma endregion
