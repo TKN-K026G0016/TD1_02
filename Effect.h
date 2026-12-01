@@ -159,11 +159,13 @@ public:
 	void Update(void);
 	void Draw(void);
 
+	void LoadTexture(void);
 	bool GetIsShoot(void) const;
 	bool GetIsStandby(void) const;
+	void SetIsShoot(bool enable);
 
 private:
-	bool isShoot = false;
+	bool isShoot_ = false;
 
 	Vector2 pos_ = { 640, 360 };
 	Vector2 size_ = { 1280, 720 };
@@ -223,6 +225,8 @@ void CreateWindScrewEffect(Vector2 pos, TypeDrawEffect typeDraw);
 void CreatePeelOffEffect(Vector2 pos, TypeDrawEffect typeDraw);
 void CreatePlayerDamageEffect(Vector2 pos, TypeDrawEffect typeDraw);
 void CreateFinishRushHitEffect(Vector2 pos, TypeDrawEffect typeDraw);
+
+void TriggerFinishRushScreenEffect(bool enable);
 
 void TriggerHitStopEffect(int time);
 bool GetIsHitStop(void);

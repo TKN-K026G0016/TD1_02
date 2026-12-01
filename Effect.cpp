@@ -225,6 +225,10 @@ static void InitPeelOffEffect(void);
 static void InitPlayerDamageEffect(void);
 static void InitFinishRushHitEffect(void);
 
+static void InitFinishRushScreenEffect(void);
+static void UpdateFinishRushScreenEffect(void);
+static void DrawFinishRushScreenEffect(void);
+
 static void InitHitStop(void);
 static void UpdateHitStop(void);
 
@@ -243,6 +247,8 @@ void InitEffect(void) {
 	InitPlayerDamageEffect();
 	InitFinishRushHitEffect();
 
+	InitFinishRushScreenEffect();
+
 	InitHitStop();
 }
 
@@ -254,6 +260,7 @@ void UpdateEffect(void) {
 
 	UpdateAnimEffect();
 
+	UpdateFinishRushScreenEffect();
 	UpdateHitStop();
 }
 
@@ -279,6 +286,7 @@ void DrawEffectAsUI(void) {
 	DrawCircleEffectAsUI();
 
 	DrawAnimEffectAsUI();
+	DrawFinishRushScreenEffect();
 }
 
 #pragma region 関数: TriangleEffect
@@ -984,7 +992,14 @@ void CreateFinishRushHitEffect(Vector2 pos, TypeDrawEffect typeDraw) {
 
 #pragma region 関数: FinishRushScreenEffect
 
+static void InitFinishRushScreenEffect(void) {
+	finishRushScreenEffect.LoadTexture();
+}
+
 static void UpdateFinishRushScreenEffect(void) {
+	//格納中はキップ
+	if (finishRushScreenEffect.GetIsStandby()) return;
+
 	finishRushScreenEffect.Update();
 }
 
@@ -995,26 +1010,75 @@ static void DrawFinishRushScreenEffect(void) {
 	finishRushScreenEffect.Draw();
 }
 
+/// <summary>
+/// 集中線エフェクトの切り替え処理
+/// </summary>
+/// <param name="enable">フラグ</param>
+void TriggerFinishRushScreenEffect(bool enable) {
+	finishRushScreenEffect.SetIsShoot(enable);
+}
+
+#pragma region FinishRushScreenEffectクラス
+
 FinishRushScreenEffect::FinishRushScreenEffect(void) {
+
+}
+
+void FinishRushScreenEffect::LoadTexture(void) {
 	texture_ = GetTexture(TextureType::ActionLine);
 }
 
 void FinishRushScreenEffect::Update(void) {
+	//出現時の処理
+	if (isShoot_) {
+		if (easingT_ < 1.0f) {
+			easingT_ += easingSpeed_;
+			if (easingT_ >= 1.0f) {
+				easingT_ = 1.0f;
+			}
+		}
+	}
+	//退場時の処理
+	else {
+		if (easingT_ > 0.0f) {
+			easingT_ -= easingSpeed_;
+			if (easingT_ <= 0.0f) {
+				easingT_ = 0.0f;
+			}
+		}
+	}
+
+	float easedT = CreateEasedT(easingT_, easingMode_);
+	size_ = UpdateValueByEasing(standbySize_, showSize_, easedT);
+	alpha_ = UpdateValueByEasing(kAlphaMin, kAlphaMax, easedT);
 
 	UpdateAnimation(texture_);
 }
 
 void FinishRushScreenEffect::Draw(void) {
+	Texture texture = texture_;
+	texture.color = (texture_.color & 0xFFFFFF00) | alpha_;
 
+	DrawTextureAsUI(texture, pos_, size_, 0.0f);
 }
 
 bool FinishRushScreenEffect::GetIsShoot(void) const {
-
+	return isShoot_;
 }
 
 bool FinishRushScreenEffect::GetIsStandby(void) const {
-
+	return (!isShoot_ && easingT_ <= 0.0f);
 }
+
+/// <summary>
+/// isShoot切り替え処理
+/// </summary>
+/// <param name="enable"></param>
+void FinishRushScreenEffect::SetIsShoot(bool enable) {
+	isShoot_ = enable;
+}
+
+#pragma endregion
 
 #pragma endregion
 

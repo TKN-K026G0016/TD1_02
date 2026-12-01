@@ -17,8 +17,6 @@ void InitPlay(void) {
     InitCamera();
     InitStage();
     UpdateCamera(); 
-
-    CreateFinishRushHitEffect({ 640, 360 }, TypeDrawEffect::Obj);
 }
 
 void UpdatePlay(void) {
