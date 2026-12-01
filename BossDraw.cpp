@@ -256,12 +256,41 @@ void Boss::Draw(const PortalArena& arena) const {
 	camera.Set(RenderCamera::Boss);
 	if (BossPartsEditor::Active(coasterStage_ ? 1 : 0)) {
 		// カスタムパーツはボスの描画だけ置き換える。GP・装甲・物理は既存を使用。
+
 		const bool dive = coasterStage_ && state_ == BossState::Press && pressPhase_ == PressPhase::Dive;
 		const bool flip = coasterStage_ && !dive &&
 			(state_ == BossState::Rush ? rushDirection_ > 0 : !stage2FacingLeft_);
+
+		const Vector2i point = PortalDraw::ToScreen(position_);
+
+#pragma region 反転処理
+		bool flip = false;
+
+		//form1
+		if (!coasterStage_) {
+			////内積
+			//float playerX = targetPosition_->x;
+			//if (position_.x < playerX) {
+			//	flip = true;
+			//}
+
+		}
+		//Form2
+		else if (coasterStage_) {
+			if (state_ != BossState::TackleHorizonForm2 && GetNowHoveringSide() == HoveringSide::Right) {
+				flip = true;
+			}
+		}
+#pragma endregion
+
+
+
 		const bool stunned = state_ == BossState::Dizzy || state_ == BossState::ArmorStun || state_ == BossState::ArmorImpact;
 		const bool attacking = state_ == BossState::Rush || state_ == BossState::Press || state_ == BossState::Shot || state_ == BossState::Toy || state_ == BossState::Stage2Special;
+
+
 		BossPartsEditor::SetMode(stunned ? 2 : attacking ? 1 : 0);
+
 		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, position_, flip, [&](int link) -> bool
 			{
 				if (link >= 100)return CustomScrewAlive(link - 100);
@@ -273,6 +302,19 @@ void Boss::Draw(const PortalArena& arena) const {
 	else if (coasterStage_ && AssetEditor::Handle(AssetEditor::BossForm2) >= 0) {
 		DrawCoasterArt(bodyLean);
 	}
+
+		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, float(point.x), float(point.y),
+			GetCameraZoom(), flip, [&](int link)
+ {
+	 if (link >= 0 && link <= 3) return IsArmorAttached(link);
+	 if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
+	 return true;
+			});
+	} 
+	else if (coasterStage_ && AssetEditor::Handle(AssetEditor::BossForm2) >= 0) {
+		DrawCoasterArt(bodyLean);
+	} 
+
 	else if (!coasterStage_) {
 		DrawCopterArt(bodyLean);
 	}
@@ -285,16 +327,6 @@ void Boss::Draw(const PortalArena& arena) const {
 	//ネジの描画
 	DrawBolts(arena);
 
-	//// ボス側のグリップポイントを画像より手前に表示する。
-	//for (int i = 0; i < kAccessoryGripCount; ++i) {
-	//    if (!IsAccessoryGripEnabled(i)) continue;
-	//    const Vector2 point = GetAccessoryGripPoint(i);
-	//    PortalDraw::Box(point, 11.0f, 3.0f, 0xC6ECFFFF);
-	//    PortalDraw::Box(point, 3.0f, 11.0f, 0xC6ECFFFF);
-
-	//    DrawTextureAsObj(boltTexture, point, { 32, 32 }, 0.0f, false);
-
-	//}
 	// 【連打演出】本体の白BOXを再利用。色を重ねるだけで追加描画は最大1BOX。
 	// 256x256の元サイズは変えず、連打で一瞬赤く点滅する。
 	if (state_ == BossState::ArmorStun && mashCount_ > 0 && stateFrame_ % 6 < 2) {

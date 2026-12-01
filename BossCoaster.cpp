@@ -22,13 +22,6 @@ using PortalMath::Approach;
 
 #pragma region データ: Hovering
 
-enum class HoveringSide {
-    Right,
-    Left,
-
-    Count
-};
-
 struct DataHovering {
     //居座る方向
     HoveringSide hoveringSide = HoveringSide::Right;
@@ -104,18 +97,27 @@ static TackleManager tackleManager;
 // このステージ専用のボスAI（共通Bossクラスのメンバー関数）。
 void Boss::ChooseAttackStage2() {
 
+
     int randomNum = GetRand(1, 4);
     if (randomNum == 0) {
-        nextAttack_ = BossAttack::TackleHorizonForm2;
+
+    if (hp_ <= GetMaxHp() * 2 / 3 + 1 && !isBreakCoaster) {
+        nextAttack_ = BossAttack::BreakCoaster;
+
+        return;
     }
-    else if (randomNum == 1) {
-        nextAttack_ = BossAttack::TackleVerticalForm2;
+
+    int randomNum = GetRand(1, 3);
+    if (randomNum == 1) {
+
+        nextAttack_ = BossAttack::TackleHorizonForm2;
     }
     else if (randomNum == 2) {
-        nextAttack_ = BossAttack::TackleHorizonForm2;
-    }
-    else {
         nextAttack_ = BossAttack::TackleVerticalForm2;
+    }
+    else if (randomNum == 3) {
+        stage2SpecialMode_ = GetRand(1, 2); // 1: 大型ミサイル, 2: 8の字カッター
+        ChangeState(BossState::Stage2Special);
     }
 
     //const float x = targetPosition_ ? targetPosition_->x : 640.0f;
@@ -553,3 +555,37 @@ void Boss::DrawCoasterArt(float bodyLean) const {
     Novice::DrawQuad(lt.x, lt.y, rt.x, rt.y, lb.x, lb.y, rb.x, rb.y,
         0, 0, a.width, a.height, a.handle, 0xFFFFFFFF);
 }
+
+
+
+#pragma region 関数: 外部参照
+
+/// <summary>
+/// 待機している側を取得
+/// </summary>
+/// <returns>dataHovering.hoveringSide</returns>
+HoveringSide Boss::GetNowHoveringSide(void) const {
+    return dataHovering.hoveringSide;
+}
+
+/// <summary>
+/// TackleForm2の方向取得
+/// </summary>
+/// <returns>tackleManager.nowSide</returns>
+TackleForm2Side Boss::GetTackleForm2Side(void) const {
+    return tackleManager.nowSide;
+};
+Vector2* Boss::GetTackleForm2StartPos(void) const {
+    return tackleManager.startTacklePos;
+};
+
+/// <summary>
+/// コースター破壊フラグ取得
+/// </summary>
+/// <returns>isBreakCoaster</returns>
+bool Boss::GetIsCoasterBroken(void) const {
+    return isBreakCoaster;
+}
+
+#pragma endregion
+
