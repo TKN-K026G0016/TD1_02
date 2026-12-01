@@ -40,7 +40,7 @@ enum class TextureType {
 	PlayerArm,
 
 	//Enemy
-	
+
 	//Common
 	Bolt,
 	BoltMeter,
@@ -102,10 +102,6 @@ enum class TextureType {
 	Background2Form2,
 	Background3Form2,
 
-	Background1Form3,
-	Background2Form3,
-	Background3Form3,
-
 	//Effect
 	ParticleTriangle,
 	ParticleCircle,
@@ -139,6 +135,12 @@ struct Texture {
 	//色関係
 	unsigned int color = WHITE;
 };
+
+// 負のテクスチャIDや不正な切り出しサイズは描画ライブラリへ渡さない。
+inline bool CanDrawTexture(const Texture& texture) {
+	return texture.tHandle >= 0 && texture.refSize.x > 0 && texture.refSize.y > 0 &&
+		texture.animLimit >= 0 && texture.animNum >= 0 && texture.animNum <= texture.animLimit;
+}
 
 /// <summary>
 /// テクスチャの読み込み処理

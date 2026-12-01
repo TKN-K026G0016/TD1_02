@@ -10,7 +10,7 @@
 // physics, two-arm grappling and its 96-segment tentacle rendering.
 class ArmorTensionSystem {
 public:
-    static constexpr int kMaxParts = 16;
+    static constexpr int kMaxParts = PeelEditor::kTargetCount;
 
     //通常の必要張力
     static constexpr float kBaseRequiredTension = 400.0f;
@@ -18,16 +18,16 @@ public:
     static constexpr float kLowestRequiredTension = 160.0f;
 
     void SetForm(int form) { form_ = form; }
-    
-  
-  
-  
-  
-  
-  
-  
-  
-  void Reset() {
+
+
+
+
+
+
+
+
+
+    void Reset() {
         for (int i = 0;i < kMaxParts;++i) loosen_[i] = 0.0f;
         displayTarget_ = -1; lastGap_ = 0.0f; resultFrames_ = 0; success_ = false;
         for (int h = 0; h < 2; ++h) previousGrip_[h] = -1;
@@ -58,9 +58,9 @@ public:
             const int grip = snap.handGripIndex[h];
             const int part = grip - fixedCount;
             if (grip != previousGrip_[h] && part >= 0 && part < partCount &&
-                part < kMaxParts && part > 0 && part < partCount - 1 &&
+                part < kMaxParts && part > 0 && part < partCount && part != 9 &&
                 grip < gripPointCount && gripPoints &&
-                hitCooldown_[part] == 0) {
+                gripPoints[grip].x < 10000.f && hitCooldown_[part] == 0) {
                 const float dx = gripPoints[grip].x - snap.position.x;
                 const float dy = gripPoints[grip].y - snap.position.y;
                 const float distance = std::sqrt(dx * dx + dy * dy);
@@ -104,8 +104,8 @@ public:
         // 触手が限界まで張った瞬間」にのみ発行される。
         // 接続だけでは剥がれず、張力を発生させる必要がある。
         if (BossCombatEditor::values.twoGripPeelEnabled
-            && snap.yankTarget >= fixedCount && target > 0 && target < partCount - 1 && target < kMaxParts
-            && gripPoints && snap.yankTarget < gripPointCount) {
+            && snap.yankTarget >= fixedCount && target > 0 && target < partCount && target != 9 && target < kMaxParts
+            && gripPoints && snap.yankTarget < gripPointCount && gripPoints[snap.yankTarget].x < 10000.f) {
             displayTarget_ = target;
             lastGap_ = snap.yankGap;
             const bool enough = snap.yankGap >= RequiredTension(target);

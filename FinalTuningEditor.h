@@ -14,7 +14,6 @@ namespace FinalTuningEditor {
         bool restart = false;
         bool stage1 = false;
         bool stage2 = false;
-        int testAttack = -1; // 0:突進 1:プレス 2:射撃 3:コマ 4:ヨーヨー
     };
 #ifdef USE_IMGUI
     inline bool open = false;
@@ -44,13 +43,11 @@ namespace FinalTuningEditor {
         if (ImGui::BeginTabBar("FinalTuningTabs")) {
             if (ImGui::BeginTabItem("基本")) {
                 SliderI("ボス最大HP", &s.bossMaxHp, 1, 10000, "最大HPは戦闘リスタート後に完全反映します。");
-                SliderI("プレイヤー最大HP", &s.playerMaxHp, 1, 1000, "最大HPを変更します。移動やジャンプの挙動には触れません。");
                 SliderI("外装復帰HP割合", &s.phase2HpPercent, 1, 99, "第1ステージで使用するHP割合です。");
                 SliderI("通常攻撃ダメージ", &s.normalDamage, 0, 500, "通常攻撃のダメージ。");
                 SliderI("回転攻撃ダメージ", &s.spinDamage, 0, 500, "回転攻撃のダメージ。");
                 SliderI("グラップルダメージ", &s.grappleDamage, 0, 500, "グラップルによる攻撃ダメージ。");
                 SliderI("連打ダメージ", &s.mashDamage, 0, 500, "ダウン中の連打ダメージ。");
-                SliderI("被ダメージ倍率 (%)", &s.incomingDamagePercent, 0, 500, "100で標準、50で半分です。");
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("ボス移動")) {
@@ -87,17 +84,11 @@ namespace FinalTuningEditor {
                 SliderI("コマ・ヨーヨーの予兆", &s.toyWarning, 8, 180, "攻撃前の構え時間。");
                 ImGui::EndTabItem();
             }
-            if (ImGui::BeginTabItem("テスト")) {
+            if (ImGui::BeginTabItem("ステージ切替")) {
                 if (ImGui::Button("第1ステージへ")) a.stage1 = true;
                 ImGui::SameLine();
                 if (ImGui::Button("第2ステージへ")) a.stage2 = true;
-                ImGui::Separator();
-                if (ImGui::Button("横突進をテスト")) a.testAttack = 0;
-                if (ImGui::Button("急降下をテスト")) a.testAttack = 1;
-                if (ImGui::Button("射撃をテスト")) a.testAttack = 2;
-                if (ImGui::Button("コマをテスト")) a.testAttack = 3;
-                if (ImGui::Button("ヨーヨーをテスト")) a.testAttack = 4;
-                ImGui::TextWrapped("注意: テスト技は現在のボスAIの状態によって反映タイミングが異なります。");
+                ImGui::TextDisabled("攻撃テストはボス → 攻撃・GPに移動しました。");
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();

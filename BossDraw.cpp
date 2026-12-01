@@ -1,3 +1,4 @@
+#include "RenderCamera.h"
 #include "BossBase.h"
 #include "BossPartsEditor.h"
 #include "Stage2Tuning.h"
@@ -26,24 +27,6 @@ static Texture jyroTexture = {};
 static Texture yoyoTexture = {};
 //アーム
 static Texture armTexture = {};
-
-#pragma endregion
-
-#pragma region データ: 点滅など
-
-static constexpr int kAlphaMax = 255;
-static constexpr int kAlphaMin = 0;
-
-struct DataWarningArea {
-	//透明度
-	int alpha = kAlphaMin;
-
-	float easingT = 0.0f;
-	float easingSpeed = 0.1f;
-	bool isLightUp = true;
-	EasingMode easingMode = EasingMode::EaseInOut;
-};
-static DataWarningArea dataWarningArea;
 
 #pragma endregion
 
@@ -98,31 +81,10 @@ void Boss::LoadTexture(void) const {
 }
 
 /// <summary>
-/// 点滅処理
-/// </summary>
-void BlinkingWarningArea(void) {
-	if (dataWarningArea.isLightUp) {
-		dataWarningArea.easingT += dataWarningArea.easingSpeed;
-		if (dataWarningArea.easingT >= 1.0f) {
-			dataWarningArea.easingT = 1.0f;
-			dataWarningArea.isLightUp = false;
-		}
-	} else {
-		dataWarningArea.easingT -= dataWarningArea.easingSpeed;
-		if (dataWarningArea.easingT <= 0.0f) {
-			dataWarningArea.easingT = 0.0f;
-			dataWarningArea.isLightUp = true;
-		}
-	}
-
-	float easedT = CreateEasedT(dataWarningArea.easingT, dataWarningArea.easingMode);
-	dataWarningArea.alpha = UpdateValueByEasing(kAlphaMin, kAlphaMax, easedT);
-}
-
-/// <summary>
 /// ネジの描画処理
 /// </summary>
 void Boss::DrawBolts(const PortalArena& arena) const {
+	RenderCamera::Scope camera(RenderCamera::Grip);
 	for (int i = 0; i < kAccessoryGripCount; ++i) {
 		if (!IsAccessoryGripEnabled(i)) continue;
 		DrawTextureAsObj(boltTexture, GetAccessoryGripPoint(i), { 32,32 }, 0.0f, false);
@@ -150,6 +112,7 @@ void Boss::DrawBolts(const PortalArena& arena) const {
 /// 描画処理
 /// </summary>
 void Boss::Draw(const PortalArena& arena) const {
+	RenderCamera::Scope camera(RenderCamera::Attack);
 	// ステージ2の退場飛行。画面端に旧VFXや尻尾が残らないよう、
 	// 機体の中心が退場したらボスの描画一式を停止する。
 	// 攻撃予兆は機体が場外でも表示する。機体・GPだけを場外で非表示にする。
@@ -167,7 +130,8 @@ void Boss::Draw(const PortalArena& arena) const {
 		if (stage2SpecialMode_ == 1) {
 			const Vector2 t = targetPosition_ ? *targetPosition_ : Vector2{ 640.0f, 350.0f };
 			PortalDraw::Line(position_, t, blink);
-		} else if (stage2SpecialMode_ == 2) {
+		}
+		else if (stage2SpecialMode_ == 2) {
 			// カッターは線で全軌道を描かず、発射前の短い点滅だけ示す。
 			PortalDraw::Circle(position_, 42.0f, blink);
 		}
@@ -198,7 +162,8 @@ void Boss::Draw(const PortalArena& arena) const {
 					if (i > 0) PortalDraw::Line(prev, point, color);
 					prev = point;
 				}
-			} else {
+			}
+			else {
 				PortalDraw::Box({ (BossStage1::kArenaLeft + BossStage1::kArenaRight) * 0.5f, rushTargetY_ },
 					BossStage1::kArenaRight - BossStage1::kArenaLeft, 7.0f, color);
 			}
@@ -211,7 +176,8 @@ void Boss::Draw(const PortalArena& arena) const {
 				// 攻撃の中心線と当たり判定幅を別々に示す。
 				PortalDraw::Box({ pressTargetX_, 360.0f }, BossStage1::kBossWidth + 35.0f, 720.0f, 0xF15D5828);
 				PortalDraw::Line({ pressTargetX_, 0.0f }, { pressTargetX_, 720.0f }, color);
-			} else {
+			}
+			else {
 				PortalDraw::Box({ pressTargetX_,BossStage1::kFloorY + 5 }, BossStage1::kBossWidth + 35.0f, 7.0f, color);
 			}
 			break;
@@ -233,50 +199,13 @@ void Boss::Draw(const PortalArena& arena) const {
 			PortalDraw::Line(position_, { target.x,target.y }, color);
 			PortalDraw::Box(target, 28.0f, 3.0f, color);
 			break;
-		case BossAttack::TackleHorizonForm2: {
-			BlinkingWarningArea();
-
-			//座標をセット
-			Vector2* tacklePos = GetTackleForm2StartPos();
-			float tacklePosY = tacklePos[ToInt(GetTackleForm2Side())].y;
-			float hitBoxHeight = kHitRadius;
-			//色
-			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
-			PortalDraw::Box({ 640, tacklePosY }, 1400, hitBoxHeight, viewColor);
-
-			break;
-		}
-		case BossAttack::TackleVerticalForm2: {
-			BlinkingWarningArea();
-
-			Vector2* tacklePos = GetTackleForm2StartPos();
-			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
-			float hitBoxWidth = kHitRadius;
-			//色
-			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
-			PortalDraw::Box({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
-
-			break;
-		}
-		case BossAttack::BreakCoaster: {
-			BlinkingWarningArea();
-
-			Vector2* tacklePos = GetTackleForm2StartPos();
-			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
-			float hitBoxWidth = kHitRadius;
-			//色
-			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
-			PortalDraw::Box({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
-
-			break;
-		}
-
-
 		}
 	}
 	if (fullyOutside) return;
 	// 第2ステージでは第1形態の装飾/尻尾VFXを出さない。
+	camera.Set(RenderCamera::Effect);
 	if (!coasterStage_) visual_.DrawBehind(position_);
+	camera.Set(RenderCamera::BossPart);
 	float bodyLean = 0.0f;
 	if (state_ != BossState::ArmorFalling && state_ != BossState::ArmorImpact &&
 		state_ != BossState::ArmorStun && state_ != BossState::WakeBlast) {
@@ -315,7 +244,8 @@ void Boss::Draw(const PortalArena& arena) const {
 		if (state_ == BossState::Warning) {
 			if (nextAttack_ == BossAttack::Top) {
 				DrawSpinningTop(toyPosition_, stateFrame_);
-			} else if (nextAttack_ == BossAttack::YoYo) {
+			}
+			else if (nextAttack_ == BossAttack::YoYo) {
 				DrawTextureAsObj(yoyoTexture, toyPosition_, { 128, 128 }, stateFrame_ * 0.25f, false);
 			}
 		}
@@ -323,52 +253,38 @@ void Boss::Draw(const PortalArena& arena) const {
 
 	// ステージ2は専用機体PNGを使用。第1ステージの機械パーツを流用しない。
 	// GP・ネジの描画はこの後の共通処理を使うため、当たり判定は変更しない。
+	camera.Set(RenderCamera::Boss);
 	if (BossPartsEditor::Active(coasterStage_ ? 1 : 0)) {
 		// カスタムパーツはボスの描画だけ置き換える。GP・装甲・物理は既存を使用。
-		const Vector2i point = PortalDraw::ToScreen(position_);
 
-#pragma region 反転処理
-		bool flip = false;
-
-		//form1
-		if (!coasterStage_) {
-			////内積
-			//float playerX = targetPosition_->x;
-			//if (position_.x < playerX) {
-			//	flip = true;
-			//}
-
-		}
-		//Form2
-		else if (coasterStage_) {
-			if (state_ != BossState::TackleHorizonForm2 && GetNowHoveringSide() == HoveringSide::Right) {
-				flip = true;
-			}
-		}
-#pragma endregion
-
-
+		const bool dive = coasterStage_ && (state_ == BossState::TackleVerticalForm2 ||
+			(state_ == BossState::Press && pressPhase_ == PressPhase::Dive));
+		const bool flip = coasterStage_ && !dive &&
+			(state_ == BossState::Rush ? rushDirection_ > 0 :
+		(state_ != BossState::TackleHorizonForm2 && GetNowHoveringSide() == HoveringSide::Right));
 		const bool stunned = state_ == BossState::Dizzy || state_ == BossState::ArmorStun || state_ == BossState::ArmorImpact;
-		const bool attacking = state_ == BossState::Rush || state_ == BossState::Press || state_ == BossState::Shot || state_ == BossState::Toy || state_ == BossState::Stage2Special;
-
-
+		const bool attacking = state_ == BossState::Rush || state_ == BossState::Press || state_ == BossState::Shot ||
+			state_ == BossState::Toy || state_ == BossState::Stage2Special ||
+			state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2;
 		BossPartsEditor::SetMode(stunned ? 2 : attacking ? 1 : 0);
-		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, float(point.x), float(point.y),
-			GetCameraZoom(), flip, [&](int link)
- {
-	 if (link >= 0 && link <= 3) return IsArmorAttached(link);
-	 if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
-	 return true;
-			});
-	} 
+		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, position_, flip, [&](int link) -> bool {
+			if (link >= 100) return CustomScrewAlive(link - 100);
+			if (link >= 0 && link <= 3) return IsArmorAttached(link);
+			if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
+			return true;
+			}, dive ? Stage2Tuning::DiveScreenAngle() - bodyLean : 0.f);
+	}
 	else if (coasterStage_ && AssetEditor::Handle(AssetEditor::BossForm2) >= 0) {
 		DrawCoasterArt(bodyLean);
-	} 
+	}
 	else if (!coasterStage_) {
 		DrawCopterArt(bodyLean);
-	} else {
-		// ステージ2でPNGが無い場合にも第1形態へ戻さず、仮の機体を表示。
-		PortalDraw::RotatedBox(position_, 145.0f, 52.0f, 0.0f, 0xC8D7E8FF);
+	}
+	else {
+		const bool dive = state_ == BossState::TackleVerticalForm2 ||
+			(state_ == BossState::Press && pressPhase_ == PressPhase::Dive);
+		PortalDraw::RotatedBox(position_, 145.0f, 52.0f,
+			dive ? -Stage2Tuning::DiveScreenAngle() + bodyLean : 0.0f, 0xC8D7E8FF);
 	}
 
 	//ネジの描画
@@ -423,6 +339,7 @@ void Boss::Draw(const PortalArena& arena) const {
 	//        IsWeakPointOpen() ? 0xFF3030FF : 0xC73A48FF);
 	//}
 	// コマ256px・ヨーヨー128pxの画像を使い、攻撃の差が一目で分かるようにする。
+	camera.Set(RenderCamera::Attack);
 	if (state_ == BossState::WakeBlast && stateFrame_ < 12) {
 		// 起き上がり：描画BOX1枚で衝撃を表す。Player側へ同じ瞬間に速度を与える。
 		PortalDraw::Box(position_, 300.0f + stateFrame_ * 17.0f, 8.0f, 0xFFE9BCCC);
@@ -445,6 +362,8 @@ void Boss::Draw(const PortalArena& arena) const {
 		}
 	}
 	for (const auto& b : bullets_) if (b.active) visual_.DrawBullet(b.position, b.velocity);
+	camera.Set(RenderCamera::Effect);
 	if (!coasterStage_) visual_.DrawFront();
+	camera.Set(RenderCamera::Boss);
 	if (IsDefeated()) PortalDraw::Box(position_, 72.0f, 13.0f, 0x777777FF);
 }

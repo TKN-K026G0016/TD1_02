@@ -1,3 +1,4 @@
+#include "RenderCamera.h"
 #include "tool.h"
 #include "vector2.h"
 #include "common.h"
@@ -59,6 +60,7 @@ void SetVertex(Vector2 pos, Vector2 size, float rotateTheta, Vector2 vertex[kVer
 /// <param name="posW">ワールド座標</param>
 /// <returns>スクリーン座標</returns>
 Vector2i ConvertPosWToSUI(Vector2 posW) {
+	if (RenderCamera::IsOverride()) return ConvertVector2(Transform(posW, GetWorldToScreenMatrix()));
 
 	Vector2 posS = { 0, 0 };
 	// まず通常のスクリーン座標へ変換
@@ -428,7 +430,7 @@ bool CheckCollisionSegmentVsSegment(const Vector2& startPos1, const Vector2& end
 /// <param name="circle2Pos">円2の座標</param>
 /// <param name="radius2">円2の半径</param>
 /// <returns>true:接触している false:接触していない</returns>
-bool CheckCollisionCircleVsCircle(const Vector2& circle1Pos,  float radius1, const Vector2& circle2Pos, float radius2) {
+bool CheckCollisionCircleVsCircle(const Vector2& circle1Pos, float radius1, const Vector2& circle2Pos, float radius2) {
 	float disX = circle1Pos.x - circle2Pos.x;
 	float disY = circle1Pos.y - circle2Pos.y;
 	float disTotal = sqrtf(disX * disX + disY * disY);
@@ -437,7 +439,8 @@ bool CheckCollisionCircleVsCircle(const Vector2& circle1Pos,  float radius1, con
 
 	if (disTotal <= disRad) {
 		return true;
-	} else {
+	}
+	else {
 		return false;
 	}
 
@@ -494,7 +497,7 @@ bool CheckCollisionCircleVsQuad(const Vector2& circlePos, float circleRadius, co
 /// <param name="capsulePos">カプセルの座標(始点, 終点)</param>
 /// <param name="capsuleRadius">カプセルの半径</param>
 /// <returns>true:接触している false:接触していない</returns>
-bool CheckCollisionCircleVsCapsule( const Vector2& circlePos, float circleRadius, const Vector2 capsulePos[2], float capsuleRadius) {
+bool CheckCollisionCircleVsCapsule(const Vector2& circlePos, float circleRadius, const Vector2 capsulePos[2], float capsuleRadius) {
 	//円とカプセルの線分の最短距離を求める
 	float closestDis = GetDistancePointToSegment(circlePos, capsulePos[0], capsulePos[1]);
 	float disRadius = circleRadius + capsuleRadius;
@@ -699,7 +702,8 @@ void DrawHitCircle(Vector2 centerPos, float radius, unsigned int color, bool sol
 		Novice::DrawEllipse(
 			posS.x, posS.y, viewRadius, viewRadius, 0.0f, viewColor, kFillModeSolid
 		);
-	} else {
+	}
+	else {
 		Novice::DrawEllipse(
 			posS.x, posS.y, viewRadius, viewRadius, 0.0f, viewColor, kFillModeWireFrame
 		);

@@ -1,5 +1,6 @@
 #pragma once
 #include "PortalPlayer.h"
+#include "PeelEditorSettings.h"
 #include "BossBattleSettings.h"
 #include "Stage2Gimmicks.h"
 #include "ArmorTensionSystem.h"
@@ -46,6 +47,8 @@ public:
     void SetBossArmorTargets(const Vector2 points[BossBattleSettings::kArmorHooks], const bool enabled[BossBattleSettings::kArmorHooks]);
     // ジェット4・パイプ・目。ボスが動くたび位置を更新する。
     static constexpr int kExtraBossPoints = 6;
+    void SetCustomScrew(int target, Vector2 p, bool enabled) { if (PeelEditor::CustomTarget(target)) { customPoints_[target - PeelEditor::kCustomFirst] = p;customEnabled_[target - PeelEditor::kCustomFirst] = enabled; } }
+    void DrawCustomScrews() const;
     void SetBossExtraTargets(const Vector2 points[kExtraBossPoints], const bool enabled[kExtraBossPoints]);
 private:
     int ActiveAnchorCount() const;
@@ -73,6 +76,8 @@ private:
     Vector2 armorPoints_[BossBattleSettings::kArmorHooks] = {};
     bool extraPointEnabled_[kExtraBossPoints] = {};
     Vector2 extraPoints_[kExtraBossPoints] = {};
+    Vector2 customPoints_[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
+    bool customEnabled_[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
     int frame_ = 0;
     int lastFailedYankFrame_ = -1000;
     // 第2ステージの流れる背景GP：引き抜かれたものは600F後に再出現。

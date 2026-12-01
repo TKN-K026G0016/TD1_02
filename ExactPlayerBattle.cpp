@@ -1,3 +1,5 @@
+#include "PeelEditorSettings.h"
+#include "RenderCameraDraw.h"
 #include "TextureLoad.h"
 #include "Camera.h"
 #include "Tool.h"
@@ -44,35 +46,6 @@ namespace ExactPlayerBattle {
 
 #pragma endregion
 
-#pragma region 穴関係
-
-	//穴が空いているフラグ
-	static bool centerPitEnabled = false;
-	static float centerPitHalfWidth = 140.0f;
-
-	/// <summary>
-	/// 穴をセットする処理
-	/// </summary>
-	/// <param name="enabled">有効化フラグ</param>
-	/// <param name="halfWidth">穴の肩幅</param>
-	void SetCenterPit(bool enabled, float halfWidth) {
-		centerPitEnabled = enabled;
-		centerPitHalfWidth = halfWidth;
-	}
-
-	/// <summary>
-	/// 穴の上にいるかの確認処理
-	/// </summary>
-	/// <param name="playerX">プレイヤーの座標</param>
-	/// <returns></returns>
-	static bool IsOverCenterPit(float playerX) {
-		if (!centerPitEnabled) return false;
-		const float centerX = 640.0f;
-		return (playerX > centerX - centerPitHalfWidth) && (playerX < centerX + centerPitHalfWidth);
-	}
-
-#pragma endregion
-
 	static int movingAnchorCount = 0;
 	static unsigned int playerTint = 0xFFFFFFFF; // プレイヤー本体の描画色
 	static float playerShakeX = 0.0f; // プレイヤー本体の絵だけずらす量(ゲームオーバーの揺れ)
@@ -88,21 +61,29 @@ namespace ExactSampleNonAlternateBattle {
 	int kWindowHeight = 720;
 	// サンプルの物理座標はY下向き。描画だけ共通カメラへ変換する。
 	static Vector2i Screen(int x, int y) {
-		if (!ExactPlayerBattle::largeArena || !ExactPlayerBattle::worldDraw) return { x,y };
-		return ConvertVector2(Transform({ static_cast<float>(x),static_cast<float>(kWindowHeight - y) }, GetWorldToScreenMatrix()));
+		return RenderCameraDraw::Point(x, y, ExactPlayerBattle::worldDraw ? kWindowHeight : 720,
+			ExactPlayerBattle::largeArena && ExactPlayerBattle::worldDraw);
 	}
 	static void WorldQuad(int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3, int u, int v, int w, int h, int tex, unsigned int c) {
+		if (!RenderCamera::Visible())return;
 		auto a = Screen(x0, y0), b = Screen(x1, y1), d = Screen(x2, y2), e = Screen(x3, y3);
 		Novice::DrawQuad(a.x, a.y, b.x, b.y, d.x, d.y, e.x, e.y, u, v, w, h, tex, c);
 	}
-	template<class F> static void WorldEllipse(int x, int y, int w, int h, float angle, unsigned int c, F fill) { auto p = Screen(x, y);Novice::DrawEllipse(p.x, p.y, w, h, angle, c, fill); }
-	static void WorldLine(int x, int y, int x2, int y2, unsigned int c) { auto p = Screen(x, y), q = Screen(x2, y2);Novice::DrawLine(p.x, p.y, q.x, q.y, c); }
-	template<class F> static void WorldBox(int x, int y, int w, int h, float angle, unsigned int c, F fill) { auto p = Screen(x, y);Novice::DrawBox(p.x, p.y, w, h, angle, c, fill); }
+	template<class F> static void WorldEllipse(int x, int y, int w, int h, float angle, unsigned int c, F fill) { if (!RenderCamera::Visible())return; auto p = Screen(x, y);Novice::DrawEllipse(p.x, p.y, RenderCameraDraw::Size(w, ExactPlayerBattle::largeArena && ExactPlayerBattle::worldDraw), RenderCameraDraw::Size(h, ExactPlayerBattle::largeArena && ExactPlayerBattle::worldDraw), angle, c, fill); }
+	static void WorldLine(int x, int y, int x2, int y2, unsigned int c) { if (!RenderCamera::Visible())return; auto p = Screen(x, y), q = Screen(x2, y2);Novice::DrawLine(p.x, p.y, q.x, q.y, c); }
+	template<class F>
+	static void WorldBox(int x, int y, int w, int h, float rotationRadians, unsigned int color, F fill) {
+		if (!RenderCamera::Visible()) return;
+		const auto p = Screen(x, y);
+		const bool legacyWorld = ExactPlayerBattle::largeArena && ExactPlayerBattle::worldDraw;
+		Novice::DrawBox(p.x, p.y, RenderCameraDraw::Size(w, legacyWorld),
+			RenderCameraDraw::Size(h, legacyWorld), rotationRadians, color, fill);
+	}
 
 	const int kPixelScale = 2;                       // 絵の拡大率
 	const int kTileSize = 32 * kPixelScale;          // 床・杭の絵1枚の大きさ(px)
 	float kFloorY = 656.0f;                    // 床の上面のY。左右と上の端も壁
-	const int kStakeNum = 24;                         // 杭の数(配置は kStakePos)
+	const int kStakeNum = PeelEditor::kGripCapacity;                         // 杭の数(配置は kStakePos)
 
 	const char kWindowTitle[] = "触手ウーマン(仮)";
 
@@ -170,7 +151,7 @@ namespace ExactSampleNonAlternateBattle {
 	const int kGripMarkSpriteSize = 32 * kPixelScale;
 	const float kGripMarkSize = 72.0f;               // 狙い中のマークのサイズ
 	const float kGripMarkSizeSub = 44.0f;            // 届く範囲にあるだけの杭のマークのサイズ
-	const int kMaxGripCand = 24;                     // 自動照準の候補の最大数
+	const int kMaxGripCand = PeelEditor::kGripCapacity;                     // 自動照準の候補の最大数
 
 	// 杭の耐久と引きはがし
 	const float kStakeHpMax = 120.0f;                // 杭の耐久
@@ -339,7 +320,8 @@ namespace ExactSampleNonAlternateBattle {
 			ux = 1.0f;
 			uy = 0.0f;
 			d = 0.001f;
-		} else {
+		}
+		else {
 			ux /= d;
 			uy /= d;
 		}
@@ -380,7 +362,8 @@ namespace ExactSampleNonAlternateBattle {
 		float tau = 0.0f;
 		if (a < 0.00001f) {
 			tau = sp / gp.rEntry;
-		} else {
+		}
+		else {
 			float disc = gp.rEntry * gp.rEntry - 4.0f * a * sp;
 			if (disc < 0.0f) {
 				disc = 0.0f;
@@ -579,8 +562,7 @@ namespace ExactSampleNonAlternateBattle {
 		static auto MoveY = [&](float amount) -> bool
 			{
 				player.pos.y += amount;
-				if (!ExactPlayerBattle::IsOverCenterPit(player.pos.x) &&
-					player.pos.y + kPlayerHalfH > kFloorY) {
+				if (player.pos.y + kPlayerHalfH > kFloorY) {
 					player.pos.y = kFloorY - kPlayerHalfH;
 					return true;
 				}
@@ -686,7 +668,8 @@ namespace ExactSampleNonAlternateBattle {
 						// Boss screws remain available until the armor system removes them.
 						stakes[i].goneFrames = (anchors[i].x > 10000.0f) ? 999999 : 0;
 					}
-				} else {
+				}
+				else {
 					stakes[i].goneFrames = 999999;
 				}
 			}
@@ -706,10 +689,13 @@ namespace ExactSampleNonAlternateBattle {
 						sets[h].gripIdx = -1;
 						sets[h].gripTense = 0.0f;
 						reelGrace[h] = 0;
-					} else {
+					}
+					else {
 						sets[h].gripPos = newPos;
 					}
-				} else if (idx >= ExactPlayerBattle::BossAnchorStart()) {
+				}
+				else if (idx >= ExactPlayerBattle::BossAnchorStart()) {
+					if (stakes[idx].goneFrames >= 900000) { sets[h].isActive = false;sets[h].gripIdx = -1;continue; }
 					// ボスGPは従来通り機体に追従。
 					sets[h].gripPos = stakes[idx].pos;
 				}
@@ -795,10 +781,12 @@ namespace ExactSampleNonAlternateBattle {
 					player.Velocity.x = inX * PlayerTuning::values.moveSpeed;
 					if (inX > 0.1f) {
 						player.isFacingRight = true;
-					} else if (inX < -0.1f) {
+					}
+					else if (inX < -0.1f) {
 						player.isFacingRight = false;
 					}
-				} else {
+				}
+				else {
 					player.Velocity.x = 0.0f;
 				}
 
@@ -817,7 +805,8 @@ namespace ExactSampleNonAlternateBattle {
 					// 最初の kKnockHoldFrames フレームは保って、その後減らす
 					if (knockTimer > 0) {
 						knockTimer--;
-					} else {
+					}
+					else {
 						knockX *= kKnockFriction;
 						if (fabsf(knockX) < 0.5f) {
 							knockX = 0.0f;
@@ -826,8 +815,7 @@ namespace ExactSampleNonAlternateBattle {
 				}
 
 				// 足元が床か
-				bool isGround = !ExactPlayerBattle::IsOverCenterPit(player.pos.x) &&
-					(player.pos.y + kPlayerHalfH + 1.0f >= kFloorY);
+				bool isGround = (player.pos.y + kPlayerHalfH + 1.0f >= kFloorY);
 
 				// 着地でジャンプ回復・反動も止める
 				if (isGround == true) {
@@ -1004,7 +992,8 @@ namespace ExactSampleNonAlternateBattle {
 					aimArrowAng += diffAng * kAimArrowFollow;
 					aimArrowAlpha += 0.3f;
 					if (aimArrowAlpha > 1.0f) { aimArrowAlpha = 1.0f; }
-				} else {
+				}
+				else {
 					aimArrowAlpha -= 0.2f;
 					if (aimArrowAlpha < 0.0f) { aimArrowAlpha = 0.0f; }
 				}
@@ -1018,7 +1007,8 @@ namespace ExactSampleNonAlternateBattle {
 						if (lrRingAng[h] > 2.0f * kPi) { lrRingAng[h] -= 2.0f * kPi; }
 						lrRingFade[h] += kLRRingFade;
 						if (lrRingFade[h] > 1.0f) { lrRingFade[h] = 1.0f; }
-					} else {
+					}
+					else {
 						lrRingFade[h] -= kLRRingFade;
 						if (lrRingFade[h] <= 0.0f) {
 							lrRingFade[h] = 0.0f;
@@ -1047,7 +1037,8 @@ namespace ExactSampleNonAlternateBattle {
 						doShoot =
 							ExactPlayerBattle::dataFinishRush.isShoot &&
 							ExactPlayerBattle::dataFinishRush.hand == h;
-					} else {
+					}
+					else {
 
 						doShoot = tentPress[h];
 					}
@@ -1076,7 +1067,8 @@ namespace ExactSampleNonAlternateBattle {
 							rs2.gripTimer = 0;
 							rs2.pullStartDist = reelDist;
 							rs2.pullProg = 0.0f;
-						} else {
+						}
+						else {
 							UnwindSet(h);
 							isOut[h] = false;
 						}
@@ -1108,7 +1100,8 @@ namespace ExactSampleNonAlternateBattle {
 					//[-2]の場合はボスを、それ以外はこれまでどおり
 					if (shotIdx == -2) {
 						ts.gripPos = downBossScreenPos;
-					} else {
+					}
+					else {
 						ts.gripPos = stakes[shotIdx].pos;
 					}
 
@@ -1135,7 +1128,8 @@ namespace ExactSampleNonAlternateBattle {
 				//重力・移動処理
 				if (GetIsFinishRush()) {
 					player.Velocity = { 0.0f, 0.0f };
-				} else {
+				}
+				else {
 					// プレイヤー(重力)
 
 					player.Velocity.y += PlayerTuning::values.gravity;
@@ -1168,7 +1162,8 @@ namespace ExactSampleNonAlternateBattle {
 						if (sets[h].isActive == true && sets[h].gripPhase == kGripPull) {
 							reelGrace[h] = kYankGraceFrames;
 							reelPos[h] = sets[h].gripPos;
-						} else if (reelGrace[h] > 0) {
+						}
+						else if (reelGrace[h] > 0) {
 							reelGrace[h]--;
 						}
 					}
@@ -1181,7 +1176,8 @@ namespace ExactSampleNonAlternateBattle {
 						knockTimer = 0;
 						if (pullSumX > 0.1f) {
 							player.isFacingRight = true;
-						} else if (pullSumX < -0.1f) {
+						}
+						else if (pullSumX < -0.1f) {
 							player.isFacingRight = false;
 						}
 					}
@@ -1232,11 +1228,13 @@ namespace ExactSampleNonAlternateBattle {
 								snapshot.yankGap = gap;
 							}
 							stakes[rs.gripIdx].shakeUntil = frameCount + kStakeShakeFrames;
-						} else if (gap >= kPeelNeedLen) {
+						}
+						else if (gap >= kPeelNeedLen) {
 							SpawnPeel(rs.gripPos.x, rs.gripPos.y, ropeDx / ropeDist * kPeelPieceSpeed, ropeDy / ropeDist * kPeelPieceSpeed - 3.0f);
 							RemoveStake(rs.gripIdx);
 							AddPopup(rs.gripPos.x, rs.gripPos.y, 0);
-						} else if (rs.gripIdx != -2) {
+						}
+						else if (rs.gripIdx != -2) {
 							stakes[rs.gripIdx].shakeUntil = frameCount + kStakeShakeFrames;
 							AddPopup(rs.gripPos.x, rs.gripPos.y, 1);
 						}
@@ -1266,11 +1264,14 @@ namespace ExactSampleNonAlternateBattle {
 				// プレイヤーのアニメーション
 				if (isGround == false && player.Velocity.y < 0.0f) {
 					playerTex = playerJumpTex;
-				} else if (isGround == false) {
+				}
+				else if (isGround == false) {
 					playerTex = playerFallTex;
-				} else if (player.Velocity.x != 0.0f) {
+				}
+				else if (player.Velocity.x != 0.0f) {
 					playerTex = playerWalkTex;
-				} else {
+				}
+				else {
 					playerTex = playerIdleTex;
 				}
 
@@ -1354,7 +1355,8 @@ namespace ExactSampleNonAlternateBattle {
 										if (!GetIsFinishRush()) {
 											// ダウン中ボスへの初撃ヒット → タコ殴りラッシュ開始
 											ExactPlayerBattle::dataFinishRush.bossPtr->StartFinishRush();
-										} else {
+										}
+										else {
 											// ラッシュ中の連撃ヒット → ダメージを与える
 											ExactPlayerBattle::dataFinishRush.bossPtr->DamageByFinishRash();
 										}
@@ -1379,17 +1381,20 @@ namespace ExactSampleNonAlternateBattle {
 								//--------------------------------
 								if (ts.isBossTarget) {
 									ts.gripPhase = kGripUnwind;
-								} else if (tentHold[s] == true) {
+								}
+								else if (tentHold[s] == true) {
 									ts.gripPhase = kGripPull;
 									ts.gripTimer = 0;
 									ts.pullStartDist = reachDist;
 									ts.pullProg = 0.0f;
-								} else {
+								}
+								else {
 									ts.gripPhase = kGripHold;
 								}
 							}
 
-						} else if (ts.gripPhase == kGripHold) {
+						}
+						else if (ts.gripPhase == kGripHold) {
 							// 巻き付いたまま。伸びきってる間はピンと張る
 							gt.len = gp.total;
 							float holdDx = player.pos.x - ts.gripPos.x;
@@ -1397,7 +1402,8 @@ namespace ExactSampleNonAlternateBattle {
 							float holdDist = sqrtf(holdDx * holdDx + holdDy * holdDy);
 							float tenseTarget = (holdDist >= ts.ropeLen - 3.0f) ? 1.0f : 0.0f;
 							ts.gripTense += (tenseTarget - ts.gripTense) * 0.3f;
-						} else if (ts.gripPhase == kGripPull) {
+						}
+						else if (ts.gripPhase == kGripPull) {
 							// ボタンを離したら勢いを残してロープに戻る。杭に近づいたら離して杭の向きへ飛ぶ
 							ts.gripTimer++;
 							float pullDx = ts.gripPos.x - player.pos.x;
@@ -1426,7 +1432,8 @@ namespace ExactSampleNonAlternateBattle {
 											if (ts.gripIdx >= ExactPlayerBattle::BossAnchorStart()) {
 												snapshot.loosenTarget[s] = ts.gripIdx;
 												snapshot.loosenDelta[s] += reelDmg / kStakeHpMax;
-											} else {
+											}
+											else {
 												gs.hp -= reelDmg;
 											}
 											if (reelDmg > 0.05f) {
@@ -1451,20 +1458,23 @@ namespace ExactSampleNonAlternateBattle {
 
 							if (isDropped == true) {
 								// もう外れた
-							} else if (tentHold[s] == false || ts.gripTimer >= kGripPullMax) {
+							}
+							else if (tentHold[s] == false || ts.gripTimer >= kGripPullMax) {
 								player.Velocity.y = ts.pullDir.y * PlayerTuning::values.gripPullSpeed;
 								knockX = ts.pullDir.x * PlayerTuning::values.gripPullSpeed;
 								knockTimer = kKnockHoldFrames;
 								ts.ropeLen = pullDist;
 								ts.gripPhase = kGripHold;
-							} else if (pullDist < kGripReleaseDist) {
+							}
+							else if (pullDist < kGripReleaseDist) {
 								player.Velocity.y = ts.pullDir.y * PlayerTuning::values.gripLaunchSpeed;
 								knockX = ts.pullDir.x * PlayerTuning::values.gripLaunchSpeed;
 								knockTimer = kKnockHoldFrames;
 								jumpReady = true;
 								ts.gripPhase = kGripUnwind;
 							}
-						} else if (ts.gripPhase == kGripUnwind) {
+						}
+						else if (ts.gripPhase == kGripUnwind) {
 							// 巻きを解きながらゲートへしまう
 							gt.len -= gp.total / kGripUnwindFrames;
 							if (gt.len <= 0.0f) {
@@ -1486,18 +1496,21 @@ namespace ExactSampleNonAlternateBattle {
 							}
 							ts.gripTense += 0.25f;
 							if (ts.gripTense > 1.0f) { ts.gripTense = 1.0f; }
-						} else if (ts.gripPhase == kGripUnwind) {
+						}
+						else if (ts.gripPhase == kGripUnwind) {
 							ts.gripTense -= 0.15f;
 							if (ts.gripTense < 0.0f) { ts.gripTense = 0.0f; }
 						}
 
-					} else if (ts.state == kSetRetract) {
+					}
+					else if (ts.state == kSetRetract) {
 						// 触手をゲートへ戻す
 						if (ts.timer <= kRetractFrames) {
 							float p = static_cast<float>(ts.timer) / kRetractFrames;
 							// 触手の長さを戻す
 							ts.t.len = ts.t.retractFrom * (1.0f - p * p);
-						} else {
+						}
+						else {
 							// 触手を完全にしまう
 							ts.t.len = 0.0f;
 							// ゲートを閉じる
@@ -1600,6 +1613,7 @@ namespace ExactSampleNonAlternateBattle {
 				///
 			}
 			if (draw) {
+				RenderCamera::Scope camera(RenderCamera::Grip);
 				/// ↓描画処理ここから
 				///
 
@@ -1631,7 +1645,8 @@ namespace ExactSampleNonAlternateBattle {
 					{
 						if (lrTex >= 0) {
 							DrawRotSprite(lrTex, cx, cy, size, 0.0f, setIdx * kLRSpriteSize, 0, kLRSpriteSize, kLRSpriteSize, col);
-						} else {
+						}
+						else {
 							int rad = static_cast<int>(size * 0.5f);
 							WorldEllipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
 						}
@@ -1642,7 +1657,8 @@ namespace ExactSampleNonAlternateBattle {
 					{
 						if (cycleTex >= 0) {
 							DrawRotSprite(cycleTex, cx, cy, size, ang, 0, 0, kCycleSpriteSize, kCycleSpriteSize, col);
-						} else {
+						}
+						else {
 							float rad = size * 0.5f;
 							WorldEllipse(RoundPx(cx), RoundPx(cy), static_cast<int>(rad), static_cast<int>(rad), 0.0f, col, kFillModeWireFrame);
 						}
@@ -1705,7 +1721,8 @@ namespace ExactSampleNonAlternateBattle {
 								for (int d = 0; d < goneDigits; d++) {
 									int digit = goneSec;
 									if (goneDigits == 2) {
-										if (d == 0) { digit = goneSec / 10; } else { digit = goneSec % 10; }
+										if (d == 0) { digit = goneSec / 10; }
+										else { digit = goneSec % 10; }
 									}
 									int dx = goneX0 + d * (goneW + kNumGap) + off;
 									int dy = goneY0 + off;
@@ -1713,8 +1730,10 @@ namespace ExactSampleNonAlternateBattle {
 										digit * kNumSpriteW, 0, kNumSpriteW, kNumSpriteH, numTex, c);
 								}
 							}
-						} else {
-							Novice::ScreenPrintf(RoundPx(mcx) - 8, RoundPx(mcy) - 8, "%d", goneSec);
+						}
+						else {
+							const auto point = Screen(RoundPx(mcx) - 8, RoundPx(mcy) - 8);
+							if (RenderCamera::Visible())Novice::ScreenPrintf(point.x, point.y, "%d", goneSec);
 						}
 						continue;
 					}
@@ -1830,6 +1849,7 @@ namespace ExactSampleNonAlternateBattle {
 				float glowWave = 0.5f + 0.5f * sinf(frameCount * kPullGlowSpeed);
 				unsigned int glowAlpha = static_cast<unsigned int>(kPullGlowAlphaMin + (kPullGlowAlphaMax - kPullGlowAlphaMin) * glowWave);
 
+				camera.Set(RenderCamera::Tentacle);
 				// ゲート(触手の色で出す)
 				for (int s = 0; s < 2; s++) {
 					TentacleSet& ts = sets[s];
@@ -1992,21 +2012,7 @@ namespace ExactSampleNonAlternateBattle {
 					}
 				}
 
-#pragma region 穴
-
-				if (ExactPlayerBattle::centerPitEnabled) {
-					//const int pitW = static_cast<int>(ExactPlayerBattle::centerPitHalfWidth * 2.0f);
-					//const int pitLeft = 640 - static_cast<int>(ExactPlayerBattle::centerPitHalfWidth);
-					//const int floorY = static_cast<int>(kFloorY);
-					//const int pitHeight = kWindowHeight - floorY;
-
-					Vector2 vertex[kVertexNum] = {};
-					SetVertex({ 640, 30 }, { ExactPlayerBattle::centerPitHalfWidth * 2 ,30 }, 0.0f, vertex);
-					DrawHitBox(vertex, RED);
-				}
-
-#pragma endregion
-
+				camera.Set(RenderCamera::Player);
 				// プレイヤー画像だけ描画倍率を1.0倍に固定する。
 				// 1コマ64x64pxの画像は、ゲーム画面でも64x64pxで表示する。
 				// kPlayerW/Hは物理・当たり判定用のため変更しない。
@@ -2029,17 +2035,18 @@ namespace ExactSampleNonAlternateBattle {
 							static_cast<int>(cx + sideX), static_cast<int>(drawBottomY),
 							frameSource.x, frameSource.y, frameSource.w, frameSource.h,
 							playerTex, ExactPlayerBattle::playerTint);
-						ExactPlayerBattle::lastBodyTex = playerTex;
+						ExactPlayerBattle::lastBodyTex = RenderCamera::Visible() ? playerTex : -1;
 						ExactPlayerBattle::lastBodyQuad[0] = static_cast<int>(cx - sideX); ExactPlayerBattle::lastBodyQuad[1] = static_cast<int>(drawTopY);
 						ExactPlayerBattle::lastBodyQuad[2] = static_cast<int>(cx + sideX); ExactPlayerBattle::lastBodyQuad[3] = static_cast<int>(drawTopY);
 						ExactPlayerBattle::lastBodyQuad[4] = static_cast<int>(cx - sideX); ExactPlayerBattle::lastBodyQuad[5] = static_cast<int>(drawBottomY);
 						ExactPlayerBattle::lastBodyQuad[6] = static_cast<int>(cx + sideX); ExactPlayerBattle::lastBodyQuad[7] = static_cast<int>(drawBottomY);
-						if (ExactPlayerBattle::largeArena) { for (int i = 0;i < 8;i += 2) { auto p = Screen(ExactPlayerBattle::lastBodyQuad[i], ExactPlayerBattle::lastBodyQuad[i + 1]); ExactPlayerBattle::lastBodyQuad[i] = p.x; ExactPlayerBattle::lastBodyQuad[i + 1] = p.y; } }
+						if (ExactPlayerBattle::largeArena || RenderCamera::IsOverride()) { for (int i = 0;i < 8;i += 2) { auto p = Screen(ExactPlayerBattle::lastBodyQuad[i], ExactPlayerBattle::lastBodyQuad[i + 1]); ExactPlayerBattle::lastBodyQuad[i] = p.x; ExactPlayerBattle::lastBodyQuad[i + 1] = p.y; } }
 						ExactPlayerBattle::lastBodySrc[0] = frameSource.x; ExactPlayerBattle::lastBodySrc[1] = frameSource.y;
 						ExactPlayerBattle::lastBodySrc[2] = frameSource.w; ExactPlayerBattle::lastBodySrc[3] = frameSource.h;
 					}
 				}
 
+				camera.Set(RenderCamera::Aim);
 				// L/R表示:プレイヤーの左下にL、右下にR(触手の色で色分け)。
 				// 杭に着いてる間はそのL/Rの周りを半円矢印2本が回る
 				for (int s = 0; s < 2; s++) {
@@ -2072,7 +2079,8 @@ namespace ExactSampleNonAlternateBattle {
 							RoundPx(ax + (-half) * c - half * sn), RoundPx(ay + (-half) * sn + half * c),
 							RoundPx(ax + half * c - half * sn), RoundPx(ay + half * sn + half * c),
 							0, 0, kAimArrowSpriteSize, kAimArrowSpriteSize, aimArrowTex, arrowColor);
-					} else {
+					}
+					else {
 						WorldEllipse(RoundPx(ax), RoundPx(ay), static_cast<int>(half * 0.5f), static_cast<int>(half * 0.5f), 0.0f, arrowColor, kFillModeSolid);
 					}
 				}
@@ -2142,12 +2150,14 @@ namespace ExactSampleNonAlternateBattle {
 							RoundPx(mx + (-half) * c - half * sn), RoundPx(my + (-half) * sn + half * c),
 							RoundPx(mx + half * c - half * sn), RoundPx(my + half * sn + half * c),
 							0, 0, kGripMarkSpriteSize, kGripMarkSpriteSize, gripMarkTex, markColor);
-					} else {
+					}
+					else {
 						// 絵が無い時の仮のマーク(丸枠)
 						WorldEllipse(RoundPx(mx), RoundPx(my), static_cast<int>(half), static_cast<int>(half), 0.0f, markColor, kFillModeWireFrame);
 					}
 				}
 
+				camera.Set(RenderCamera::Grip);
 				// 抜けて飛ぶ杭(だんだん薄く)
 				for (int i = 0; i < kStakePeelMax; i++) {
 					if (stakePeels[i].on == false) {
@@ -2163,6 +2173,7 @@ namespace ExactSampleNonAlternateBattle {
 					}
 				}
 
+				camera.Set(RenderCamera::Effect);
 				// 杭を引き抜いた時の輪
 				for (int i = 0; i < kMaxPopup; i++) {
 					if (popups[i].on == false) {
@@ -2179,6 +2190,7 @@ namespace ExactSampleNonAlternateBattle {
 					}
 				}
 
+				camera.Set(RenderCamera::Hud);
 				// 触手の状態(左下):L/Rのバッジ + 状態の文字(ScreenPrintf)
 				for (int h = 0; h < 2; h++) {
 					ExactPlayerBattle::worldDraw = false;
@@ -2188,16 +2200,19 @@ namespace ExactSampleNonAlternateBattle {
 					if (sets[h].isActive == true) {
 						if (sets[h].gripPhase == kGripReach) {
 							stateFrame = 1;   // SHOOT
-						} else if (sets[h].gripPhase == kGripHold) {
+						}
+						else if (sets[h].gripPhase == kGripHold) {
 							stateFrame = 2;   // HOOKED
-						} else if (sets[h].gripPhase == kGripPull) {
+						}
+						else if (sets[h].gripPhase == kGripPull) {
 							stateFrame = 3;   // PULL
-						} else {
+						}
+						else {
 							stateFrame = 4;   // RETURN
 						}
 					}
 					static const char* stateText[5] = { "READY", "SHOOT", "HOOKED", "PULL", "RETURN" };
-					Novice::ScreenPrintf(44, RoundPx(hudY) + 4, "%s", stateText[stateFrame]);
+					RenderCameraDraw::Print(44, RoundPx(hudY) + 4, "%s", stateText[stateFrame]);
 					ExactPlayerBattle::worldDraw = true;
 				}
 
@@ -2245,7 +2260,7 @@ namespace ExactSampleAlternateBattle {
 		const int kPixelScale = 2;                       // 絵の拡大率
 		const int kTileSize = 32 * kPixelScale;          // 床・杭の絵1枚の大きさ(px)
 		const float kFloorY = 656.0f;                    // 床の上面のY。左右と上の端も壁
-		const int kStakeNum = 24;                         // 杭の数(配置は kStakePos)
+		const int kStakeNum = PeelEditor::kGripCapacity;                         // 杭の数(配置は kStakePos)
 
 		struct Vector2 {
 			float x;
@@ -2322,7 +2337,7 @@ namespace ExactSampleAlternateBattle {
 		const int kGripMarkSpriteSize = 32 * kPixelScale;
 		const float kGripMarkSize = 72.0f;               // 狙い中のマークのサイズ
 		const float kGripMarkSizeSub = 44.0f;            // 届く範囲にあるだけの杭のマークのサイズ
-		const int kMaxGripCand = 24;                     // 自動照準の候補の最大数
+		const int kMaxGripCand = PeelEditor::kGripCapacity;                     // 自動照準の候補の最大数
 
 		// 杭の耐久と引きはがし
 		const float kStakeHpMax = 120.0f;                // 杭の耐久
@@ -2513,7 +2528,7 @@ namespace ExactSampleAlternateBattle {
 					if (stakeTex < 0) {
 						return false;
 					}
-					Novice::DrawQuad(x, y, x + size, y, x, y + size, x + size, y + size,
+					RenderCameraDraw::Quad(x, y, x + size, y, x, y + size, x + size, y + size,
 						0, 0, kTileSize, kTileSize, stakeTex, color);
 					return true;
 				};
@@ -2712,7 +2727,8 @@ namespace ExactSampleAlternateBattle {
 							// Boss screws remain available until the armor system removes them.
 							stakes[i].goneFrames = (anchors[i].x > 10000.0f) ? 999999 : 0;
 						}
-					} else {
+					}
+					else {
 						stakes[i].goneFrames = 999999;
 					}
 				}
@@ -2732,10 +2748,13 @@ namespace ExactSampleAlternateBattle {
 							sets[h].gripIdx = -1;
 							sets[h].gripTense = 0.0f;
 							reelGrace[h] = 0;
-						} else {
+						}
+						else {
 							sets[h].gripPos = newPos;
 						}
-					} else if (idx >= ExactPlayerBattle::BossAnchorStart()) {
+					}
+					else if (idx >= ExactPlayerBattle::BossAnchorStart()) {
+						if (stakes[idx].goneFrames >= 900000) { sets[h].isActive = false;sets[h].gripIdx = -1;continue; }
 						// ボスGPは従来通り機体に追従。
 						sets[h].gripPos = stakes[idx].pos;
 					}
@@ -2808,7 +2827,8 @@ namespace ExactSampleAlternateBattle {
 					player.Velocity.x = inX * PlayerTuning::values.moveSpeed;
 					if (inX > 0.1f) {
 						player.isFacingRight = true;
-					} else if (inX < -0.1f) {
+					}
+					else if (inX < -0.1f) {
 						player.isFacingRight = false;
 					}
 
@@ -2835,7 +2855,8 @@ namespace ExactSampleAlternateBattle {
 						// 最初の kKnockHoldFrames フレームは保って、その後減らす
 						if (knockTimer > 0) {
 							knockTimer--;
-						} else if (isPayout == false) {
+						}
+						else if (isPayout == false) {
 							knockX *= kKnockFriction;
 							if (fabsf(knockX) < 0.5f) {
 								knockX = 0.0f;
@@ -2979,7 +3000,8 @@ namespace ExactSampleAlternateBattle {
 						aimArrowAng += diffAng * kAimArrowFollow;
 						aimArrowAlpha += 0.3f;
 						if (aimArrowAlpha > 1.0f) { aimArrowAlpha = 1.0f; }
-					} else {
+					}
+					else {
 						aimArrowAlpha -= 0.2f;
 						if (aimArrowAlpha < 0.0f) { aimArrowAlpha = 0.0f; }
 					}
@@ -2993,7 +3015,8 @@ namespace ExactSampleAlternateBattle {
 							if (lrRingAng[h] > 2.0f * kPi) { lrRingAng[h] -= 2.0f * kPi; }
 							lrRingFade[h] += kLRRingFade;
 							if (lrRingFade[h] > 1.0f) { lrRingFade[h] = 1.0f; }
-						} else {
+						}
+						else {
 							lrRingFade[h] -= kLRRingFade;
 							if (lrRingFade[h] <= 0.0f) {
 								lrRingFade[h] = 0.0f;
@@ -3033,7 +3056,8 @@ namespace ExactSampleAlternateBattle {
 								rs2.gripTimer = 0;
 								rs2.pullStartDist = reelDist;
 								rs2.pullProg = 0.0f;
-							} else {
+							}
+							else {
 								UnwindSet(h);
 								isOut[h] = false;
 							}
@@ -3112,7 +3136,8 @@ namespace ExactSampleAlternateBattle {
 						if (sets[h].isActive == true && sets[h].gripPhase == kGripPull) {
 							reelGrace[h] = kYankGraceFrames;
 							reelPos[h] = sets[h].gripPos;
-						} else if (reelGrace[h] > 0) {
+						}
+						else if (reelGrace[h] > 0) {
 							reelGrace[h]--;
 						}
 					}
@@ -3125,7 +3150,8 @@ namespace ExactSampleAlternateBattle {
 						knockTimer = 0;
 						if (pullSumX > 0.1f) {
 							player.isFacingRight = true;
-						} else if (pullSumX < -0.1f) {
+						}
+						else if (pullSumX < -0.1f) {
 							player.isFacingRight = false;
 						}
 					}
@@ -3175,11 +3201,13 @@ namespace ExactSampleAlternateBattle {
 									snapshot.yankGap = gap;
 								}
 								stakes[rs.gripIdx].shakeUntil = frameCount + kStakeShakeFrames;
-							} else if (gap >= kPeelNeedLen) {
+							}
+							else if (gap >= kPeelNeedLen) {
 								SpawnPeel(rs.gripPos.x, rs.gripPos.y, ropeDx / ropeDist * kPeelPieceSpeed, ropeDy / ropeDist * kPeelPieceSpeed - 3.0f);
 								RemoveStake(rs.gripIdx);
 								AddPopup(rs.gripPos.x, rs.gripPos.y, 0);
-							} else {
+							}
+							else {
 								stakes[rs.gripIdx].shakeUntil = frameCount + kStakeShakeFrames;
 								AddPopup(rs.gripPos.x, rs.gripPos.y, 1);
 							}
@@ -3222,11 +3250,14 @@ namespace ExactSampleAlternateBattle {
 					// プレイヤーのアニメーション
 					if (isGround == false && player.Velocity.y < 0.0f) {
 						playerTex = playerJumpTex;
-					} else if (isGround == false) {
+					}
+					else if (isGround == false) {
 						playerTex = playerFallTex;
-					} else if (player.Velocity.x != 0.0f) {
+					}
+					else if (player.Velocity.x != 0.0f) {
 						playerTex = playerWalkTex;
-					} else {
+					}
+					else {
 						playerTex = playerIdleTex;
 					}
 
@@ -3305,11 +3336,13 @@ namespace ExactSampleAlternateBattle {
 										ts.gripTimer = 0;
 										ts.pullStartDist = reachDist;
 										ts.pullProg = 0.0f;
-									} else {
+									}
+									else {
 										ts.gripPhase = kGripHold;
 									}
 								}
-							} else if (ts.gripPhase == kGripHold) {
+							}
+							else if (ts.gripPhase == kGripHold) {
 								// 巻き付いたまま。伸びきってる間はピンと張る
 								gt.len = gp.total;
 								if constexpr (Alternating) {
@@ -3336,7 +3369,8 @@ namespace ExactSampleAlternateBattle {
 								float holdDist = sqrtf(holdDx * holdDx + holdDy * holdDy);
 								float tenseTarget = (holdDist >= ts.ropeLen - 3.0f) ? 1.0f : 0.0f;
 								ts.gripTense += (tenseTarget - ts.gripTense) * 0.3f;
-							} else if (ts.gripPhase == kGripPull) {
+							}
+							else if (ts.gripPhase == kGripPull) {
 								// ボタンを離したら勢いを残してロープに戻る。杭に近づいたら離して杭の向きへ飛ぶ
 								ts.gripTimer++;
 								float pullDx = ts.gripPos.x - player.pos.x;
@@ -3362,7 +3396,8 @@ namespace ExactSampleAlternateBattle {
 											if (ts.gripIdx >= ExactPlayerBattle::BossAnchorStart()) {
 												snapshot.loosenTarget[s] = ts.gripIdx;
 												snapshot.loosenDelta[s] += reelDmg / kStakeHpMax;
-											} else {
+											}
+											else {
 												gs.hp -= reelDmg;
 											}
 											if (reelDmg > 0.05f) {
@@ -3386,7 +3421,8 @@ namespace ExactSampleAlternateBattle {
 
 								if (isDropped == true) {
 									// もう外れた
-								} else if (tentHold[s] == false || ts.gripTimer >= kGripPullMax) {
+								}
+								else if (tentHold[s] == false || ts.gripTimer >= kGripPullMax) {
 									player.Velocity.y = ts.pullDir.y * PlayerTuning::values.gripPullSpeed;
 									knockX = ts.pullDir.x * PlayerTuning::values.gripPullSpeed;
 									knockTimer = kKnockHoldFrames;
@@ -3395,7 +3431,8 @@ namespace ExactSampleAlternateBattle {
 										ts.gripTimer = 0;
 									}
 									ts.gripPhase = kGripHold;
-								} else if (pullDist < kGripReleaseDist) {
+								}
+								else if (pullDist < kGripReleaseDist) {
 									const float launchSpeed = Alternating ? kGripThroughSpeed : PlayerTuning::values.gripLaunchSpeed;
 									player.Velocity.y = ts.pullDir.y * launchSpeed;
 									knockX = ts.pullDir.x * launchSpeed;
@@ -3405,11 +3442,13 @@ namespace ExactSampleAlternateBattle {
 										ts.ropeLen = pullDist;
 										ts.gripTimer = kGripPayoutFrames;
 										ts.gripPhase = kGripHold;
-									} else {
+									}
+									else {
 										ts.gripPhase = kGripUnwind;
 									}
 								}
-							} else if (ts.gripPhase == kGripUnwind) {
+							}
+							else if (ts.gripPhase == kGripUnwind) {
 								// 巻きを解きながらゲートへしまう
 								gt.len -= gp.total / kGripUnwindFrames;
 								if (gt.len <= 0.0f) {
@@ -3431,18 +3470,21 @@ namespace ExactSampleAlternateBattle {
 								}
 								ts.gripTense += 0.25f;
 								if (ts.gripTense > 1.0f) { ts.gripTense = 1.0f; }
-							} else if (ts.gripPhase == kGripUnwind) {
+							}
+							else if (ts.gripPhase == kGripUnwind) {
 								ts.gripTense -= 0.15f;
 								if (ts.gripTense < 0.0f) { ts.gripTense = 0.0f; }
 							}
 
-						} else if (ts.state == kSetRetract) {
+						}
+						else if (ts.state == kSetRetract) {
 							// 触手をゲートへ戻す
 							if (ts.timer <= kRetractFrames) {
 								float p = static_cast<float>(ts.timer) / kRetractFrames;
 								// 触手の長さを戻す
 								ts.t.len = ts.t.retractFrom * (1.0f - p * p);
-							} else {
+							}
+							else {
 								// 触手を完全にしまう
 								ts.t.len = 0.0f;
 								// ゲートを閉じる
@@ -3545,6 +3587,7 @@ namespace ExactSampleAlternateBattle {
 					///
 				}
 				if (draw) {
+					RenderCamera::Scope camera(RenderCamera::Grip);
 					/// ↓描画処理ここから
 					///
 
@@ -3562,7 +3605,7 @@ namespace ExactSampleAlternateBattle {
 							float half = size * 0.5f;
 							float c = cosf(ang);
 							float sn = sinf(ang);
-							Novice::DrawQuad(
+							RenderCameraDraw::Quad(
 								RoundPx(cx + (-half) * c - (-half) * sn), RoundPx(cy + (-half) * sn + (-half) * c),
 								RoundPx(cx + half * c - (-half) * sn), RoundPx(cy + half * sn + (-half) * c),
 								RoundPx(cx + (-half) * c - half * sn), RoundPx(cy + (-half) * sn + half * c),
@@ -3576,9 +3619,10 @@ namespace ExactSampleAlternateBattle {
 						{
 							if (lrTex >= 0) {
 								DrawRotSprite(lrTex, cx, cy, size, 0.0f, setIdx * kLRSpriteSize, 0, kLRSpriteSize, kLRSpriteSize, col);
-							} else {
+							}
+							else {
 								int rad = static_cast<int>(size * 0.5f);
-								Novice::DrawEllipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
+								RenderCameraDraw::Ellipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
 							}
 						};
 
@@ -3587,9 +3631,10 @@ namespace ExactSampleAlternateBattle {
 						{
 							if (cycleTex >= 0) {
 								DrawRotSprite(cycleTex, cx, cy, size, ang, 0, 0, kCycleSpriteSize, kCycleSpriteSize, col);
-							} else {
+							}
+							else {
 								float rad = size * 0.5f;
-								Novice::DrawEllipse(RoundPx(cx), RoundPx(cy), static_cast<int>(rad), static_cast<int>(rad), 0.0f, col, kFillModeWireFrame);
+								RenderCameraDraw::Ellipse(RoundPx(cx), RoundPx(cy), static_cast<int>(rad), static_cast<int>(rad), 0.0f, col, kFillModeWireFrame);
 							}
 						};
 
@@ -3602,13 +3647,11 @@ namespace ExactSampleAlternateBattle {
 								float a1 = a0 + (2.0f * kPi / dashN) * 0.55f;
 								for (int th = 0; th < 2; th++) {
 									float rr = r + th;
-									Novice::DrawLine(RoundPx(cx + cosf(a0) * rr), RoundPx(cy + sinf(a0) * rr),
+									RenderCameraDraw::Line(RoundPx(cx + cosf(a0) * rr), RoundPx(cy + sinf(a0) * rr),
 										RoundPx(cx + cosf(a1) * rr), RoundPx(cy + sinf(a1) * rr), col);
 								}
 							}
 						};
-
-
 
 					// Floor supplied by stage scene.
 
@@ -3650,16 +3693,18 @@ namespace ExactSampleAlternateBattle {
 									for (int d = 0; d < goneDigits; d++) {
 										int digit = goneSec;
 										if (goneDigits == 2) {
-											if (d == 0) { digit = goneSec / 10; } else { digit = goneSec % 10; }
+											if (d == 0) { digit = goneSec / 10; }
+											else { digit = goneSec % 10; }
 										}
 										int dx = goneX0 + d * (goneW + kNumGap) + off;
 										int dy = goneY0 + off;
-										Novice::DrawQuad(dx, dy, dx + goneW, dy, dx, dy + goneH, dx + goneW, dy + goneH,
+										RenderCameraDraw::Quad(dx, dy, dx + goneW, dy, dx, dy + goneH, dx + goneW, dy + goneH,
 											digit * kNumSpriteW, 0, kNumSpriteW, kNumSpriteH, numTex, c);
 									}
 								}
-							} else {
-								Novice::ScreenPrintf(RoundPx(mcx) - 8, RoundPx(mcy) - 8, "%d", goneSec);
+							}
+							else {
+								RenderCameraDraw::Print(RoundPx(mcx) - 8, RoundPx(mcy) - 8, "%d", goneSec);
 							}
 							continue;
 						}
@@ -3687,23 +3732,23 @@ namespace ExactSampleAlternateBattle {
 							popScale = (pt < 0.7f) ? 1.15f * (pt / 0.7f) : 1.15f - 0.15f * ((pt - 0.7f) / 0.3f);
 							if (popScale < 0.05f) { popScale = 0.05f; }
 							float burstR = kGripRadius + 24.0f * pt;
-							Novice::DrawEllipse(RoundPx(mcx), RoundPx(mcy), static_cast<int>(burstR), static_cast<int>(burstR), 0.0f, 0xFFFFFF00 | static_cast<unsigned int>(200.0f * (1.0f - pt)), kFillModeWireFrame);
+							RenderCameraDraw::Ellipse(RoundPx(mcx), RoundPx(mcy), static_cast<int>(burstR), static_cast<int>(burstR), 0.0f, 0xFFFFFF00 | static_cast<unsigned int>(200.0f * (1.0f - pt)), kFillModeWireFrame);
 						}
 						int drawSize = static_cast<int>(kTileSize * popScale);
 						int drawX = px + (kTileSize - drawSize) / 2 + shakeX;
 						int drawY = py + (kTileSize - drawSize) / 2;
 						if (DrawStakeSprite(drawX, drawY, drawSize, stakeTint) == false) {
 							int fr = static_cast<int>(kGripRadius * popScale);
-							Novice::DrawEllipse(RoundPx(mcx), RoundPx(mcy), fr, fr, 0.0f, fallbackTint, kFillModeSolid);
+							RenderCameraDraw::Ellipse(RoundPx(mcx), RoundPx(mcy), fr, fr, 0.0f, fallbackTint, kFillModeSolid);
 						}
 
 						if (hpRate < 1.0f) {
 							int gr = static_cast<int>(kGripRadius);
 							// 傷んだ分だけ赤黒い色を重ねる
-							Novice::DrawEllipse(RoundPx(mcx), RoundPx(mcy), gr, gr, 0.0f, 0x3C000000 | static_cast<unsigned int>(140.0f * dmgRate), kFillModeSolid);
+							RenderCameraDraw::Ellipse(RoundPx(mcx), RoundPx(mcy), gr, gr, 0.0f, 0x3C000000 | static_cast<unsigned int>(140.0f * dmgRate), kFillModeSolid);
 							// 耐久が3割を切ったら赤く点滅(もうすぐ外れる)
 							if (hpRate < 0.3f && (frameCount / 4) % 2 == 0) {
-								Novice::DrawEllipse(RoundPx(mcx), RoundPx(mcy), gr, gr, 0.0f, 0xFF281450, kFillModeSolid);
+								RenderCameraDraw::Ellipse(RoundPx(mcx), RoundPx(mcy), gr, gr, 0.0f, 0xFF281450, kFillModeSolid);
 							}
 							// ひび割れ:傷むほど本数が増える(最大4本)
 							static const float kCrack[4][6] = {
@@ -3721,15 +3766,15 @@ namespace ExactSampleAlternateBattle {
 								int cx2 = RoundPx(mcx + kCrack[c][4]);
 								int cy2 = RoundPx(mcy + kCrack[c][5]);
 								for (int th = 0; th < 2; th++) {
-									Novice::DrawLine(cx0 + th, cy0, cx1 + th, cy1, 0x200800FFu);
-									Novice::DrawLine(cx1 + th, cy1, cx2 + th, cy2, 0x200800FFu);
+									RenderCameraDraw::Line(cx0 + th, cy0, cx1 + th, cy1, 0x200800FFu);
+									RenderCameraDraw::Line(cx1 + th, cy1, cx2 + th, cy2, 0x200800FFu);
 								}
 							}
 							// 耐久バー
 							int barW = kTileSize - 8;
 							unsigned int barCol = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
-							Novice::DrawBox(px + 3, py + 1, barW + 2, 7, 0.0f, 0x000000C0u, kFillModeSolid);
-							Novice::DrawBox(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
+							RenderCameraDraw::Box(px + 3, py + 1, barW + 2, 7, 0.0f, 0x000000C0u, kFillModeSolid);
+							RenderCameraDraw::Box(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
 						}
 					}
 
@@ -3775,6 +3820,7 @@ namespace ExactSampleAlternateBattle {
 					float glowWave = 0.5f + 0.5f * sinf(frameCount * kPullGlowSpeed);
 					unsigned int glowAlpha = static_cast<unsigned int>(kPullGlowAlphaMin + (kPullGlowAlphaMax - kPullGlowAlphaMin) * glowWave);
 
+					camera.Set(RenderCamera::Tentacle);
 					// ゲート(触手の色で出す)
 					for (int s = 0; s < 2; s++) {
 						TentacleSet& ts = sets[s];
@@ -3791,7 +3837,7 @@ namespace ExactSampleAlternateBattle {
 						float by = nx;
 						float hw = kGateHalfW * (0.3f + 0.7f * ts.gateOpen);
 						float hh = kGateHalfLen * ts.gateOpen;
-						Novice::DrawQuad(
+						RenderCameraDraw::Quad(
 							static_cast<int>(cx - nx * hw - bx * hh), static_cast<int>(cy - ny * hw - by * hh),
 							static_cast<int>(cx + nx * hw - bx * hh), static_cast<int>(cy + ny * hw - by * hh),
 							static_cast<int>(cx - nx * hw + bx * hh), static_cast<int>(cy - ny * hw + by * hh),
@@ -3915,7 +3961,7 @@ namespace ExactSampleAlternateBattle {
 									float cy1 = sampleY[n + 1];
 
 									// 左半分
-									Novice::DrawQuad(
+									RenderCameraDraw::Quad(
 										RoundPx(cx0 - perpX[n] * wTop), RoundPx(cy0 - perpY[n] * wTop),
 										RoundPx(cx0), RoundPx(cy0),
 										RoundPx(cx1 - perpX[n + 1] * wBot), RoundPx(cy1 - perpY[n + 1] * wBot),
@@ -3923,7 +3969,7 @@ namespace ExactSampleAlternateBattle {
 										0, srcY, srcHalfW, srcRows, tentacleTex, tentCol);
 
 									// 右半分
-									Novice::DrawQuad(
+									RenderCameraDraw::Quad(
 										RoundPx(cx0), RoundPx(cy0),
 										RoundPx(cx0 + perpX[n] * wTop), RoundPx(cy0 + perpY[n] * wTop),
 										RoundPx(cx1), RoundPx(cy1),
@@ -3937,6 +3983,7 @@ namespace ExactSampleAlternateBattle {
 						}
 					}
 
+					camera.Set(RenderCamera::Player);
 					// プレイヤー画像だけ描画倍率を1.0倍に固定する。
 					// 1コマ64x64pxの画像は、ゲーム画面でも64x64pxで表示する。
 					// kPlayerW/Hは物理・当たり判定用のため変更しない。
@@ -3952,7 +3999,7 @@ namespace ExactSampleAlternateBattle {
 							const float cx = player.pos.x + ExactPlayerBattle::playerShakeX;
 							const float drawBottomY = player.pos.y + kPlayerHalfH + ExactPlayerBattle::playerShakeY;
 							const float drawTopY = drawBottomY - drawH;
-							Novice::DrawQuad(
+							RenderCameraDraw::Quad(
 								static_cast<int>(cx - sideX), static_cast<int>(drawTopY),
 								static_cast<int>(cx + sideX), static_cast<int>(drawTopY),
 								static_cast<int>(cx - sideX), static_cast<int>(drawBottomY),
@@ -3969,6 +4016,7 @@ namespace ExactSampleAlternateBattle {
 						}
 					}
 
+					camera.Set(RenderCamera::Aim);
 					// L/R表示:プレイヤーの左下にL、右下にR(触手の色で色分け)。
 					// 杭に着いてる間はそのL/Rの周りを半円矢印2本が回る
 					for (int s = 0; s < 2; s++) {
@@ -3995,14 +4043,15 @@ namespace ExactSampleAlternateBattle {
 						unsigned int arrowColor = ((isGripLock == true) ? 0xFFE040FFu : 0xFFFFFFFFu) & 0xFFFFFF00u;
 						arrowColor |= arrowAlpha;
 						if (aimArrowTex >= 0) {
-							Novice::DrawQuad(
+							RenderCameraDraw::Quad(
 								RoundPx(ax + (-half) * c - (-half) * sn), RoundPx(ay + (-half) * sn + (-half) * c),
 								RoundPx(ax + half * c - (-half) * sn), RoundPx(ay + half * sn + (-half) * c),
 								RoundPx(ax + (-half) * c - half * sn), RoundPx(ay + (-half) * sn + half * c),
 								RoundPx(ax + half * c - half * sn), RoundPx(ay + half * sn + half * c),
 								0, 0, kAimArrowSpriteSize, kAimArrowSpriteSize, aimArrowTex, arrowColor);
-						} else {
-							Novice::DrawEllipse(RoundPx(ax), RoundPx(ay), static_cast<int>(half * 0.5f), static_cast<int>(half * 0.5f), 0.0f, arrowColor, kFillModeSolid);
+						}
+						else {
+							RenderCameraDraw::Ellipse(RoundPx(ax), RoundPx(ay), static_cast<int>(half * 0.5f), static_cast<int>(half * 0.5f), 0.0f, arrowColor, kFillModeSolid);
 						}
 					}
 
@@ -4022,17 +4071,17 @@ namespace ExactSampleAlternateBattle {
 						}
 						int ringX = RoundPx(ts.gripPos.x);
 						int ringY = RoundPx(ts.gripPos.y);
-						Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR), static_cast<int>(ringR), 0.0f, drawCol[s], kFillModeWireFrame);
-						Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 1, static_cast<int>(ringR) + 1, 0.0f, drawCol[s], kFillModeWireFrame);
+						RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR), static_cast<int>(ringR), 0.0f, drawCol[s], kFillModeWireFrame);
+						RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR) + 1, static_cast<int>(ringR) + 1, 0.0f, drawCol[s], kFillModeWireFrame);
 						if (ts.gripPhase == kGripPull) {
 							// 引っ張ってる杭は輪を太く(外側にもう2本)
-							Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
-							Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
+							RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
+							RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
 						}
 						if (isReadyRing == true) {
 							// 輪を太く(外側にもう2本)
-							Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
-							Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
+							RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
+							RenderCameraDraw::Ellipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
 						}
 						DrawLRBadge(s, static_cast<float>(ringX), ringY - ringR - kLRMarkSize * 0.5f - 2.0f, kLRMarkSize, drawCol[s]);
 
@@ -4062,18 +4111,20 @@ namespace ExactSampleAlternateBattle {
 						if (gripMarkTex >= 0) {
 							float c = cosf(ang);
 							float sn = sinf(ang);
-							Novice::DrawQuad(
+							RenderCameraDraw::Quad(
 								RoundPx(mx + (-half) * c - (-half) * sn), RoundPx(my + (-half) * sn + (-half) * c),
 								RoundPx(mx + half * c - (-half) * sn), RoundPx(my + half * sn + (-half) * c),
 								RoundPx(mx + (-half) * c - half * sn), RoundPx(my + (-half) * sn + half * c),
 								RoundPx(mx + half * c - half * sn), RoundPx(my + half * sn + half * c),
 								0, 0, kGripMarkSpriteSize, kGripMarkSpriteSize, gripMarkTex, markColor);
-						} else {
+						}
+						else {
 							// 絵が無い時の仮のマーク(丸枠)
-							Novice::DrawEllipse(RoundPx(mx), RoundPx(my), static_cast<int>(half), static_cast<int>(half), 0.0f, markColor, kFillModeWireFrame);
+							RenderCameraDraw::Ellipse(RoundPx(mx), RoundPx(my), static_cast<int>(half), static_cast<int>(half), 0.0f, markColor, kFillModeWireFrame);
 						}
 					}
 
+					camera.Set(RenderCamera::Grip);
 					// 抜けて飛ぶ杭(だんだん薄く)
 					for (int i = 0; i < kStakePeelMax; i++) {
 						if (stakePeels[i].on == false) {
@@ -4085,10 +4136,11 @@ namespace ExactSampleAlternateBattle {
 						int spy = RoundPx(stakePeels[i].y);
 						if (DrawStakeSprite(spx - kTileSize / 2, spy - kTileSize / 2, kTileSize, stakeColor) == false) {
 							unsigned int fallbackColor = 0x8B5A2B00u | static_cast<unsigned int>(255.0f * stakeFade);
-							Novice::DrawEllipse(spx, spy, static_cast<int>(kGripRadius), static_cast<int>(kGripRadius), 0.0f, fallbackColor, kFillModeSolid);
+							RenderCameraDraw::Ellipse(spx, spy, static_cast<int>(kGripRadius), static_cast<int>(kGripRadius), 0.0f, fallbackColor, kFillModeSolid);
 						}
 					}
 
+					camera.Set(RenderCamera::Effect);
 					// 杭を引き抜いた時の輪
 					for (int i = 0; i < kMaxPopup; i++) {
 						if (popups[i].on == false) {
@@ -4100,11 +4152,12 @@ namespace ExactSampleAlternateBattle {
 							// 成功:杭のあった場所から輪が広がる
 							float burstR = 14.0f + popups[i].t * 3.5f;
 							unsigned int burstA = static_cast<unsigned int>(220.0f * (1.0f - static_cast<float>(popups[i].t) / kPopupFrames));
-							Novice::DrawEllipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR), static_cast<int>(burstR), 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
-							Novice::DrawEllipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR) + 1, static_cast<int>(burstR) + 1, 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
+							RenderCameraDraw::Ellipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR), static_cast<int>(burstR), 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
+							RenderCameraDraw::Ellipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR) + 1, static_cast<int>(burstR) + 1, 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
 						}
 					}
 
+					camera.Set(RenderCamera::Hud);
 					// 触手の状態(左下):L/Rのバッジ + 状態の文字(ScreenPrintf)
 					for (int h = 0; h < 2; h++) {
 						float hudY = static_cast<float>(kWindowHeight - 58 + h * 30);
@@ -4113,16 +4166,19 @@ namespace ExactSampleAlternateBattle {
 						if (sets[h].isActive == true) {
 							if (sets[h].gripPhase == kGripReach) {
 								stateFrame = 1;   // SHOOT
-							} else if (sets[h].gripPhase == kGripHold) {
+							}
+							else if (sets[h].gripPhase == kGripHold) {
 								stateFrame = 2;   // HOOKED
-							} else if (sets[h].gripPhase == kGripPull) {
+							}
+							else if (sets[h].gripPhase == kGripPull) {
 								stateFrame = 3;   // PULL
-							} else {
+							}
+							else {
 								stateFrame = 4;   // RETURN
 							}
 						}
 						static const char* stateText[5] = { "READY", "SHOOT", "HOOKED", "PULL", "RETURN" };
-						Novice::ScreenPrintf(44, RoundPx(hudY) + 4, "%s", stateText[stateFrame]);
+						RenderCameraDraw::Print(44, RoundPx(hudY) + 4, "%s", stateText[stateFrame]);
 					}
 
 
@@ -4222,16 +4278,7 @@ namespace ExactPlayerBattle {
 		ExactSampleNonAlternateBattle::kWindowHeight = enabled ? 1080 : 720;
 		ExactSampleNonAlternateBattle::kFloorY = enabled ? 1016.0f : 656.0f;
 	}
-	void Reset() { 
-		pendingReset = true; 
-		current = {}; 
-		SetIsFinishRush(false); 
-		dataFinishRush = {}; 
-		centerPitEnabled = false;
-		releaseAllGripsRequested = false; 
-		releaseBossGripsRequested = false; 
-	}
-
+	void Reset() { pendingReset = true; current = {}; SetIsFinishRush(false); dataFinishRush = {}; releaseAllGripsRequested = false; releaseBossGripsRequested = false; }
 	void SetAlternate(bool value) { if (alternate != value) { alternate = value; pendingReset = true; } }
 	bool IsAlternate() { return alternate; }
 	void Update(const ::Vector2* anchors, int count) {

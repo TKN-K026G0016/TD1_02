@@ -7,6 +7,7 @@
 #include "BossVisualEffect.h"
 #include "BossStage1Tuning.h"
 #include "BossBattleSettings.h"
+#include "PeelEditorSettings.h"
 #include "PortalArena.h"
 
 #include "Tool.h"
@@ -57,24 +58,23 @@ enum class BossState {
 	Stage2Special,
 	TackleHorizonForm2,
 	TackleVerticalForm2,
-	BreakCoaster,
 
 };
 
 //ボスの攻撃種類
 enum class BossAttack {
-	Press, 
-	Shot, 
-	Rush, 
-	Top, 
+	Press,
+	Shot,
+	Rush,
+	Top,
 	YoYo,
 
 	TackleHorizonForm2,
 	TackleVerticalForm2,
-	BreakCoaster,
 
 	None
 };
+
 
 #pragma region Form2
 
@@ -97,6 +97,7 @@ enum class TackleForm2Side {
 };
 
 #pragma endregion
+
 
 class Boss {
 public:
@@ -130,8 +131,8 @@ public:
 		if (IsDefeated()) return; // 撃破済み状態を数値変更だけで復活させない
 		hp_ = value < 1 ? 1 : (value > GetMaxHp() ? GetMaxHp() : value);
 	}
-	int GetArmorPlates() const { return armorPlates_; }
-	int GetMaxArmorPlates() const { return BossStage1::kArmorPlates - 1; }
+	int GetArmorPlates() const { int n = armorPlates_ + CustomRemaining();for (bool a : accessoryAttached_)if (a)++n;return n; }
+	int GetMaxArmorPlates() const { return initialScrewCount_; }
 
 	//bool IsCoreExposed() const { /*return armorPlates_ == 0 && AllAccessoriesRemoved();*/ return false; }
 
@@ -169,6 +170,10 @@ public:
 	bool IsAccessoryGripEnabled(int index) const;
 	bool TryPeelAccessory(int index); // ジェット4個・パイプを引き剥がす。目は破壊不可
 	bool AllAccessoriesRemoved() const;
+	bool CustomScrewAlive(int target) const { return PeelEditor::CustomTarget(target) && customScrews_[target - PeelEditor::kCustomFirst] && !IsDefeated(); }
+	bool TryPeelCustom(int target);
+	int CustomRemaining() const { int n = 0;for (bool a : customScrews_)if (a)++n;return n; }
+	void SyncCustomScrews(PortalArena& arena, bool offscreen) const;
 	// プレイヤーがJでフックを引いている最中、板をたわませる
 	void SetArmorStrain(int plate, float progress);
 	bool TryPeelArmor(int plate); // ポイントを狙って触手で引いた時だけ外装を剥がす
@@ -234,18 +239,19 @@ public:
 
 #pragma region 関数: Form2
 
-
 	bool IsCoasterStage() const { return coasterStage_; }
 	void StartCoasterStage();
-	bool GetIsCoasterBroken(void) const;
 
 	// ステージ2専用: 1=大型ミサイル、2=8の字カッター。予兆→攻撃→離脱を共有。
 	int GetStage2SpecialMode() const { return state_ == BossState::Stage2Special ? stage2SpecialMode_ : 0; }
 	int GetStage2SpecialFrame() const { return stateFrame_; }
 
+
+
 	HoveringSide GetNowHoveringSide(void) const;
 	TackleForm2Side GetTackleForm2Side(void) const;
 	Vector2* GetTackleForm2StartPos(void) const;
+
 
 #pragma endregion
 
@@ -292,6 +298,8 @@ private:
 	float armorFallVelocity_ = 0.0f;
 
 	bool wakeBlastPending_ = false; // 1フレームのみtrue
+	bool customScrews_[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
+	int initialScrewCount_ = 0;
 	int armorPlates_ = BossStage1::kArmorPlates - 1;
 	int armorStrainPlate_ = -1; // 張力がかかっている板
 	float armorStrain_ = 0.0f;   // 0～1。既存BOXの角度だけ変える
@@ -402,7 +410,6 @@ private:
 	void WarpToTackleStartPos();
 	void TackleHorzonForm2();
 	void TackleVerticalForm2();
-	void BreakCoaster();
 	void UpdateStage2Special();
 
 #pragma endregion

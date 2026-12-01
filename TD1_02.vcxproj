@@ -301,8 +301,11 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="PortalPlayer.h" />
     <ClInclude Include="PortalArena.h" />
     <ClInclude Include="PortalTentacle.h" />
+    <ClInclude Include="RenderCamera.h" />
+    <ClInclude Include="RenderCameraDraw.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="Scene_Manager.h" />
+    <ClInclude Include="ScrewManagementEditor.h" />
     <ClInclude Include="Se.h" />
     <ClInclude Include="Stage.h" />
     <ClInclude Include="Stage1.h" />
