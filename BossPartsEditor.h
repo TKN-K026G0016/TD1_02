@@ -279,7 +279,7 @@ namespace BossPartsEditor {
     }
     // 可視状態を呼び出し元が返す。装甲・付属品の破壊状態と表示を一致させる。
     template<class IsLinkedVisible>
-    inline void DrawWorld(int form, float screenX, float screenY, float cameraZoom, bool flipX, float angle, IsLinkedVisible isVisible) {
+    inline void DrawWorld(int form, Vector2 worldCenter, bool flipX, IsLinkedVisible isVisible, float angle = 0.f, float groupAngle = 0.f) {
         if (!Active(form)) return;
         const auto& parts = profiles[form].parts;
         // 小数十個だけの描画順ソート。毎フレームのヒープ確保なし。
@@ -290,11 +290,12 @@ namespace BossPartsEditor {
         std::stable_sort(
             order.begin(),
             order.begin() + count,
-            [&parts](int a, int b) {
-                return parts[a].layer < parts[b].layer;
+            [&parts](int a, int b)
+ {
+     return parts[a].layer < parts[b].layer;
             }
         );
-        for (int i = 0;i < count;++i) {
+        for (int i = 0; i < count; ++i) {
             const Part& p = parts[order[i]];
             const int index = order[i];
             const bool basePart = p.name == "本体" || p.name == "目" || p.name == "Body" || p.name == "Eye" || p.name == "戦闘機本体";
@@ -305,17 +306,19 @@ namespace BossPartsEditor {
             const bool shown = p.link < 0 || isVisible(p.link);
             if (shown) {
                 breaking[index] = false;
-                DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, angle);
-                if (RenderCamera::Visible())DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, 0.f, groupAngle);
-            }
-            else {
+                if (RenderCamera::Visible()) {
+                    DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, angle, groupAngle);
+                }
+            } else {
                 if (wasVisible[index] && p.clips[3].enabled) {
                     breaking[index] = true; breakTime[index] = 0.f;
                     breakX[index] = screenX; breakY[index] = screenY;
                 }
                 if (breaking[index] && breakTime[index] < .65f) {
                     const float t = breakTime[index];
-                    if (RenderCamera::Visible())DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t, groupAngle);
+                    if (RenderCamera::Visible()) {
+                        DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t, groupAngle);
+                    }
                 }
             }
             wasVisible[index] = shown;

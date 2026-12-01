@@ -294,13 +294,12 @@ void Boss::Draw(const PortalArena& arena) const {
 			state_ == BossState::Toy || state_ == BossState::Stage2Special ||
 			state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2;
 		BossPartsEditor::SetMode(stunned ? 2 : attacking ? 1 : 0);
-		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, float(point.x), float(point.y),
-			GetCameraZoom(), flip, angle, [&](int link)
- {
-	 if (link >= 0 && link <= 3) return IsArmorAttached(link);
-	 if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
-	 return true;
-			});
+		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, position_, flip, [&](int link)
+			{
+				if (link >= 0 && link <= 3) return IsArmorAttached(link);
+				if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
+				return true;
+			}, angle);
 	} 
 
 	else if (coasterStage_ && AssetEditor::Handle(AssetEditor::BossForm2) >= 0) {
