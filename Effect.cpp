@@ -195,11 +195,11 @@ static FinishRushBackgroundEffect finishRushBackgroundEffect;
 
 #pragma endregion
 
-#pragma region PieceEffect
+#pragma region Data: PieceEffect
 
 struct DataPieceEffect {
 	int firstSpeed[2] = { 1, 20 };
-	float gravityScale = 1.0f;
+	float gravityScale = 0.8f;
 
 	//rotateSpeed
 	float rotateSpeed = ToFloat(M_PI) / 12.0f;
@@ -275,6 +275,10 @@ static void InitFinishRushBackgroundEffect(void);
 static void UpdateFinishRushBackgroundEffect(void);
 static void DrawFinishRushBackgroundEffect(void);
 
+static void InitPieceEffect(void);
+static void UpdatePieceEffect(void);
+static void DrawPieceEffect(void);
+
 static void InitHitStop(void);
 static void UpdateHitStop(void);
 
@@ -296,6 +300,8 @@ void InitEffect(void) {
 	InitFinishRushScreenEffect();
 	InitFinishRushBackgroundEffect();
 
+	InitPieceEffect();
+
 	InitHitStop();
 }
 
@@ -309,6 +315,8 @@ void UpdateEffect(void) {
 
 	UpdateFinishRushScreenEffect();
 	UpdateFinishRushBackgroundEffect();
+
+	UpdatePieceEffect();
 	UpdateHitStop();
 }
 
@@ -327,6 +335,7 @@ void DrawEffectAsObj(void) {
 	DrawCircleEffectAsObj();
 
 	DrawAnimEffectAsObj();
+	DrawPieceEffect();
 }
 
 void DrawEffectAsUI(void) {
@@ -1162,12 +1171,146 @@ static void InitPieceEffect(void) {
 	dataPieceEffect.texture[0] = GetTexture(TextureType::PartsPieceL);
 	dataPieceEffect.texture[1] = GetTexture(TextureType::PartsPieceM);
 	dataPieceEffect.texture[2] = GetTexture(TextureType::PartsPieceS);
+
+	pieceEffects.clear();
 }
 
 static void UpdatePieceEffect(void) {
+	for (std::size_t i = 0; i < pieceEffects.size();) {
 
+		pieceEffects[i].Update();
+
+		if (!pieceEffects[i].GetIsShoot()) {
+			pieceEffects.erase(pieceEffects.begin() + i);
+
+			continue;
+		}
+
+		i++;
+	}
+}
+
+static void DrawPieceEffect(void) {
+	for (std::size_t i = 0; i < pieceEffects.size();) {
+		pieceEffects[i].Draw();
+
+		i++;
+	}
+}
+
+/// <summary>
+/// PieceEffectの生成処理
+/// </summary>
+/// <param name="pos">生成座標</param>
+/// <param name="color">色</param>
+/// <param name="typePiece">破片の種類</param>
+/// <param name="typeDraw">表示タイプ</param>
+void CreatePieceEffect(Vector2 pos, unsigned int color, TypePieceEffect typePiece, TypeDrawEffect typeDraw) {
+	pieceEffects.push_back(PieceEffect(pos, typePiece, color, typeDraw));
+}
+
+#pragma region 関数: PieceEffectクラス
+
+PieceEffect::PieceEffect(Vector2 pos, TypePieceEffect typePiece, unsigned int color, TypeDrawEffect typeDraw) {
+	isShoot_ = true;
+
+	pos_ = pos;
+	typePiece_ = typePiece;
+	color_ = color;
+	typeDraw_ = typeDraw;
+
+	//ランダムな方向設定
+	float randomTheta = ToFloat(GetRand(45, 135)) * ToFloat(M_PI) / 180.0f;
+
+	float randomSpeed =
+		ToFloat(GetRand(
+			dataPieceEffect.firstSpeed[0],
+			dataPieceEffect.firstSpeed[1]));
+
+	velocity_.x = cosf(randomTheta) * randomSpeed;
+	velocity_.y = sinf(randomTheta) * randomSpeed;
+
+}
+
+void PieceEffect::Update(void) {
+
+	//重力による低下処理
+	velocity_.y -= dataPieceEffect.gravityScale;
+	
+	pos_.x += velocity_.x;
+	pos_.y += velocity_.y;
+
+	rotateTheta_ += dataPieceEffect.rotateSpeed;
+
+#pragma region 自壊処理
+
+	breakTimer_.CountUp();
+	if (breakTimer_.IsReady()) {
+		breakTimer_.Reset();
+		isShoot_ = false;
+	}
+
+#pragma endregion
+}
+
+void PieceEffect::Draw(void) {
+	Texture texture = dataPieceEffect.texture[ToInt(typePiece_)];
+	texture.color = color_;
+
+	Vector2 size = dataPieceEffect.size[ToInt(typePiece_)];
+
+	DrawTextureAsObj(texture, pos_, size, rotateTheta_, 0.0f);
+}
+
+bool PieceEffect::GetIsShoot(void) const {
+	return isShoot_;
 }
 
 #pragma endregion
 
+#pragma endregion
 
+#pragma region 関数: HitStopEffect
+
+static void InitHitStop(void) {
+	hitStopEffect.isHitStop = false;
+	hitStopEffect.time = 0;
+	hitStopEffect.count = 0;
+}
+
+static void UpdateHitStop(void) {
+	if (!hitStopEffect.isHitStop) return;
+
+	hitStopEffect.count++;
+	if (hitStopEffect.count >= hitStopEffect.time) {
+		hitStopEffect.time = 0;
+		hitStopEffect.count = 0;
+		hitStopEffect.isHitStop = false;
+	}
+
+}
+
+/// <summary>
+/// ヒットストップ発生処理
+/// </summary>
+/// <param name="time">持続時間</param>
+void TriggerHitStopEffect(int time) {
+	hitStopEffect.isHitStop = true;
+
+	if (time <= 0) {
+		time = hitStopEffect.basicTime;
+	}
+
+	hitStopEffect.time = time;
+	hitStopEffect.count = 0;
+}
+
+/// <summary>
+/// HitStop状態化の確認処理
+/// </summary>
+/// <returns>hitStopEffect.isHitStop</returns>
+bool GetIsHitStop(void) {
+	return hitStopEffect.isHitStop;
+}
+
+#pragma endregion

@@ -221,7 +221,7 @@ enum class TypePieceEffect {
 
 class PieceEffect {
 public:
-	PieceEffect(Vector2 pos, Texture texture, Vector2 size, unsigned int color, TypeDrawEffect typeDraw);
+	PieceEffect(Vector2 pos, TypePieceEffect typePiece, unsigned int color, TypeDrawEffect typeDraw);
 
 	void Update(void);
 	void Draw(void);
@@ -230,15 +230,16 @@ public:
 
 private:
 	Vector2 pos_ = {};
-	//Vector2 size_ = {};
-	//Texture texture_ = {};
+	TypePieceEffect typePiece_ = TypePieceEffect::L;
 
 	bool isShoot_ = false;
 
 	TypeDrawEffect typeDraw_ = TypeDrawEffect::Obj;
 
-	Vector2 velocity = {};
-	float rotateTheta = 0.0f;
+	Vector2 velocity_ = {};
+	float rotateTheta_ = 0.0f;
+
+	Timer breakTimer_{ 100 };
 
 	unsigned int color_ = {};
 };
@@ -265,5 +266,7 @@ void CreateFinishRushHitEffect(Vector2 pos, TypeDrawEffect typeDraw);
 
 void TriggerFinishRushScreenEffect(bool enable);
 
+
+void CreatePieceEffect(Vector2 pos, unsigned int color, TypePieceEffect typePiece, TypeDrawEffect typeDraw);
 void TriggerHitStopEffect(int time);
 bool GetIsHitStop(void);
