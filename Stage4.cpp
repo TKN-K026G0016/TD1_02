@@ -16,16 +16,22 @@ namespace {
     constexpr float W = 2500.0f, H = 1080.0f, Floor = 64.0f;
 
     constexpr float AimSpeed = 0.045f, BulletSpeed = 19.0f, CutterSpeed = 13.0f;
-    constexpr int AttackInterval = 300, NapalmCount = 5, NapalmStep = 22;
+    constexpr int NapalmCount = 5, NapalmStep = 22;
+    constexpr int NapalmStart = 75, NapalmBlast = 18, NapalmEnd = 80;
+    constexpr float NapalmHalfWidth = 122.5f, FlameHeight = 80.0f;
+    constexpr float PlayerRadius = 24.0f;
+    // 攻撃の間隔は攻撃終了後の休憩フレームで管理する。
+    int restFrames = 65;
     constexpr Vector2 body = { 1740,515 }, eye = { 1740,520 };
     constexpr std::array<Vector2, 4> defaultPartPos = { {{1300,850},{1100,490},{2200,780},{2200,320}} };
     std::array<Vector2, 4> partPos = defaultPartPos;
     constexpr std::array<Vector2, 8> gpPos = { {{150,400},{450,750},{800,500},{1050,980},{1450,980},{1850,1000},{2300,960},{2400,550}} };
-    struct Shot { Vector2 p{}, v{}; int life = 0; bool cutter = false; };
+    struct Shot { Vector2 p{}, v{}; int life = 0; bool cutter = false; int owner = -1; };
     struct State {
         Vector2 p = { 420,128 }, aim = { 420,128 }, locked = {};
         std::array<int, 4> parts = { {1,1,1,1} }; std::array<bool, 8> gp = { {true,true,true,true,true,true,true,true} };
         std::array<Shot, 96> shots{}; int bossHp = 100, frame = 0, attack = -1, age = 0, next = 0, removed = -1, coreCooldown = 0, repair = -1;
+        int rest = 90, repairWait = 0, repairAge = 0;
         bool cleared = false;
 
     };
@@ -45,10 +51,78 @@ namespace {
     void line(Vector2 a, Vector2 b, unsigned int c) { Novice::DrawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), c); }
     void circle(Vector2 p, float r, unsigned int c, bool fill = true) { Novice::DrawEllipse(sx(p.x), sy(p.y), sc(r), sc(r), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
     void box(Vector2 p, float w, float h, unsigned int c, bool fill = true) { Novice::DrawBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
-    void damage(int n) { if (GameHudEditor::UsesHp()) arena.GetPlayer().TakeDamage(n, s.aim); }
-    void spawn(Vector2 p, Vector2 v, bool cutter) { for (auto& b : s.shots)if (!b.life) { b = { p,v,cutter ? 480 : 180,cutter };return; } }
+    bool damage(int n, Vector2 source) {
+        if (!GameHudEditor::UsesHp()) return false;
+        if (!arena.GetPlayer().TakeDamage(n, source)) return false;
+        // 共通サンプル側の触手も解除して、被弾時に接続が残らないようにする。
+        ExactPlayerBattle::RequestReleaseAllGrips();
+        return true;
+    }
+    void spawn(Vector2 p, Vector2 v, bool cutter) {
+        if (cutter) { p.x = clamp(p.x, 34, W - 34); p.y = clamp(p.y, Floor + 34, H - 34); }
+        for (auto& b : s.shots)if (!b.life) { b = { p,v,cutter ? 480 : 180,cutter,cutter ? 2 : 1 };return; }
+    }
     float napalmX(int i) { return clamp(s.locked.x - 400, 125, 1375) + 250.0f * i; }
     int remaining() { int n = 0;for (int hp : s.parts)if (hp > 0)++n;return n; }
+    bool canRemoveGrip() { return std::count(s.gp.begin(), s.gp.end(), true) > 3; }
+    bool usableAttack(int i) { return s.parts[i] > 0 && (i != 3 || canRemoveGrip()); }
+    void endAttack() { s.attack = -1; s.age = 0; s.removed = -1; s.rest = restFrames; }
+    void stopPart(int i) {
+        if (s.attack == i) endAttack();
+        for (auto& b : s.shots) if (b.owner == i) b.life = 0;
+        if (i == 3 || s.repair == i + 1) { s.repair = -1; s.repairAge = 0; }
+    }
+    // 前フレームからの移動線分も調べ、高速弾がプレイヤーをすり抜けないようにする。
+    bool hitSegment(Vector2 a, Vector2 b, float radius) {
+        const Vector2 d = sub(b, a), toward = sub(s.p, a);
+        const float t = clamp((toward.x * d.x + toward.y * d.y) / (d.x * d.x + d.y * d.y + 0.0001f), 0, 1);
+        return len(sub(s.p, { a.x + d.x * t, a.y + d.y * t })) <= radius + PlayerRadius;
+    }
+    void updateShots() {
+        for (auto& b : s.shots) {
+            if (b.life <= 0) continue;
+            --b.life;
+            const Vector2 previous = b.p;
+            b.p.x += b.v.x; b.p.y += b.v.y;
+            if (b.cutter) {
+                // 余った移動距離まで反射し、壁際で止まらないようにする。
+                constexpr float r = 34;
+                if (b.p.x < r) { b.p.x = 2 * r - b.p.x; b.v.x = -b.v.x; }
+                else if (b.p.x > W - r) { b.p.x = 2 * (W - r) - b.p.x; b.v.x = -b.v.x; }
+                if (b.p.y < Floor + r) { b.p.y = 2 * (Floor + r) - b.p.y; b.v.y = -b.v.y; }
+                else if (b.p.y > H - r) { b.p.y = 2 * (H - r) - b.p.y; b.v.y = -b.v.y; }
+            }
+            if (b.life && hitSegment(previous, b.p, b.cutter ? 34.0f : 10.0f)) {
+                damage(b.cutter ? 20 : 8, b.p);
+                if (!b.cutter) b.life = 0;
+            }
+            if (!b.cutter && (b.p.x < 0 || b.p.x > W || b.p.y < Floor || b.p.y > H)) b.life = 0;
+        }
+    }
+    void updateRepair() {
+        if (s.repairWait > 0) --s.repairWait;
+        const auto& cfg = BossCombatEditor::values;
+        if (!cfg.repairEnabled || s.parts[3] <= 0) { s.repair = -1; return; }
+        if (s.attack >= 0) return;
+        if (s.repair < 0 && s.repairWait == 0) {
+            float best = 0.0f;
+            for (int id = 1; id <= 4; ++id) {
+                if (!s.parts[id - 1]) continue;
+                const float loosen = arena.GetPartLoosen(id);
+                if (loosen >= cfg.repairThreshold && loosen > best) { best = loosen; s.repair = id; }
+            }
+            if (s.repair >= 0) s.repairAge = 0;
+        }
+        if (s.repair >= 0) {
+            // 最初の30Fは予兆。巻き直し中は別の攻撃を開始しない。
+            ++s.repairAge;
+            if (s.repairAge > 30) arena.TightenScrew(s.repair, cfg.repairPerFrame);
+            if (!arena.ScrewExists(s.repair) || arena.GetPartLoosen(s.repair) <= 0.0f ||
+                s.repairAge >= 30 + cfg.repairDuration) {
+                s.repair = -1; s.repairAge = 0; s.repairWait = cfg.repairCooldown;
+            }
+        }
+    }
 }
 // 共通のネジID: 1～4をForm4の4部位へ割り当てる。0と9は破壊不可。
 static void SyncTargets() {
@@ -72,9 +146,9 @@ void Stage4::Update() {
     editorKey = pressed;
     if (editorOpen)return;
 #endif
+    if (s.cleared) return;
     SyncTargets();
     if (arena.Update()) { Init();return; }
-    if (s.cleared)return;
     auto& player = arena.GetPlayer();s.p = player.GetPosition();
     SetLargeArenaCamera(true, s.p.x, s.p.y);
     ++s.frame; if (s.coreCooldown > 0)--s.coreCooldown;
@@ -83,33 +157,85 @@ void Stage4::Update() {
     const int peel = player.ConsumeArmorPeelRequest();
     if (peel >= 1 && peel <= 4 && s.parts[peel - 1] > 0) {
         s.parts[peel - 1] = 0;arena.NotifyArmorPeeled(peel);player.OnArmorPeeled();
-        if (s.attack == peel - 1)s.attack = -1;
-        if (peel == 4)s.repair = -1;
+        stopPart(peel - 1);
         SyncTargets();
     }
     // 全部位を外した後、共通触手で目に接続してコアへダメージ。
     const auto snap = ExactPlayerBattle::GetSnapshot();
-    if (remaining() == 0 && s.coreCooldown == 0 && (snap.handGripIndex[0] == 17 || snap.handGripIndex[1] == 17 || player.HitTestEnemy(eye, 65.0f) != PortalAttackKind::None)) {
+    constexpr int coreIndex = 8 + BossBattleSettings::kArmorHooks + PortalArena::kExtraBossPoints - 1;
+    if (remaining() == 0 && s.coreCooldown == 0 && (snap.handGripIndex[0] == coreIndex || snap.handGripIndex[1] == coreIndex || player.HitTestEnemy(eye, 65.0f) != PortalAttackKind::None)) {
         s.bossHp = (std::max)(0, s.bossHp - 10);s.coreCooldown = 30;s.cleared = s.bossHp == 0;
     }
-    if (s.cleared)return;
+    if (s.cleared) {
+        endAttack(); s.repair = -1;
+        for (auto& b : s.shots) b.life = 0;
+        return;
+    }
     if (!GameHudEditor::UsesHp())player.SetCurrentHpForEditor(player.GetMaxHp());
     if (player.IsDefeated() || GameHudEditor::IsTimeUp()) { ChangeScene(Scene::GameOver);return; }
     // 攻撃用の内部目標座標。常時照準・レーザーは表示しない。
     s.aim.x += (s.p.x - s.aim.x) * AimSpeed;s.aim.y += (s.p.y - s.aim.y) * AimSpeed;
-    if (s.attack < 0 && s.frame % AttackInterval == 1 && remaining()>0) { for (int j = 0;j < 4;++j) { int i = (s.next + j) % 4;if (s.parts[i] > 0) { s.attack = i;s.next = (i + 1) % 4;s.age = 0;s.locked = s.aim;s.removed = -1;break; } } }
+    updateRepair();
+    if (s.attack < 0 && s.repair < 0 && remaining() > 0) {
+        if (s.rest > 0) --s.rest;
+        else for (int j = 0; j < 4; ++j) {
+            const int i = (s.next + j) % 4;
+            if (!usableAttack(i)) continue;
+            s.attack = i; s.next = (i + 1) % 4; s.age = 0; s.locked = s.aim; s.removed = -1;
+            if (i == 3) {
+                float best = 1e9f;
+                for (int k = 0;k < 8;++k) if (s.gp[k]) {
+                    const float d = len(sub(gpPos[k], s.p));
+                    if (d < best) { best = d; s.removed = k; }
+                }
+            }
+            break;
+        }
+    }
     if (s.attack >= 0) {
         ++s.age;
-        if (s.attack == 0) { for (int i = 0;i < NapalmCount;++i) { int t = s.age - 75 - i * NapalmStep;if (t >= 0 && t < 18 && std::fabs(s.p.x - napalmX(i)) < 125)damage(15); else if (t >= 18 && t < 80 && s.p.y < Floor + 90.0f && std::fabs(s.p.x - napalmX(i)) < 115.0f && t % 20 == 0)damage(5); }if (s.age > 155 + (NapalmCount - 1) * NapalmStep)s.attack = -1; }
-        else if (s.attack == 1) { if (s.age >= 45 && s.age < 210 && s.age % 6 == 0 && (s.age - 45) % 55 < 36) { Vector2 u = unit(sub(s.aim, partPos[1]));spawn(partPos[1], { u.x * BulletSpeed,u.y * BulletSpeed }, false); }if (s.age >= 210)s.attack = -1; }
-        else if (s.attack == 2) { if (s.age == 45 || s.age == 80 || (remaining() <= 2 && s.age == 115)) { Vector2 d = sub(s.aim, partPos[2]);float v = CutterSpeed * 0.70710678f;spawn(partPos[2], { d.x < 0 ? -v : v,(s.age == 80 ? d.y >= 0 : d.y < 0) ? -v : v }, true); }if (s.age > 125)s.attack = -1; }
-        else if (s.attack == 3) { if (s.age == 1) { float best = 1e9f;for (int i = 0;i < 8;++i)if (s.gp[i]) { float d = len(sub(gpPos[i], s.aim));if (d < best) { best = d;s.removed = i; } } }if (s.age == 75 && s.removed >= 0 && std::count(s.gp.begin(), s.gp.end(), true) > 3) { s.gp[s.removed] = false;arena.RemoveForm4Grip(s.removed); }if (s.age > 95)s.attack = -1; }
+        switch (s.attack) {
+        case 0: // ナパーム：固定した落下地点を順番に攻撃し、床に炎が残る。
+            for (int i = 0;i < NapalmCount;++i) {
+                const int t = s.age - NapalmStart - i * NapalmStep;
+                const float x = napalmX(i), dx = std::fabs(s.p.x - x);
+                if (t >= 0 && t < NapalmBlast && dx < NapalmHalfWidth + PlayerRadius)
+                    damage(15, { x,s.p.y });
+                else if (t >= NapalmBlast && t < NapalmEnd && dx < 115 + PlayerRadius &&
+                    s.p.y - PlayerRadius < Floor + FlameHeight) damage(5, { x,Floor });
+            }
+            if (s.age >= NapalmStart + (NapalmCount - 1) * NapalmStep + NapalmEnd) endAttack();
+            break;
+        case 1: // 連射：予兆で照準を固定し、3回の連射ごとに狙い直す。
+            if (s.age >= 45 && s.age < 210) {
+                const int burst = (s.age - 45) % 55;
+                if (burst == 0) s.locked = s.aim;
+                if (burst < 36 && burst % 6 == 0) {
+                    const Vector2 u = unit(sub(s.locked, partPos[1]));
+                    spawn(partPos[1], { u.x * BulletSpeed,u.y * BulletSpeed }, false);
+                }
+            }
+            if (s.age >= 210) endAttack();
+            break;
+        case 2: // 反射カッター：斜めに2発、残り2部位以下なら3発。
+            if (s.age == 45 || s.age == 80 || (remaining() <= 2 && s.age == 115)) {
+                const Vector2 d = sub(s.locked, partPos[2]);
+                const float v = CutterSpeed * 0.70710678f;
+                const float vy = d.y < 0 ? -v : v;
+                spawn(partPos[2], { d.x < 0 ? -v : v,s.age == 80 ? -vy : vy }, true);
+            }
+            if (s.age > 125) endAttack();
+            break;
+        case 3: // GP引き抜き：予兆中に別のGPへ逃げる。最低3点は残す。
+            if (s.age == 75 && s.removed >= 0 && canRemoveGrip()) {
+                s.gp[s.removed] = false;
+                arena.RemoveForm4Grip(s.removed);
+            }
+            if (s.age >= 95) endAttack();
+            break;
+        }
     }
-    if (s.parts[3] > 0 && s.attack < 0 && BossCombatEditor::values.repairEnabled) {
-        if (s.frame % 360 == 240) { float loose = 0.0f;int id = arena.MostLooseScrew(&loose);if (id >= 1 && id <= 4 && loose >= BossCombatEditor::values.repairThreshold)s.repair = id; }
-        if (s.repair >= 0) { arena.TightenScrew(s.repair, BossCombatEditor::values.repairPerFrame);if (arena.GetPartLoosen(s.repair) <= 0.0f || !arena.ScrewExists(s.repair))s.repair = -1; }
-    }
-    for (auto& b : s.shots)if (b.life > 0) { --b.life;b.p.x += b.v.x;b.p.y += b.v.y;if (b.cutter) { constexpr float r = 34;if (b.p.x<r || b.p.x>W - r) { b.p.x = clamp(b.p.x, r, W - r);b.v.x = -b.v.x; }if (b.p.y<Floor + r || b.p.y>H - r) { b.p.y = clamp(b.p.y, Floor + r, H - r);b.v.y = -b.v.y; } } else if (b.p.x<0 || b.p.x>W || b.p.y<Floor || b.p.y>H)b.life = 0;if (b.life && len(sub(b.p, s.p)) < (b.cutter ? 58 : 34)) { damage(b.cutter ? 20 : 8);if (!b.cutter)b.life = 0; } }
+    updateShots();
 }
 void Stage4::Draw() {
     Novice::DrawBox(0, 0, 1280, 720, 0, 0x182333FF, kFillModeSolid);
@@ -121,15 +247,23 @@ void Stage4::Draw() {
     if (!remaining())circle(eye, 65, 0xFF7055FF, false);
     // 常時照準は描画しない。攻撃固有の予兆だけを表示する。
     if (s.attack == 0)for (int i = 0;i < NapalmCount;++i) {
-        const int t = s.age - 75 - i * NapalmStep; const float x = napalmX(i);
-        if (t < 0) { box({ x,Floor + 5.0f }, 245.0f, 10.0f, 0xF4C85AFF);box({ x,(H + Floor) / 2 }, 245.0f, H - Floor, 0xF4C85A66, false); }
-        else if (t < 18) { box({ x,(H + Floor) / 2 }, 245.0f, H - Floor, 0xFF6335A0);box({ x,(H + Floor) / 2 }, 95.0f, H - Floor, 0xFFE2A5C0); }
-        else if (t < 80) { for (int j = 0;j < 7;++j) { float h = 35.0f + 25.0f * std::fabs(std::sin(static_cast<float>(s.frame) * 0.18f + static_cast<float>(j)));box({ x - 105.0f + 35.0f * static_cast<float>(j),Floor + h / 2 }, 30.0f, h, 0xFF8035A0); } }
+        const int t = s.age - NapalmStart - i * NapalmStep; const float x = napalmX(i);
+        if (t < 0) { box({ x,Floor + 5.0f }, NapalmHalfWidth * 2.0f, 10.0f, 0xF4C85AFF);box({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xF4C85A66, false); }
+        else if (t < NapalmBlast) {
+            box({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xFF6335A0);box({ x,(H + Floor) / 2 }, 95.0f, H - Floor, 0xFFE2A5C0);
+            const float flashY = H - (H - Floor) * static_cast<float>(t) / NapalmBlast;
+            circle({ x,flashY }, 42.0f, 0xFFF3C8FF);
+        }
+        else if (t < NapalmEnd) { for (int j = 0;j < 7;++j) { float h = 60.0f + 20.0f * std::fabs(std::sin(static_cast<float>(s.frame) * 0.18f + static_cast<float>(j)));box({ x - 105.0f + 35.0f * static_cast<float>(j),Floor + h / 2 }, 30.0f, h, 0xFF8035A0); } }
     }
-    if (s.attack == 1) { const Vector2 p = partPos[1];if (s.age < 45)circle(p, 20.0f + static_cast<float>(s.age) * 0.7f, 0xFFCB65FF, false);else if (s.age % 6 < 2 && (s.age - 45) % 55 < 36) { circle(p, 38.0f, 0xFFB54AFF);circle(p, 18.0f, 0xFFF1B0FF); } }
+    if (s.attack == 1) { const Vector2 p = partPos[1];if (s.age < 45)circle(p, 20.0f + static_cast<float>(s.age) * 0.7f, 0xFFCB65FF, false);else if ((s.age - 45) % 55 % 6 < 2 && (s.age - 45) % 55 < 36) { circle(p, 38.0f, 0xFFB54AFF);circle(p, 18.0f, 0xFFF1B0FF); } }
     if (s.attack == 2 && s.age < 45)circle(partPos[2], 25.0f + static_cast<float>(s.age), 0xD8E5F0FF, false);
     if (s.attack == 3 && s.removed >= 0 && s.age < 95) {
         const Vector2 a = partPos[3], target = gpPos[s.removed];
+        if (s.age < 75) {
+            circle(target, 45.0f + 8.0f * std::sin(s.age * 0.2f), 0xFF6666FF, false);
+            circle(target, 55.0f, 0xFFCC66FF, false);
+        }
         const float reach = s.age < 45 ? clamp(static_cast<float>(s.age) / 45.0f, 0.0f, 1.0f) : (s.age < 75 ? 1.0f : clamp(1.0f - static_cast<float>(s.age - 75) / 20.0f, 0.0f, 1.0f));
         const Vector2 tip = { a.x + (target.x - a.x) * reach,a.y + (target.y - a.y) * reach };
         for (int j = -2;j <= 2;++j) { const float offset = static_cast<float>(j) * 3.0f;line({ a.x + offset,a.y }, { tip.x + offset,tip.y }, 0xDA8EFFFF); }
@@ -141,10 +275,20 @@ void Stage4::Draw() {
         if (b.cutter) { const float a = static_cast<float>(s.frame) * 0.25f;for (int i = 0;i < 8;++i) { const float q = a + static_cast<float>(i) * 0.78539816f;line(b.p, { b.p.x + std::cos(q) * 48.0f,b.p.y + std::sin(q) * 48.0f }, 0xFFFFFFFF); } }
         else circle(b.p, 4.0f, 0xFFF4C8FF);
     }
-    if (s.repair >= 0)line(partPos[3], arena.GetScrewWorldPosition(s.repair), 0x80FF80FF);
+    if (s.repair >= 0) {
+        const Vector2 target = arena.GetScrewWorldPosition(s.repair);
+        line(partPos[3], target, s.repairAge <= 30 ? 0xFFE080AA : 0x80FF80FF);
+        circle(target, 55.0f, 0x80FF80FF, false);
+    }
     arena.DrawPlayer();
     GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, 100, remaining(), 4, false);
     Novice::ScreenPrintf(20, 190, "FORM 4 / PARTS %d/4", remaining());
+    // ボスが画面外でも次の攻撃を把握できるよう、画面固定の短い予告を表示。
+    const char* attackNames[] = { "NAPALM", "BURST", "CUTTER", "GRIP BREAK" };
+    if (s.attack >= 0) Novice::ScreenPrintf(20, 212, "%s", attackNames[s.attack]);
+    else if (s.repair >= 0) Novice::ScreenPrintf(20, 212, "REPAIR / PART %d", s.repair);
+    else if (!remaining() && !s.cleared) Novice::ScreenPrintf(20, 212, "CORE OPEN");
+    else if (!s.cleared) Novice::ScreenPrintf(20, 212, "REST");
     if (s.cleared)Novice::ScreenPrintf(550, 350, "CLEAR!");
 #ifdef USE_IMGUI
     if (editorOpen) {
@@ -154,6 +298,14 @@ void Stage4::Draw() {
             if (ImGui::CollapsingHeader("ネジ張力")) {
                 ImGui::DragFloat("必要張力", &BossCombatEditor::values.requiredTensionFull, 1.0f, 1.0f, 2000.0f);
                 ImGui::DragFloat("緩んだ必要張力", &BossCombatEditor::values.requiredTensionLoose, 1.0f, 1.0f, 2000.0f);
+            }
+            if (ImGui::CollapsingHeader("ステージ4 攻撃調整", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::SliderInt("攻撃後の休憩(F)", &restFrames, 20, 300);
+                ImGui::Checkbox("ネジ巻き直し", &BossCombatEditor::values.repairEnabled);
+                ImGui::SliderFloat("巻き直し開始割合", &BossCombatEditor::values.repairThreshold, 0.05f, 1.0f);
+                ImGui::SliderInt("巻き直し時間(F)", &BossCombatEditor::values.repairDuration, 30, 600);
+                ImGui::SliderInt("巻き直し間隔(F)", &BossCombatEditor::values.repairCooldown, 0, 1800);
+                ImGui::SliderFloat("1Fの巻き直し量", &BossCombatEditor::values.repairPerFrame, 0.0001f, 0.05f, "%.4f");
             }
             if (ImGui::CollapsingHeader("HUD"))GameHudEditor::DrawPanel();
         }ImGui::End();

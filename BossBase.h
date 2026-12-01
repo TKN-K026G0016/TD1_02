@@ -139,7 +139,6 @@ public:
 	// 本体1点は移動用（破壊不可）。プロペラ3点だけを剥がせる。
 	bool IsArmorAttached(int plate) const;
 	Vector2 GetArmorGripPoint(int plate) const;
-	// ジェット4・パイプ1・目1。目は最後まで外れず弱点として残る。
 	static constexpr int kAccessoryGripCount = 6;
 	Vector2 GetAccessoryGripPoint(int index) const;
 	bool IsAccessoryGripEnabled(int index) const;
