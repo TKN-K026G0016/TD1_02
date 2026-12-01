@@ -20,7 +20,7 @@ namespace CameraBackgroundTuning {
         float speeds[3] = { 0.2f, 0.5f, 1.0f }; // 遠・中・近（カメラ移動への追従率）
         float autoSpeed[3] = { 0.0f, 0.0f, 0.0f }; // px/frame
     };
-    inline Settings stages[2]{};
+    inline Settings stages[4] = { Settings{},Settings{},Settings{},Settings{false,0.15f} };
     inline int stageIndex = 0;
     inline float backgroundTime = 0.0f;
     inline float cameraX = 640.0f, cameraY = 360.0f;
@@ -29,7 +29,7 @@ namespace CameraBackgroundTuning {
     inline Settings& Current() { return stages[stageIndex]; }
     inline float Clamp(float n, float a, float b) { return (std::max)(a, (std::min)(b, n)); }
     inline void SelectStage(int stage) {
-        const int index = stage == 2 ? 1 : 0;
+        const int index = (std::max)(0, (std::min)(3, stage - 1));
         if (index != stageIndex) {
             stageIndex = index;
             cameraX = 640.0f; cameraY = 360.0f;
@@ -41,7 +41,7 @@ namespace CameraBackgroundTuning {
     inline void Tick() { backgroundTime += 1.0f; if (backgroundTime > 100000.0f) backgroundTime = 0.0f; }
     inline bool Save(const char* file) {
         FILE* fp = nullptr; if (fopen_s(&fp, file, "w") != 0 || !fp) { status = "カメラ保存失敗"; return false; }
-        std::fprintf(fp, "CAMERA_BG_V1\n");
+        std::fprintf(fp, "CAMERA_BG_V2\n");
         for (const Settings& s : stages) {
             std::fprintf(fp, "%d %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %d\n",
                 int(s.follow), s.followEase, s.zoom, s.offsetX, s.offsetY, s.minX, s.maxX, s.minY, s.maxY, int(s.parallax));
@@ -52,9 +52,12 @@ namespace CameraBackgroundTuning {
     }
     inline bool Load(const char* file) {
         FILE* fp = nullptr;if (fopen_s(&fp, file, "r") != 0 || !fp) { status = "カメラ設定なし（初期値）";return false; }
-        char tag[32]{}; Settings tmp[2]{};
-        bool ok = fscanf_s(fp, "%31s", tag, (unsigned)sizeof(tag)) == 1 && std::string(tag) == "CAMERA_BG_V1";
-        for (int i = 0;i < 2 && ok;++i) {
+        char tag[32]{}; Settings tmp[4]{};
+        bool ok = fscanf_s(fp, "%31s", tag, (unsigned)sizeof(tag)) == 1;
+        const bool old = std::string(tag) == "CAMERA_BG_V1";
+        ok = ok && (old || std::string(tag) == "CAMERA_BG_V2");
+        const int count = old ? 2 : 4;
+        for (int i = 0;i < count && ok;++i) {
             int f = 0, p = 0; Settings& s = tmp[i];
             ok = fscanf_s(fp, "%d %f %f %f %f %f %f %f %f %d",
                 &f, &s.followEase, &s.zoom, &s.offsetX, &s.offsetY, &s.minX, &s.maxX, &s.minY, &s.maxY, &p) == 10;
@@ -68,7 +71,7 @@ namespace CameraBackgroundTuning {
                 && s.speeds[k] >= 0 && s.speeds[k] <= 2 && std::fabs(s.autoSpeed[k]) <= 15;
         }
         std::fclose(fp);
-        if (ok) { for (int i = 0;i < 2;++i) stages[i] = tmp[i]; }
+        if (ok) { for (int i = 0;i < count;++i) stages[i] = tmp[i]; }
         status = ok ? "カメラ読込成功" : "カメラ設定が不正（維持）"; return ok;
     }
 #ifdef USE_IMGUI
@@ -78,6 +81,12 @@ namespace CameraBackgroundTuning {
         ImGui::TextUnformatted("変更はゲーム画面に即時反映。保存はウィンドウ上部の『まとめて保存』。");
         ImGui::Separator();
 
+        if (stageIndex == 3) {
+            ImGui::TextWrapped("ステージ4は広いアリーナ内を自動追従します。ズームと追従速度のみ変更できます。");
+            ImGui::SliderFloat("追従速度", &s.followEase, 0.01f, 1.0f, "%.2f");
+            ImGui::SliderFloat("ズーム倍率", &s.zoom, 1.0f, 2.0f, "%.2f");
+            return;
+        }
         if (ImGui::CollapsingHeader("カメラ", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::Text("実際のカメラ中心: X %.1f / Y %.1f", cameraX, cameraY);
             ImGui::Text("プレイヤー座標: X %.1f / Y %.1f", targetX, targetY);

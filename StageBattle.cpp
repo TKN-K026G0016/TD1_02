@@ -1,3 +1,4 @@
+#include "RenderCamera.h"
 // ============================================================================
 // 【このファイルの役割】StageBattle.cpp — ステージ1・2共通のボス戦処理
 // PortalArena(プレイヤー)とBoss(敵)をつなぐ。ネジ解除、ダメージ、カメラ、クリア判定、描画順を決める。
@@ -78,6 +79,8 @@ void StageBattle::Reset(StageId stage) {
 void StageBattle::LoadSettings() {
     // ボス1～4のパーツ配置を起動時に復元。画像未登録なら従来の描画を使用。
     AssetEditor::FixSettingsLocation();
+    RenderCamera::path = AssetEditor::resourceRoot + "/render_camera.txt";
+    RenderCamera::Load();
     BossPartsEditor::Initialize(AssetEditor::resourceRoot + "\\boss_parts_layout.txt");
     // 設定ファイルが無い場合は前回正常に読めた値／初期値で続行。
     // 【注目】【設定読込】エディターの設定が無い場合は既定値を使う。
@@ -119,6 +122,7 @@ static void SyncBossGripTargets(bool bossOffscreen) {
         extraBossEnabled[i] = !bossOffscreen && battleContext.boss.IsAccessoryGripEnabled(i);
     }
     battleContext.arena.SetBossExtraTargets(extraBossPoints, extraBossEnabled);
+    battleContext.boss.SyncCustomScrews(battleContext.arena, bossOffscreen);
 }
 
 void StageBattle::Update(const char* liveKeys) {
@@ -127,6 +131,7 @@ void StageBattle::Update(const char* liveKeys) {
     BossPartsEditor::TickAnimation();
     const bool f8Now = liveKeys[DIK_F8] != 0;
     if (f8Now && !battleContext.f8Prev) {
+        PeelEditor::Load();
         PlayerTuning::Load(PlayerTuningFilePath().c_str());
         GameHudEditor::Load(GameHudFilePath().c_str());
         BossCombatEditor::Load(BossCombatFilePath().c_str());
@@ -161,6 +166,7 @@ void StageBattle::Update(const char* liveKeys) {
         const int rest = StageCollision::kMaxRects - used;
         const int additional = BossPartsEditor::CollectColliders(bossForm, battleContext.boss.GetPosition(),
             worldColliders + used, rest, [&](int link)->bool {
+                if (link >= 100)return battleContext.boss.CustomScrewAlive(link - 100);
                 if (link >= 0 && link < BossStage1::kArmorPlates) return battleContext.boss.IsArmorAttached(link);
                 if (link >= 10 && link < 10 + Boss::kAccessoryGripCount) return battleContext.boss.IsAccessoryGripEnabled(link - 10);
                 return true;
@@ -195,6 +201,7 @@ void StageBattle::Update(const char* liveKeys) {
         const int bossForm = GetStageId() == StageId::Copter ? 0 : 1;
         const int n = BossPartsEditor::CollectColliders(bossForm, battleContext.boss.GetPosition(), partRects,
             BossPartsEditor::kMaxParts, [&](int link)->bool {
+                if (link >= 100)return battleContext.boss.CustomScrewAlive(link - 100);
                 if (link >= 0 && link < BossStage1::kArmorPlates) return battleContext.boss.IsArmorAttached(link);
                 if (link >= 10 && link < 10 + Boss::kAccessoryGripCount) return battleContext.boss.IsAccessoryGripEnabled(link - 10);
                 return true;
@@ -222,7 +229,8 @@ void StageBattle::Update(const char* liveKeys) {
     if (peelRequest >= 0 && !battleContext.boss.IsDefeated()) {
         // 【外装ヒット確認】本当に剥がれた場合だけプレイヤーのポーズを強調。
         bool removed = false;
-        if (peelRequest < BossStage1::kArmorPlates)
+        if (PeelEditor::CustomTarget(peelRequest))removed = battleContext.boss.TryPeelCustom(peelRequest);
+        else if (peelRequest < BossStage1::kArmorPlates)
             removed = battleContext.boss.TryPeelArmor(peelRequest);
         else
             removed = battleContext.boss.TryPeelAccessory(peelRequest - BossStage1::kArmorPlates);

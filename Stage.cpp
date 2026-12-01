@@ -1,3 +1,5 @@
+#include "RenderCamera.h"
+#include "CameraBackgroundTuning.h"
 // ステージ管理：初期化・切り替え・更新・描画の振り分けのみを担当。
 #include "Stage.h"
 #include "StageBattle.h"
@@ -21,6 +23,9 @@ StageId GetStageId() { return currentStage; }
 
 void ResetStageBattle(StageId stage) {
     currentStage = stage;
+    RenderCamera::SelectStage(int(stage));
+    CameraBackgroundTuning::SelectStage(int(stage));
+    SetBossMashCamera(false, 640, 360);
     ExactPlayerBattle::SetLargeArena(stage == StageId::Form4);
     SetLargeArenaCamera(stage == StageId::Form4);
     switch (currentStage) {

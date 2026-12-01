@@ -1,3 +1,4 @@
+#include "RenderCameraDraw.h"
 #include "AssetEditor.h"
 #include "CameraBackgroundTuning.h"
 #include "PortalArena.h"
@@ -30,13 +31,13 @@ namespace {
             const int w = (std::max)(1, int(1280.0f * scale));
             const int h = (std::max)(1, int(720.0f * scale));
             if (w > 8192 || h > 8192) continue;
-            const float raw = (cameraX - 640.0f) * cfg.speeds[i] + backgroundTime * cfg.autoSpeed[i];
+            const float raw = (RenderCamera::IsOverride() ? 0.0f : (cameraX - 640.0f) * cfg.speeds[i]) + backgroundTime * cfg.autoSpeed[i];
             const float wrapped = std::fmod(raw, float(w));
             const float shift = wrapped < 0 ? wrapped + float(w) : wrapped;
             const int y = (720 - h) / 2;
             // 必要な枚数だけを描画。無制限の繰り返しを避ける。
             for (int x = -int(shift) - w;x < 1280;x += w) {
-                Novice::DrawQuad(x, y, x + w, y, x, y + h, x + w, y + h,
+                RenderCameraDraw::Quad(x, y, x + w, y, x, y + h, x + w, y + h,
                     0, 0, a.width, a.height, a.handle, WHITE);
             }
             drew = true;
@@ -44,6 +45,7 @@ namespace {
         return drew;
     }
     void DrawCoaster(int frame) {
+        RenderCamera::Scope camera(RenderCamera::Background);
         if (!DrawParallax(AssetEditor::Background2))
             PortalDraw::Box({ 640, 360 }, 1500, 800, 0x19364CFF);
         const int farShift = (frame % 240) * 3;
@@ -52,6 +54,7 @@ namespace {
             const float height = 100.0f + ((i + 1) % 3) * 40.0f;
             PortalDraw::Box({ x, 70.0f + height * 0.5f }, 160, height, 0x28526AFF);
         }
+        camera.Set(RenderCamera::Floor);
         const int railShift = (frame % 10) * 12;
         PortalDraw::Box({ 640, 15 }, 1400, 7, 0x86ACB5FF);
         for (int i = 0; i < 12; ++i) {
@@ -75,6 +78,7 @@ namespace {
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void PortalArena::DrawWorld() const {
+    RenderCamera::Scope camera(RenderCamera::Background);
     const int anchorCount = ActiveAnchorCount();
     Vector2 sceneGrips[kEditorGripCapacity]{};
     const int additionalCount = CollectSceneGrips(sceneGrips, kEditorGripCapacity);
@@ -85,6 +89,7 @@ void PortalArena::DrawWorld() const {
     // 上空の出口や高い壁は置かず、ワイヤーを「攻撃回避」に使わせる。
     if (coasterStage_) {
         DrawCoaster(frame_);
+        camera.Set(RenderCamera::Floor);
         if (stage2_.IsSplit()) {
             PortalDraw::Box({ 640.0f,44.0f }, 180.0f, 52.0f, 0x19364CFF);
             PortalDraw::Box({ 535.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
@@ -98,6 +103,7 @@ void PortalArena::DrawWorld() const {
     else {
         if (!DrawParallax(AssetEditor::Background1))
             PortalDraw::Box({ 640.0f,360.0f }, 1500.0f, 800.0f, 0xAECBD7FF);
+        camera.Set(RenderCamera::Floor);
         PortalDraw::Box({ 640.0f,26.0f }, 1270.0f, 76.0f, 0x31364EFF);
 
         PortalDraw::Box({ 640.0f,64.0f }, 1270.0f, 5.0f, 0xA2A8C4FF);
@@ -107,6 +113,7 @@ void PortalArena::DrawWorld() const {
         //DrawTextureAsObj(bg2Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
         //DrawTextureAsObj(bg3Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
 
+        camera.Set(RenderCamera::Background);
         DrawTextureAsObj(bgForm1Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
 
     }
@@ -116,6 +123,7 @@ void PortalArena::DrawWorld() const {
 
 #pragma endregion
 
+    camera.Set(RenderCamera::Grip);
     for (int i = 0;i < anchorCount;++i) {
         if (!MovingGpAvailable(i)) continue;
         const Vector2 a = AnchorPosition(i);
@@ -153,9 +161,10 @@ void PortalArena::DrawWorld() const {
         PortalDraw::Box({ p.x,p.y + 13.0f }, 24, 3, 0xFFFFFFFF);
         PortalDraw::Box({ p.x,p.y - 13.0f }, 24, 3, 0xFFFFFFFF);
     }
+    camera.Set(RenderCamera::Aim);
     const int idx = player_.GetSelectedAnchor();
     const int armorEnd = fixedCount + BossBattleSettings::kArmorHooks;
-    const int total = armorEnd + kExtraBossPoints;
+    const int total = fixedCount + PeelEditor::kTargetCount;
     if (idx >= 0 && idx < total) {
         Vector2 p = {};
         bool valid = false;
@@ -165,6 +174,7 @@ void PortalArena::DrawWorld() const {
             const int part = idx - fixedCount;
             p = armorPoints_[part];valid = armorPointEnabled_[part];
         }
+        else if (PeelEditor::CustomTarget(idx - fixedCount)) { p = GetScrewWorldPosition(idx - fixedCount);valid = ScrewExists(idx - fixedCount); }
         else {
             const int part = idx - armorEnd;
             p = extraPoints_[part];valid = extraPointEnabled_[part];
@@ -186,7 +196,7 @@ void PortalArena::DrawWorld() const {
 // ------------------------------------------------------------------------
 void PortalArena::DrawPlayer() const {
     // ボスの描画後に呼ぶと、プレイヤーと触手がボスより手前に描かれる。
-    if (coasterStage_) stage2_.Draw();
+    if (coasterStage_) { RenderCamera::Scope camera(RenderCamera::Attack); stage2_.Draw(); }
     ExactPlayerBattle::Draw();
 }
 
@@ -207,11 +217,12 @@ void PortalArena::Draw() const {
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void PortalArena::DrawHUD() const {
+    RenderCamera::Scope camera(RenderCamera::Text);
     if (coasterStage_) stage2_.DrawHud();
-    Novice::ScreenPrintf(18, 12, "A/D MOVE  SPACE JUMP  Q/J LEFT ARM  E/K RIGHT ARM  SHIFT RELEASE");
-    Novice::ScreenPrintf(18, 190, "F2 MODE: %s / 2 TENTACLES",
+    RenderCameraDraw::Print(18, 12, "A/D MOVE  SPACE JUMP  Q/J LEFT ARM  E/K RIGHT ARM  SHIFT RELEASE");
+    RenderCameraDraw::Print(18, 190, "F2 MODE: %s / 2 TENTACLES",
         ExactPlayerBattle::IsAlternate() ? "ALTERNATE" : "NON ALTERNATE");
-    Novice::ScreenPrintf(18, 32, "%s", coasterStage_
+    RenderCameraDraw::Print(18, 32, "%s", coasterStage_
         ? "HOLD RIGHT ON AN UPPER GRIP POINT TO DODGE -> COUNTER"
         : "GROUND RUSH! JUMP / WIRE OVER IT -> BOSS STUN -> ATTACK!");
     // Screw loosening prepares a lower-force two-arm peel; it cannot destroy armor alone.
@@ -231,31 +242,44 @@ void PortalArena::DrawHUD() const {
         status = "BOSS SCREW: WIND TO LOOSEN, TWO-ARM YANK TO PEEL";
     else if (target >= fixedCount + BossBattleSettings::kArmorHooks)
         status = "BOSS POINT: GRAPPLE TO MOVE";
-    Novice::ScreenPrintf(18, 52, "%s  /  %s", connected_ ? "GAMEPAD" : "KEYBOARD", status);
+    RenderCameraDraw::Print(18, 52, "%s  /  %s", connected_ ? "GAMEPAD" : "KEYBOARD", status);
     const int yankState = armorTension_.LastYankState();
-    if (yankState == 1) Novice::ScreenPrintf(18, 127, "YANK: TENSION OK (armor only)");
-    else if (yankState == 2) Novice::ScreenPrintf(18, 127, "YANK FAILED: LOOSEN FIRST OR USE FARTHER GP");
+    if (yankState == 1) RenderCameraDraw::Print(18, 127, "YANK: TENSION OK (armor only)");
+    else if (yankState == 2) RenderCameraDraw::Print(18, 127, "YANK FAILED: LOOSEN FIRST OR USE FARTHER GP");
     const int screw = armorTension_.DisplayTarget();
     if (screw >= 0) {
         const float loose = armorTension_.Loosen(screw);
         const float required = armorTension_.RequiredTension(screw);
-        Novice::ScreenPrintf(18, 106, "SCREW %d  LOOSEN %d%%  REQUIRED TENSION %.0f",
+        RenderCameraDraw::Print(18, 106, "SCREW %d  LOOSEN %d%%  REQUIRED TENSION %.0f",
             screw, static_cast<int>(loose * 100.0f), required);
-        Novice::DrawBox(18, 126, 220, 10, 0, 0x263348FF, kFillModeSolid);
-        Novice::DrawBox(18, 126, static_cast<int>(220 * loose), 10, 0, 0xFFBD60FF, kFillModeSolid);
+        RenderCameraDraw::Box(18, 126, 220, 10, 0, 0x263348FF, kFillModeSolid);
+        RenderCameraDraw::Box(18, 126, static_cast<int>(220 * loose), 10, 0, 0xFFBD60FF, kFillModeSolid);
     }
-    Novice::ScreenPrintf(18, 142, "WIND: ONE ARM / PEEL: BOSS SCREW + DISTANT GP WITH BOTH ARMS");
+    RenderCameraDraw::Print(18, 142, "WIND: ONE ARM / PEEL: BOSS SCREW + DISTANT GP WITH BOTH ARMS");
     if (armorTension_.ResultFrames() > 0)
-        Novice::ScreenPrintf(18, 160, armorTension_.LastSuccess() ?
+        RenderCameraDraw::Print(18, 160, armorTension_.LastSuccess() ?
             "TENSION OK! ARMOR REMOVED" : "TENSION TOO LOW - LOOSEN FIRST (OR USE DISTANT GP)");
     if (player_.IsPullingArmor()) {
         const float progress = player_.GetArmorPullProgress();
         // 文字とBOX2個だけ。新しいパーティクルや長いロープは描かない。
-        Novice::DrawBox(18, 72, 180, 8, 0, 0x222735FF, kFillModeSolid);
+        RenderCameraDraw::Box(18, 72, 180, 8, 0, 0x222735FF, kFillModeSolid);
         // 22F経過後はずっと緑。Jを離せば確実に剥がれる。
         const unsigned int color = player_.IsArmorPullReady() ?
             0x65E4A5FF : 0xFFB468FF;
-        Novice::DrawBox(18, 72, static_cast<int>(180 * progress), 8, 0, color, kFillModeSolid);
+        RenderCameraDraw::Box(18, 72, static_cast<int>(180 * progress), 8, 0, color, kFillModeSolid);
     }
 }
 
+
+// 追加ネジは画像が未登録でも独立した破壊対象として描く。
+void PortalArena::DrawCustomScrews() const {
+    RenderCamera::Scope camera(RenderCamera::Grip);
+    for (int id = PeelEditor::kCustomFirst;id < PeelEditor::kTargetCount;++id)if (ScrewExists(id)) {
+        auto p = GetScrewWorldPosition(id);
+        PortalDraw::Circle(p, 22, 0xE5B65CFF);
+        PortalDraw::Circle(p, 15, 0x384053FF);
+        PortalDraw::Line({ p.x - 10,p.y }, { p.x + 10,p.y }, 0xFFFFFFFF);
+        PortalDraw::Box({ p.x,p.y + 29 }, 42, 5, 0x303040FF);
+        float v = GetPartLoosen(id);if (v > 0)PortalDraw::Box({ p.x - 21 + 21 * v,p.y + 29 }, 42 * v, 5, 0xFFCB65FF);
+    }
+}

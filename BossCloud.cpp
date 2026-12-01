@@ -1,3 +1,5 @@
+#include "RenderCameraDraw.h"
+#include "CameraBackgroundTuning.h"
 #include "BossCloud.h"
 #include <map>
 #include <string>
@@ -5,8 +7,6 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
-
-#include "Texture.h"
 
 namespace CloudRuntime {
 
@@ -98,7 +98,7 @@ namespace CloudRuntime {
 			return;
 		}
 		unsigned int color = 0xFFFFFF00 | (unsigned int)ClampAlpha(a);
-		Novice::DrawSprite(int(cx - w / 2.0f), int(cy - h / 2.0f), s.handle, w / s.w, h / s.h, 0.0f, color);
+		RenderCameraDraw::Sprite(int(cx - w / 2.0f), int(cy - h / 2.0f), s.handle, w / s.w, h / s.h, 0.0f, color);
 	}
 
 	// 目玉を、中心(cx,cy)・直径 d・不透明度 a で描く(絵が無い時は仮の丸)
@@ -111,8 +111,8 @@ namespace CloudRuntime {
 			return;
 		}
 		unsigned int alpha = static_cast<unsigned int>(ClampAlpha(a));
-		Novice::DrawEllipse(static_cast<int>(cx), static_cast<int>(cy), static_cast<int>(d * 0.5f), static_cast<int>(d * 0.5f), 0.0f, 0xFFFFFF00 | alpha, kFillModeSolid);
-		Novice::DrawEllipse(static_cast<int>(cx), static_cast<int>(cy), static_cast<int>(d * 0.2f), static_cast<int>(d * 0.2f), 0.0f, 0x00000000 | alpha, kFillModeSolid);
+		RenderCameraDraw::Ellipse(static_cast<int>(cx), static_cast<int>(cy), static_cast<int>(d * 0.5f), static_cast<int>(d * 0.5f), 0.0f, 0xFFFFFF00 | alpha, kFillModeSolid);
+		RenderCameraDraw::Ellipse(static_cast<int>(cx), static_cast<int>(cy), static_cast<int>(d * 0.2f), static_cast<int>(d * 0.2f), 0.0f, 0x00000000 | alpha, kFillModeSolid);
 	}
 
 
@@ -155,10 +155,6 @@ namespace CloudRuntime {
 		for (int i = 0; i < kCloudPartNum; i++) {
 			parts[i].alive = true;
 		}
-
-		bgTexture[0] = GetTexture(TextureType::Background1Form3);
-		bgTexture[1] = GetTexture(TextureType::Background2Form3);
-		bgTexture[2] = GetTexture(TextureType::Background3Form3);
 	}
 
 	void CloudBoss::Update() {
@@ -1759,6 +1755,7 @@ namespace CloudRuntime {
 			}
 		}
 
+		CameraBackgroundTuning::SetTarget(player.pos.x, 720.0f - player.pos.y);
 		// 1フレーム前の入力を覚えておく
 		preTentHold[0] = tentHold[0];
 		preTentHold[1] = tentHold[1];
@@ -1772,20 +1769,6 @@ namespace CloudRuntime {
 		else {
 			timer = 0;
 		}
-
-#pragma region 背景のスクロール
-
-		for (int i = 0; i < kBgLimit; i++) {
-			bgScrollY[i] -= kBgScrollSpeed[i];
-			if (bgScrollY[i] <= -720.0f) {
-				bgScrollY[i] += 720.0f;
-			}
-			if (bgScrollY[i] >= 720.0f) {
-				bgScrollY[i] -= 720.0f;
-			}
-		}
-
-#pragma endregion
 
 		///
 	}

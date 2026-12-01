@@ -135,6 +135,7 @@ public:
         return 0;
     }
     void Draw() const {
+        if (!RenderCamera::Visible())return;
         for (int i = 0;i < 4;++i) if (missiles_[i].active) {
             // PNGを登録していれば専用画像で描画し、未登録時は従来の図形に戻す。
             const Missile& m = missiles_[i];
@@ -187,7 +188,7 @@ public:
         const char* move = CurrentPattern() == Pattern::Homing ? "LARGE MISSILES - GRAPPLE DODGE" :
             CurrentPattern() == Pattern::Cutter ? "FIGURE-8 CUTTER - LOOSEN SCREW" :
             CanCounter() ? "OPENING - PREPARE TWO-ARM PEEL" : "WAIT / PREPARE";
-        Novice::ScreenPrintf(18, 232, "STAGE 2: %s", move);
+        RenderCameraDraw::Print(18, 232, "STAGE 2: %s", move);
         Novice::ScreenPrintf(18, 254, "ARMOR: WIND SCREWS FIRST, THEN YANK WITH BOTH ARMS");
         if (split_) Novice::ScreenPrintf(18, 291, "COASTER SPLIT: CENTER GAP (VISUAL PROTOTYPE)");
     }

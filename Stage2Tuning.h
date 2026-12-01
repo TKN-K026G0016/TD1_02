@@ -27,6 +27,7 @@ namespace Stage2Tuning {
         float gpRightY = 545.0f;
         float rushHeight = 192.0f;      // 世界座標(+Y上)
         float rushSpeedMultiplier = 1.75f;
+        float verticalDiveAngleDeg = 90.0f; // 縦突進中の機首角度：左0度、真下90度
         float verticalStartHeight = 600.0f; // 世界座標
         float alignXSpeed = 15.0f;
         float alignYSpeed = 13.0f;
@@ -43,6 +44,7 @@ namespace Stage2Tuning {
 
     };
     inline Settings values{};
+    inline float DiveScreenAngle() { return -values.verticalDiveAngleDeg * 0.017453292519943295f; }
     inline char status[256] = "Stage2: default settings";
     inline void ClampValues(Settings& v) {
         v.cutterEdgeMargin = std::clamp(v.cutterEdgeMargin, 10.0f, 270.0f);
@@ -63,6 +65,8 @@ namespace Stage2Tuning {
         v.gpRightY = std::clamp(v.gpRightY, 50.0f, 650.0f);
         v.rushHeight = std::clamp(v.rushHeight, 180.0f, 650.0f);
         v.rushSpeedMultiplier = std::clamp(v.rushSpeedMultiplier, 0.5f, 4.0f);
+        if (!std::isfinite(v.verticalDiveAngleDeg)) v.verticalDiveAngleDeg = 90.0f;
+        v.verticalDiveAngleDeg = std::clamp(v.verticalDiveAngleDeg, -180.0f, 180.0f);
         v.verticalStartHeight = std::clamp(v.verticalStartHeight, 350.0f, 650.0f);
         v.alignXSpeed = std::clamp(v.alignXSpeed, 2.0f, 30.0f);
         v.alignYSpeed = std::clamp(v.alignYSpeed, 2.0f, 30.0f);
@@ -121,6 +125,7 @@ namespace Stage2Tuning {
             v.flybyArcHeight, v.flybySpeed, v.flybyVariants ? 1 : 0);
         // 旧設定ファイルとの互換を保つため末尾に追加。
         std::fprintf(f, "%d %.6f %.6f %.6f\n", v.gpCount, v.gpStartX, v.gpLeftY, v.gpRightY);
+        std::fprintf(f, "%.6f\n", v.verticalDiveAngleDeg); // 旧形式と互換のある末尾追加
         const bool writeOk = std::ferror(f) == 0;
         const bool closeOk = std::fclose(f) == 0;
         const bool ok = writeOk && closeOk;
@@ -151,6 +156,8 @@ namespace Stage2Tuning {
             // 旧形式には存在しないため、未指定なら初期値を維持する。
             (void)fscanf_s(f, "%d %f %f %f", &v.gpCount,
                 &v.gpStartX, &v.gpLeftY, &v.gpRightY);
+            float angle = 90.0f;
+            if (fscanf_s(f, "%f", &angle) == 1 && std::isfinite(angle)) v.verticalDiveAngleDeg = angle;
         }
         std::fclose(f);
         const bool finite = std::isfinite(v.cutterEdgeMargin) && std::isfinite(v.cutterTop) &&

@@ -1,4 +1,5 @@
 #pragma once
+#include "RenderCameraDraw.h"
 // Game asset swap + sprite sheet preview (header only; C++20)
 // No player physics or collision behavior is modified here.
 #include <Novice.h>
@@ -323,7 +324,7 @@ namespace AssetEditor {
         const float scale = Scale(slot);
         const int w = (int)(1280.0f * scale), h = (int)(720.0f * scale);
         const int x = (1280 - w) / 2, y = (720 - h) / 2;
-        Novice::DrawQuad(x, y, x + w, y, x, y + h, x + w, y + h,
+        RenderCameraDraw::Quad(x, y, x + w, y, x, y + h, x + w, y + h,
             0, 0, a.width, a.height, a.handle, WHITE);
         return true;
     }

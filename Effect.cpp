@@ -1,3 +1,4 @@
+#include "RenderCamera.h"
 #include "Effect.h"
 
 #include "Texture.h"
@@ -184,10 +185,12 @@ void UpdateEffect(void) {
 }
 
 void DrawEffectAsBG(void) {
+	RenderCamera::Scope camera(RenderCamera::Effect);
 	DrawPeelOffBackground();
 }
 
 void DrawEffectAsObj(void) {
+	RenderCamera::Scope camera(RenderCamera::Effect);
 
 	DrawTriangleEffectAsObj();
 	DrawCircleEffectAsObj();
@@ -196,6 +199,7 @@ void DrawEffectAsObj(void) {
 }
 
 void DrawEffectAsUI(void) {
+	RenderCamera::Scope camera(RenderCamera::Effect);
 	DrawTriangleEffectAsUI();
 	DrawCircleEffectAsUI();
 
@@ -309,7 +313,8 @@ void TriangleEffect::Draw(TypeDrawEffect typeDraw) {
 
 	if (typeDraw_ == TypeDrawEffect::Obj) {
 		DrawTextureAsObj(texture, pos_, size, rotateTheta_, false);
-	} else {
+	}
+	else {
 		DrawTextureAsUI(texture, pos_, size, rotateTheta_);
 	}
 }
@@ -479,7 +484,8 @@ void CircleEffect::Draw(TypeDrawEffect typeDraw) {
 
 	if (typeDraw_ == TypeDrawEffect::Obj) {
 		DrawTextureAsObj(texture, pos_, size, 0.0f, false);
-	} else {
+	}
+	else {
 		DrawTextureAsUI(texture, pos_, size, 0.0f);
 	}
 
@@ -658,7 +664,8 @@ void AnimEffect::Draw(TypeDrawEffect typeDraw) {
 	if (typeDraw_ == TypeDrawEffect::Obj) {
 		DrawTextureAsObj(texture_, pos_, size_, 0.0f, false);
 
-	} else {
+	}
+	else {
 		DrawTextureAsUI(texture_, pos_, size_, 0.0f);
 	}
 }

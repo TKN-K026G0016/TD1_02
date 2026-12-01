@@ -1,3 +1,4 @@
+#include "RenderCameraDraw.h"
 #include "BossVisualEffect.h"
 #include "PortalDraw.h"
 #include "Camera.h"
@@ -79,7 +80,8 @@ void BossVisualEffect::DrawBehind(Vector2 pos) const {
     }
 }
 void BossVisualEffect::DrawBody(Vector2 pos, float bodyLean) const {
- 
+    if (!RenderCamera::Visible())return;
+
     static const int bodyHandle = Novice::LoadTexture("./resources/texture/boss/form1/boss_body");
     Vector2 draw = pos;
     // 見た目の位置を実際の当たり判定からずらさない（4ネジ照準と一致させる）。
@@ -106,7 +108,7 @@ void BossVisualEffect::DrawFront() const {
     }
     // 接地時のフラッシュは全画面BOX1枚。2フレームのみ。
     if (impactFrame_ >= 0 && impactFrame_ < 2)
-        Novice::DrawBox(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, 0xFFFFFF22, kFillModeSolid);
+        RenderCameraDraw::Box(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, 0xFFFFFF22, kFillModeSolid);
 }
 void BossVisualEffect::DrawBullet(Vector2 p, Vector2 velocity) const {
     PortalDraw::Box(p, 13.0f, 13.0f, 0xFFD488FF);

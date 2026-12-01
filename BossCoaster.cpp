@@ -1,3 +1,4 @@
+#include "RenderCamera.h"
 // このボス専用のAI・移動・攻撃処理。
 #include "PeelEditorSettings.h"
 #include "BossBase.h"
@@ -18,16 +19,6 @@ using PortalMath::Abs;
 using PortalMath::Dist2;
 using PortalMath::Approach;
 
-#pragma region 足場関連(Stageに移すかも)
-
-//足場破壊済みフラグ
-static bool isBreakCoaster = false;
-//足場の高さ
-static constexpr float kCoasterPosY = 50.0f;
-//穴の肩幅
-static constexpr float kPitHalfWidth = 250.0f;
-
-#pragma endregion
 
 #pragma region データ: Hovering
 
@@ -46,7 +37,7 @@ struct DataHovering {
         {300, 1000}, {980, 1000}
     };
     Vector2 hoveringPos[ToInt(HoveringSide::Count)] = {
-        {300, 380}, {980, 380}
+    {300, 380}, {980, 380}
     };
 
     //画面の出入りに使う
@@ -71,12 +62,22 @@ static DataHovering dataHovering;
 
 #pragma region データ: Tackle関係
 
+enum class TackleSide {
+    Up,
+    Down,
+    Left,
+    Right,
+    Center,
+
+    Count
+};
+
 struct TackleManager {
     //タックルの方向
-    TackleForm2Side nowSide = TackleForm2Side::Right;
+    TackleSide nowSide = TackleSide::Right;
 
     //タックルの開始地点
-    Vector2 startTacklePos[ToInt(TackleForm2Side::Count)] = {
+    Vector2 startTacklePos[ToInt(TackleSide::Count)] = {
         //Up
         {1500, 500},
         //Down
@@ -90,7 +91,7 @@ struct TackleManager {
     };
 
     //タックルの速度
-    float tackleSpeed = 30.0f;
+    float tackleSpeed = 25.0f;
     //タックルの持続時間
     Timer tackleTimer{ 60 };
 
@@ -102,12 +103,6 @@ static TackleManager tackleManager;
 
 // このステージ専用のボスAI（共通Bossクラスのメンバー関数）。
 void Boss::ChooseAttackStage2() {
-
-    if (hp_ <= GetMaxHp() * 2 / 3 + 1 && !isBreakCoaster) {
-        nextAttack_ = BossAttack::BreakCoaster;
-
-        return;
-    }
 
     int randomNum = GetRand(1, 4);
     if (randomNum == 0) {
@@ -394,15 +389,11 @@ void Boss::DecideTackleSide(void) {
 
     //ヨコ
     if (nextAttack_ == BossAttack::TackleHorizonForm2) {
-        tackleManager.nowSide = (randomNum <= 3) ? TackleForm2Side::Down : TackleForm2Side::Up;
+        tackleManager.nowSide = (randomNum <= 3) ? TackleSide::Down : TackleSide::Up;
     }
     //タテ
-    else if(nextAttack_ == BossAttack::TackleVerticalForm2){
-        tackleManager.nowSide = (randomNum <= 2) ? TackleForm2Side::Right : TackleForm2Side::Left;
-    }
-    //コースター破壊
-    else if (nextAttack_ == BossAttack::BreakCoaster) {
-        tackleManager.nowSide = TackleForm2Side::Center;
+    else if (nextAttack_ == BossAttack::TackleVerticalForm2) {
+        tackleManager.nowSide = (randomNum <= 2) ? TackleSide::Right : TackleSide::Left;
     }
 
     tackleManager.tackleTimer.Reset();
@@ -449,39 +440,15 @@ void Boss::TackleVerticalForm2(void) {
     }
 }
 
-void Boss::BreakCoaster(void) {
-    position_.y -= tackleManager.tackleSpeed;
-
-    //足場破壊処理
-    if (!isBreakCoaster && position_.y <= kCoasterPosY) {
-        isBreakCoaster = true;
-
-        //穴を生成
-        ExactPlayerBattle::SetCenterPit(true, kPitHalfWidth);
-    }
-
-    //終了処理
-    tackleManager.tackleTimer.CountUp();
-    if (tackleManager.tackleTimer.IsReady()) {
-        tackleManager.tackleTimer.Reset();
-
-        //舞い降りるように戻ってくる
-        ChangeState(BossState::FrameInForm2);
-    }
-}
-
 #pragma endregion
 
 void Boss::StartCoasterStage() {
     coasterStage_ = true;
-    isBreakCoaster = false;
-
     PeelEditor::Apply(1);
     ApplyPeelProfile();
 
     //装甲の設定
-    armorPlates_ = 3;
-    for (int i = 1; i < BossStage1::kArmorPlates; ++i) armorAttached_[i] = true;
+    // ApplyPeelProfileで決めた3本のネジの有効状態を維持する。
     for (int i = 0; i < kAccessoryGripCount - 1; ++i) accessoryAttached_[i] = false;
 
     //最初はFlameInから
@@ -546,6 +513,7 @@ void Boss::UpdateRushStage2() {
 }
 
 void Boss::DrawCoasterArt(float bodyLean) const {
+    if (!RenderCamera::Visible())return;
     const auto& a = AssetEditor::assets[AssetEditor::BossForm2];
     const float scale = GetCameraZoom() * AssetEditor::Scale(AssetEditor::BossForm2);
     const Vector2i point = PortalDraw::ToScreen(position_);
@@ -560,13 +528,12 @@ void Boss::DrawCoasterArt(float bodyLean) const {
     // 戦闘機らしい機体の傾きは見た目のみ。ネジ/GPの座標はそのまま。
     // 元画像は左向きが基準。進行方向と画像の頭の向きを一致させる。
     // ステージ2で縦急降下中は必ず機首を真下へ向ける。
-    const bool dive = (state_ == BossState::Press && pressPhase_ == PressPhase::Dive)
-        || (state_ == BossState::TackleVerticalForm2) || (state_ == BossState::BreakCoaster);
+    const bool dive = state_ == BossState::Press && pressPhase_ == PressPhase::Dive;
     const bool faceLeft = dive ? true :
         (state_ == BossState::Rush ? rushDirection_ < 0 : stage2FacingLeft_);
     if (dive) {
-        // 画像の元の機首は左。進行方向（画面下）へ機首を90度回す。
-        bank = 1.5707963f;
+        // 画像の元の機首は左。GUIの角度で回転する。
+        bank = -Stage2Tuning::DiveScreenAngle();
     }
     // 反転・回転は画像中心を基準とする4頂点で描画する。
     // DrawSpriteの負倍率と回転を混ぜると原点がずれ、画面端で「尻尾」が残る。
@@ -586,26 +553,3 @@ void Boss::DrawCoasterArt(float bodyLean) const {
     Novice::DrawQuad(lt.x, lt.y, rt.x, rt.y, lb.x, lb.y, rb.x, rb.y,
         0, 0, a.width, a.height, a.handle, 0xFFFFFFFF);
 }
-
-#pragma region 関数: 外部参照
-
-/// <summary>
-/// TackleForm2の方向取得
-/// </summary>
-/// <returns>tackleManager.nowSide</returns>
-TackleForm2Side Boss::GetTackleForm2Side(void) const {
-    return tackleManager.nowSide;
-};
-Vector2* Boss::GetTackleForm2StartPos(void) const {
-    return tackleManager.startTacklePos;
-};
-
-/// <summary>
-/// コースター破壊フラグ取得
-/// </summary>
-/// <returns>isBreakCoaster</returns>
-bool Boss::GetIsCoasterBroken(void) const {
-    return isBreakCoaster;
-}
-
-#pragma endregion

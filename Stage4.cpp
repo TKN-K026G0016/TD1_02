@@ -1,3 +1,7 @@
+#include "ScrewManagementEditor.h"
+#include "RenderCameraDraw.h"
+#include "CameraBackgroundTuning.h"
+#include "AssetEditor.h"
 #include "Stage4.h"
 #include "PortalArena.h"
 #include "PortalDraw.h"
@@ -32,6 +36,8 @@ namespace {
         std::array<int, 4> parts = { {1,1,1,1} }; std::array<bool, 8> gp = { {true,true,true,true,true,true,true,true} };
         std::array<Shot, 96> shots{}; int bossHp = 100, frame = 0, attack = -1, age = 0, next = 0, removed = -1, coreCooldown = 0, repair = -1;
         int rest = 90, repairWait = 0, repairAge = 0;
+        bool custom[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
+        int maxParts = 0;
         bool cleared = false;
 
     };
@@ -48,9 +54,9 @@ namespace {
     int sx(float x) { return PortalDraw::ToScreen({ x,0.0f }).x; }
     int sy(float y) { return PortalDraw::ToScreen({ 0.0f,y }).y; }
     int sc(float x) { return PortalDraw::Scale(x); }
-    void line(Vector2 a, Vector2 b, unsigned int c) { Novice::DrawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), c); }
-    void circle(Vector2 p, float r, unsigned int c, bool fill = true) { Novice::DrawEllipse(sx(p.x), sy(p.y), sc(r), sc(r), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
-    void box(Vector2 p, float w, float h, unsigned int c, bool fill = true) { Novice::DrawBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
+    void line(Vector2 a, Vector2 b, unsigned int c) { if (!RenderCamera::Visible())return; Novice::DrawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), c); }
+    void circle(Vector2 p, float r, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; Novice::DrawEllipse(sx(p.x), sy(p.y), sc(r), sc(r), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
+    void box(Vector2 p, float w, float h, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; Novice::DrawBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
     bool damage(int n, Vector2 source) {
         if (!GameHudEditor::UsesHp()) return false;
         if (!arena.GetPlayer().TakeDamage(n, source)) return false;
@@ -63,7 +69,7 @@ namespace {
         for (auto& b : s.shots)if (!b.life) { b = { p,v,cutter ? 480 : 180,cutter,cutter ? 2 : 1 };return; }
     }
     float napalmX(int i) { return clamp(s.locked.x - 400, 125, 1375) + 250.0f * i; }
-    int remaining() { int n = 0;for (int hp : s.parts)if (hp > 0)++n;return n; }
+    int remaining() { int n = 0;for (int hp : s.parts)if (hp > 0)++n;for (bool a : s.custom)if (a)++n;return n; }
     bool canRemoveGrip() { return std::count(s.gp.begin(), s.gp.end(), true) > 3; }
     bool usableAttack(int i) { return s.parts[i] > 0 && (i != 3 || canRemoveGrip()); }
     void endAttack() { s.attack = -1; s.age = 0; s.removed = -1; s.rest = restFrames; }
@@ -106,8 +112,8 @@ namespace {
         if (s.attack >= 0) return;
         if (s.repair < 0 && s.repairWait == 0) {
             float best = 0.0f;
-            for (int id = 1; id <= 4; ++id) {
-                if (!s.parts[id - 1]) continue;
+            for (int id = 1; id < PeelEditor::kTargetCount; ++id) {
+                if (id == 9 || !arena.ScrewExists(id) || (id > 4 && !PeelEditor::CustomTarget(id))) continue;
                 const float loosen = arena.GetPartLoosen(id);
                 if (loosen >= cfg.repairThreshold && loosen > best) { best = loosen; s.repair = id; }
             }
@@ -131,9 +137,15 @@ static void SyncTargets() {
     Vector2 extra[PortalArena::kExtraBossPoints] = { partPos[3],{},{},{},{},eye };
     bool ex[PortalArena::kExtraBossPoints] = { s.parts[3] > 0,false,false,false,false,remaining() == 0 };
     arena.SetBossArmorTargets(armor, enabled);arena.SetBossExtraTargets(extra, ex);
+    for (int target = PeelEditor::kCustomFirst;target < PeelEditor::kTargetCount;++target) {
+        int id = PeelEditor::LogicalId(3, target);Vector2 p = body;
+        if (id <= PeelEditor::runtime[3].count) { const auto& screw = PeelEditor::runtime[3].screws[id - 1];p.x += screw.x;p.y += screw.y; }
+        arena.SetCustomScrew(target, p, s.custom[target - PeelEditor::kCustomFirst]);
+    }
 }
 void Stage4::Init() {
-    s = State{}; PeelEditor::Apply(3); partPos = defaultPartPos; for (int i = 0;i < 4;++i) { const auto& screw = PeelEditor::runtime[3].screws[i]; s.parts[i] = PeelEditor::Enabled(3, i + 1) ? 1 : 0; if (screw.customPosition) partPos[i] = { body.x + screw.x,body.y + screw.y }; } arena.Initialize();arena.ConfigureForm4(gpPos.data());SyncTargets();
+    s = State{}; PeelEditor::Apply(3); partPos = defaultPartPos; for (int i = 0;i < 4;++i) { const auto& screw = PeelEditor::runtime[3].screws[i]; s.parts[i] = PeelEditor::Enabled(3, i + 1) ? 1 : 0; if (screw.customPosition) partPos[i] = { body.x + screw.x,body.y + screw.y }; } for (int id = 5;id <= PeelEditor::runtime[3].count;++id)if (PeelEditor::Enabled(3, id))s.custom[PeelEditor::TargetId(3, id) - PeelEditor::kCustomFirst] = true;
+    s.maxParts = remaining();arena.Initialize();arena.ConfigureForm4(gpPos.data());SyncTargets();
     BossPartsEditor::selectedBoss = 3; BossPartsEditor::ResetAnimation();GameHudEditor::SelectAndReset(4);
     SetLargeArenaCamera(true, 420.0f, 128.0f);
     if (art < 0)art = Novice::LoadTexture("./resources/texture/boss/form4/boss_new.png");
@@ -155,6 +167,9 @@ void Stage4::Update() {
     BossPartsEditor::TickAnimation();
     GameHudEditor::Tick(!player.IsDefeated());
     const int peel = player.ConsumeArmorPeelRequest();
+    if (PeelEditor::CustomTarget(peel) && s.custom[peel - PeelEditor::kCustomFirst]) {
+        s.custom[peel - PeelEditor::kCustomFirst] = false;arena.NotifyArmorPeeled(peel);player.OnArmorPeeled();SyncTargets();
+    }
     if (peel >= 1 && peel <= 4 && s.parts[peel - 1] > 0) {
         s.parts[peel - 1] = 0;arena.NotifyArmorPeeled(peel);player.OnArmorPeeled();
         stopPart(peel - 1);
@@ -238,13 +253,19 @@ void Stage4::Update() {
     updateShots();
 }
 void Stage4::Draw() {
+    RenderCamera::Scope camera(RenderCamera::Background);
     Novice::DrawBox(0, 0, 1280, 720, 0, 0x182333FF, kFillModeSolid);
-    box({ W / 2,H / 2 }, W, H, 0x26384AFF);box({ W / 2,Floor / 2 }, W, Floor, 0x566879FF);
-    if (BossPartsEditor::Active(3)) { BossPartsEditor::SetMode(remaining() == 0 ? 2 : (s.attack >= 0 ? 1 : 0));BossPartsEditor::DrawWorld(3, static_cast<float>(sx(body.x)), static_cast<float>(sy(body.y)), GetCameraZoom(), false, [](int link) {if (link >= 1 && link <= 3)return s.parts[link - 1] > 0;if (link == 10)return s.parts[3] > 0;return true;}); }
-    else if (art >= 0)Novice::DrawSprite(sx(body.x - 750), sy(body.y + 450), art, 1.0f, 1.0f, 0, 0xFFFFFFFF);else box(body, 1500, 900, 0x607080FF);
+    box({ W / 2,H / 2 }, W, H, 0x26384AFF);
+    camera.Set(RenderCamera::Floor); box({ W / 2,Floor / 2 }, W, Floor, 0x566879FF);
+    camera.Set(RenderCamera::Boss);
+    if (BossPartsEditor::Active(3)) { BossPartsEditor::SetMode(remaining() == 0 ? 2 : (s.attack >= 0 ? 1 : 0));BossPartsEditor::DrawWorld(3, body, false, [](int link) {if (link >= 100) { int id = link - 100;return PeelEditor::CustomTarget(id) && s.custom[id - PeelEditor::kCustomFirst]; }if (link >= 1 && link <= 3)return s.parts[link - 1] > 0;if (link == 10)return s.parts[3] > 0;return true;}); }
+    else if (art >= 0 && RenderCamera::Visible())Novice::DrawSprite(sx(body.x - 750), sy(body.y + 450), art, GetCameraZoom(), GetCameraZoom(), 0, 0xFFFFFFFF);else box(body, 1500, 900, 0x607080FF);
 
-    for (int i = 0;i < 4;++i) { circle(partPos[i], 48, s.parts[i] > 0 ? 0xE5B65CFF : 0x444444FF, false);if (s.parts[i] > 0)Novice::ScreenPrintf(sx(partPos[i].x) - 12, sy(partPos[i].y) - 8, "%d: %d%%", i + 1, static_cast<int>(arena.GetPartLoosen(i + 1) * 100.0f)); }
+    arena.DrawCustomScrews();
+    camera.Set(RenderCamera::Grip);
+    for (int i = 0;i < 4;++i) { circle(partPos[i], 48, s.parts[i] > 0 ? 0xE5B65CFF : 0x444444FF, false);if (s.parts[i] > 0 && RenderCamera::Visible())Novice::ScreenPrintf(sx(partPos[i].x) - 12, sy(partPos[i].y) - 8, "%d: %d%%", i + 1, static_cast<int>(arena.GetPartLoosen(i + 1) * 100.0f)); }
     if (!remaining())circle(eye, 65, 0xFF7055FF, false);
+    camera.Set(RenderCamera::Attack);
     // 常時照準は描画しない。攻撃固有の予兆だけを表示する。
     if (s.attack == 0)for (int i = 0;i < NapalmCount;++i) {
         const int t = s.age - NapalmStart - i * NapalmStep; const float x = napalmX(i);
@@ -280,34 +301,59 @@ void Stage4::Draw() {
         line(partPos[3], target, s.repairAge <= 30 ? 0xFFE080AA : 0x80FF80FF);
         circle(target, 55.0f, 0x80FF80FF, false);
     }
+    camera.Set(RenderCamera::None);
     arena.DrawPlayer();
-    GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, 100, remaining(), 4, false);
-    Novice::ScreenPrintf(20, 190, "FORM 4 / PARTS %d/4", remaining());
+    GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, 100, remaining(), s.maxParts, false);
+    camera.Set(RenderCamera::Text);
+    RenderCameraDraw::Print(20, 190, "FORM 4 / PARTS %d/%d", remaining(), s.maxParts);
     // ボスが画面外でも次の攻撃を把握できるよう、画面固定の短い予告を表示。
     const char* attackNames[] = { "NAPALM", "BURST", "CUTTER", "GRIP BREAK" };
-    if (s.attack >= 0) Novice::ScreenPrintf(20, 212, "%s", attackNames[s.attack]);
-    else if (s.repair >= 0) Novice::ScreenPrintf(20, 212, "REPAIR / PART %d", s.repair);
-    else if (!remaining() && !s.cleared) Novice::ScreenPrintf(20, 212, "CORE OPEN");
-    else if (!s.cleared) Novice::ScreenPrintf(20, 212, "REST");
-    if (s.cleared)Novice::ScreenPrintf(550, 350, "CLEAR!");
+    if (s.attack >= 0) RenderCameraDraw::Print(20, 212, "%s", attackNames[s.attack]);
+    else if (s.repair >= 0) RenderCameraDraw::Print(20, 212, "REPAIR / PART %d", s.repair);
+    else if (!remaining() && !s.cleared) RenderCameraDraw::Print(20, 212, "CORE OPEN");
+    else if (!s.cleared) RenderCameraDraw::Print(20, 212, "REST");
+    if (s.cleared)RenderCameraDraw::Print(550, 350, "CLEAR!");
 #ifdef USE_IMGUI
+    camera.Set(RenderCamera::None);
     if (editorOpen) {
-        if (ImGui::Begin("Form4 共通設定", &editorOpen)) {
-            if (ImGui::CollapsingHeader("パーツ・アニメーション", ImGuiTreeNodeFlags_DefaultOpen))BossPartsEditor::DrawPanel();
-            if (ImGui::CollapsingHeader("プレイヤー"))PlayerTuning::DrawPanel();
-            if (ImGui::CollapsingHeader("ネジ張力")) {
-                ImGui::DragFloat("必要張力", &BossCombatEditor::values.requiredTensionFull, 1.0f, 1.0f, 2000.0f);
-                ImGui::DragFloat("緩んだ必要張力", &BossCombatEditor::values.requiredTensionLoose, 1.0f, 1.0f, 2000.0f);
+        ImGui::SetNextWindowSize(ImVec2(640, 680), ImGuiCond_FirstUseEver);
+        if (ImGui::Begin("ゲーム調整エディター / ステージ4###Stage4Editor", &editorOpen)) {
+            ImGui::Text("ステージ4 / ボスHP：%d / 残り部位：%d", s.bossHp, remaining());
+            ImGui::TextUnformatted("F5: 開閉 / F7: ステージ切替");
+            if (ImGui::Button("カメラ設定をまとめて保存")) {
+                RenderCamera::Save();
+                CameraBackgroundTuning::Save((AssetEditor::resourceRoot + "/camera_background_settings.txt").c_str());
             }
-            if (ImGui::CollapsingHeader("ステージ4 攻撃調整", ImGuiTreeNodeFlags_DefaultOpen)) {
-                ImGui::SliderInt("攻撃後の休憩(F)", &restFrames, 20, 300);
-                ImGui::Checkbox("ネジ巻き直し", &BossCombatEditor::values.repairEnabled);
-                ImGui::SliderFloat("巻き直し開始割合", &BossCombatEditor::values.repairThreshold, 0.05f, 1.0f);
-                ImGui::SliderInt("巻き直し時間(F)", &BossCombatEditor::values.repairDuration, 30, 600);
-                ImGui::SliderInt("巻き直し間隔(F)", &BossCombatEditor::values.repairCooldown, 0, 1800);
-                ImGui::SliderFloat("1Fの巻き直し量", &BossCombatEditor::values.repairPerFrame, 0.0001f, 0.05f, "%.4f");
+            ImGui::SameLine();if (ImGui::Button("カメラ設定を再読込")) {
+                RenderCamera::Load();
+                CameraBackgroundTuning::Load((AssetEditor::resourceRoot + "/camera_background_settings.txt").c_str());
             }
-            if (ImGui::CollapsingHeader("HUD"))GameHudEditor::DrawPanel();
+            if (ImGui::BeginTabBar("Stage4EditTabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
+                if (ImGui::BeginTabItem("ボス")) {
+                    if (ImGui::BeginTabBar("Stage4BossManagement")) {
+                        if (ImGui::BeginTabItem("攻撃")) {
+                            ImGui::SliderInt("攻撃後の休憩(F)", &restFrames, 20, 300);
+                            ImGui::EndTabItem();
+                        }
+                        if (ImGui::BeginTabItem("ネジ管理")) {
+                            Vector2 offsets[4]{};
+                            for (int i = 0;i < 4;++i)offsets[i] = sub(defaultPartPos[i], body);
+                            float loose = 0.f;arena.MostLooseScrew(&loose);
+                            ScrewManagementEditor::Draw(3, nullptr, offsets, loose, s.repair);
+                            if (ImGui::Button("戦闘リスタート（個別ネジ反映）"))Stage4::Init();
+                            ImGui::EndTabItem();
+                        }
+                        if (ImGui::BeginTabItem("パーツ")) { BossPartsEditor::DrawPanel();ImGui::EndTabItem(); }
+                        ImGui::EndTabBar();
+                    }
+                    ImGui::EndTabItem();
+                }
+                if (ImGui::BeginTabItem("プレイヤー")) { PlayerTuning::DrawPanel();ImGui::EndTabItem(); }
+                if (ImGui::BeginTabItem("HUD・ルール")) { GameHudEditor::DrawPanel();ImGui::EndTabItem(); }
+                if (ImGui::BeginTabItem("カメラ・背景")) { CameraBackgroundTuning::DrawPanel();ImGui::EndTabItem(); }
+                if (ImGui::BeginTabItem("カメラ影響")) { RenderCamera::DrawPanel();ImGui::EndTabItem(); }
+                ImGui::EndTabBar();
+            }
         }ImGui::End();
     }
 #endif

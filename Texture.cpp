@@ -1,3 +1,4 @@
+#include "RenderCamera.h"
 #include "AssetEditor.h"
 #include "Texture.h"
 #include "Timer.h"
@@ -99,10 +100,6 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/stage/form2/background_2.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/stage/form2/background_3.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
 
-		{ Novice::LoadTexture("./resources/texture/stage/form3/background_3.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/stage/form3/background_2.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/stage/form3/background_1.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
-
 		//Effect
 		{ Novice::LoadTexture("./resources/texture/effect/particle/triangle.png"), { 26, 22 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/particle/circle.png"), { 256, 256 }, {0}, 0, 0, WHITE },
@@ -115,7 +112,7 @@ void InitTexture(void) {
 
 		//UI
 
-		
+
 
 		//===============
 		//Gameover
@@ -145,6 +142,7 @@ Texture GetTexture(TextureType type) {
 /// <param name="rotateTheta">回転量</param>
 /// <param name="reverseSwitch">判定スイッチ</param>
 void DrawTextureAsObj(Texture texture, Vector2 pos, Vector2 size, float rotateTheta, bool reverseSwitch) {
+	if (!RenderCamera::Visible())return;
 	Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f,1.0f }, rotateTheta, pos);
 	Matrix3x3 wvpVpMatrix = Multiply(worldMatrix, GetWorldToScreenMatrix());
 
@@ -196,6 +194,7 @@ void DrawTextureAsObj(Texture texture, Vector2 pos, Vector2 size, float rotateTh
 /// <param name="size">サイズ</param>
 /// <param name="rotateTheta">回転量</param>
 void DrawTextureAsUI(Texture texture, Vector2 pos, Vector2 size, float rotateTheta) {
+	if (!RenderCamera::Visible())return;
 	Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f,1.0f }, rotateTheta, pos);
 
 	//ローカル頂点座標
@@ -230,6 +229,7 @@ void DrawTextureAsUI(Texture texture, Vector2 pos, Vector2 size, float rotateThe
 /// <param name="size">サイズ</param>
 /// <param name="rate">ゲージの割合</param>
 void DrawGaugeAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
+	if (!RenderCamera::Visible())return;
 	if (rate <= 0.0f) return;
 
 	//割合に補正を掛ける
@@ -275,6 +275,7 @@ void DrawGaugeAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate
 /// <param name="size">サイズ</param>
 /// <param name="rate">ゲージの割合</param>
 void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
+	if (!RenderCamera::Visible())return;
 	if (rate <= 0.0f) return;
 
 	//割合に補正を掛ける
@@ -291,7 +292,7 @@ void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rat
 	Vector2i vertexS[kVertexNum] = {};
 
 	//ローカル座標作成
-	SetVertex({0, 0}, size, 0.0f, localVertex);
+	SetVertex({ 0, 0 }, size, 0.0f, localVertex);
 	// 上側の頂点を rate に合わせて y 座標更新
 	// vertexW[0] = 左上, vertexW[1] = 右上
 	localVertex[0].y = localVertex[2].y + gaugeHeight;  // 左上
@@ -322,6 +323,7 @@ void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rat
 /// <param name="size">サイズ</param>
 /// <param name="rate">ゲージの割合</param>
 void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
+	if (!RenderCamera::Visible())return;
 	if (rate <= 0.0f) return;
 
 	//割合に補正を掛ける
@@ -366,6 +368,7 @@ void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate)
 /// <param name="size">サイズ</param>
 /// <param name="rate">ゲージの割合</param>
 void DrawGaugeYAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
+	if (!RenderCamera::Visible())return;
 	//割合に補正を掛ける
 	rate = std::clamp(rate, 0.0f, 1.0f);
 	float gaugeHeight = size.y * rate;

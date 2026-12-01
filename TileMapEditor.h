@@ -1,4 +1,5 @@
 #pragma once
+#include "RenderCamera.h"
 // マリオメーカー風・簡易マップチップエディター
 // ワールド座標はY上向き。編集キャンバスのみY下向き。
 // 1マス32px × 40列 × 23行 / ステージ1～4を独立保存。
@@ -98,7 +99,8 @@ namespace TileMapEditor {
     inline int SheetRows() { const auto& a = AssetEditor::assets[AssetEditor::MapChip];return (std::max)(1, a.height / kTileSize); }
     inline int SheetTileCount() { return (std::max)(1, SheetCols() * SheetRows()); }
     inline void DrawWorld(int stage) {
-        if (!enabled)return;
+        RenderCamera::Scope camera(RenderCamera::Map);
+        if (!enabled || !RenderCamera::Visible())return;
         const auto& a = AssetEditor::assets[AssetEditor::MapChip];
         const int cols = SheetCols();const int rows = SheetRows();
         for (int y = 0;y < kRows;++y)for (int x = 0;x < kCols;++x) {
