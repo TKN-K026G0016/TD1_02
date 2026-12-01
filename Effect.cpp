@@ -87,7 +87,7 @@ struct DataTackleForm2BackgroundEffect {
 
 	//移動関係
 	float firstMoveSpeed = 10.0f;
-	float accelerationSpeed = 0.1f;
+	float accelerationSpeed = 1.3f;
 
 	//開始地点
 	Vector2 startPos[5] = {
@@ -96,11 +96,11 @@ struct DataTackleForm2BackgroundEffect {
 		//Down
 		{-200, 240},
 		//Left
-		{240, 940},
+		{240, -200},
 		//Right
-		{1040, 940},
+		{1040, -200},
 		//Center
-		{-200, 940},
+		{-200, -200},
 	};
 
 	//ヨコに飛ぶ際の傾き
@@ -672,26 +672,26 @@ static void DrawTackleForm2Background(void) {
 /// <summary>
 /// Tackle(Form2)の背景演出生成処理
 /// </summary>
-/// <param name="side">タックルの方向</param>
-void CreateTackleForm2Background(TackleForm2Side side) {
-	tackleForm2BackgroundEffects.push_back(TackleForm2BackgroundEffect(side));
+/// <param name="side">タックルの方向(TackleSideをToIntにしてね)</param>
+void CreateTackleForm2Background(int side) {
+	tackleForm2BackgroundEffects.push_back(TackleForm2BackgroundEffect(static_cast<TackleForm2BackgroundSide>(side)));
 }
 
 #pragma region 関数: TackleForm2Backgroundクラス関係
 
-TackleForm2BackgroundEffect::TackleForm2BackgroundEffect(TackleForm2Side tackleSide) {
+TackleForm2BackgroundEffect::TackleForm2BackgroundEffect(TackleForm2BackgroundSide tackleSide) {
 	isShoot_ = true;
 	nowSide_ = tackleSide;
 
 	pos_ = dataTackleForm2BackgroundEffect.startPos[ToInt(tackleSide)];
 
 	//ヨコの初速度
-	if (nowSide_ == TackleForm2Side::Up || nowSide_ == TackleForm2Side::Down) {
+	if (nowSide_ == TackleForm2BackgroundSide::Up || nowSide_ == TackleForm2BackgroundSide::Down) {
 		velocity_ = { dataTackleForm2BackgroundEffect.firstMoveSpeed, 0 };
 	}
 	//タテの初速度
 	else {
-		velocity_ = { 0, -dataTackleForm2BackgroundEffect.firstMoveSpeed };
+		velocity_ = { 0, dataTackleForm2BackgroundEffect.firstMoveSpeed };
 	}
 
 	texture_ = dataTackleForm2BackgroundEffect.texture;
@@ -702,12 +702,12 @@ TackleForm2BackgroundEffect::TackleForm2BackgroundEffect(TackleForm2Side tackleS
 /// </summary>
 void TackleForm2BackgroundEffect::Update(void) {
 	//ヨコ
-	if (nowSide_ == TackleForm2Side::Up || nowSide_ == TackleForm2Side::Down) {
+	if (nowSide_ == TackleForm2BackgroundSide::Up || nowSide_ == TackleForm2BackgroundSide::Down) {
 		velocity_.x += dataTackleForm2BackgroundEffect.accelerationSpeed;
 	}
 	//タテ
 	else {
-		velocity_.y -= dataTackleForm2BackgroundEffect.accelerationSpeed;
+		velocity_.y += dataTackleForm2BackgroundEffect.accelerationSpeed;
 	}
 
 	//座標に反映
@@ -730,9 +730,9 @@ void TackleForm2BackgroundEffect::Update(void) {
 /// 描画処理
 /// </summary>
 void TackleForm2BackgroundEffect::Draw(void) {
-	float angle = (nowSide_ == TackleForm2Side::Up || nowSide_ == TackleForm2Side::Down) ? dataTackleForm2BackgroundEffect.rotateTheta : 0.0f;
+	float angle = (nowSide_ == TackleForm2BackgroundSide::Up || nowSide_ == TackleForm2BackgroundSide::Down) ? dataTackleForm2BackgroundEffect.rotateTheta : 0.0f;
 
-	DrawTextureAsObj(dataTackleForm2BackgroundEffect.texture, pos_, dataTackleForm2BackgroundEffect.size, angle, false);
+	DrawTextureAsObj(texture_, pos_, dataTackleForm2BackgroundEffect.size, angle, false);
 }
 
 bool TackleForm2BackgroundEffect::GetIsShoot(void) const {

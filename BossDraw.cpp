@@ -32,7 +32,7 @@ static Texture armTexture = {};
 
 #pragma region データ: 点滅など
 
-static constexpr int kAlphaMax = 255;
+static constexpr int kAlphaMax = 170;
 static constexpr int kAlphaMin = 0;
 
 struct DataWarningArea {
@@ -40,7 +40,7 @@ struct DataWarningArea {
 	int alpha = kAlphaMin;
 
 	float easingT = 0.0f;
-	float easingSpeed = 0.1f;
+	float easingSpeed = 0.08f;
 	bool isLightUp = true;
 	EasingMode easingMode = EasingMode::EaseInOut;
 };

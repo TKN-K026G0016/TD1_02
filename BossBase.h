@@ -89,11 +89,11 @@ enum class HoveringSide {
 
 //Tackle(Form2)の突進方向
 enum class TackleForm2Side {
-	Up,
-	Down,
-	Left,
-	Right,
-	Center,
+	Up = 0,
+	Down = 1,
+	Left = 2,
+	Right = 3,
+	Center = 4,
 
 	Count
 };
