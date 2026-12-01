@@ -197,6 +197,9 @@
     <ClCompile Include="Stage4.cpp">
       <Filter>Stage</Filter>
     </ClCompile>
+    <ClCompile Include="RoundIntro.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="C:\KamataEngine\DirectXGame\audio\Audio.h">
@@ -456,6 +459,9 @@
       <Filter>Camera</Filter>
     </ClInclude>
     <ClInclude Include="ScrewManagementEditor.h" />
+    <ClInclude Include="RoundIntro.h">
+      <Filter>Effect</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="TD1_02.rc" />

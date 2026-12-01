@@ -214,6 +214,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="PortalArena.cpp" />
     <ClCompile Include="PortalPlayerDraw.cpp" />
     <ClCompile Include="PortalTentacle.cpp" />
+    <ClCompile Include="RoundIntro.cpp" />
     <ClCompile Include="Scene_Manager.cpp" />
     <ClCompile Include="Se.cpp" />
     <ClCompile Include="Stage.cpp" />
@@ -304,6 +305,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="RenderCamera.h" />
     <ClInclude Include="RenderCameraDraw.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="RoundIntro.h" />
     <ClInclude Include="Scene_Manager.h" />
     <ClInclude Include="ScrewManagementEditor.h" />
     <ClInclude Include="Se.h" />
