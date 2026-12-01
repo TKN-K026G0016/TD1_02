@@ -240,8 +240,18 @@ namespace BossPartsEditor {
     // テクスチャ四隅を回転させる。鏡像でも描画位置はずれない。
     inline void DrawPart(const Part& p, float baseX, float baseY, float zoom, bool flipX, int mode = 0, float time = 0.f, float extraAngle = 0.f) {
         if (!p.visible || p.handle < 0 || p.width <= 0 || p.height <= 0) return;
-        const float x = baseX + (flipX ? -p.x : p.x) * zoom;
-        const float y = baseY - p.y * zoom;
+        // 1. 反転後のスクリーン相対オフセット（Yは上が正なのでスクリーン座標ではマイナス）
+        const float ox = (flipX ? -p.x : p.x) * zoom;
+        const float oy = -p.y * zoom;
+
+        // 2. ボス全体の回転角 (extraAngle) でパーツの相対位置自体を回転させる
+        const float bodyTheta = -extraAngle * (kPi / 180.0f) * (flipX ? -1.0f : 1.0f);
+        const float bc = std::cos(bodyTheta);
+        const float bs = std::sin(bodyTheta);
+
+        const float x = baseX + (bc * ox - bs * oy);
+        const float y = baseY + (bs * ox + bc * oy);
+
         const Clip& clip = GetClip(p, mode);
         const int cols = clip.enabled ? (std::max)(1, (std::min)(clip.columns, p.width)) : 1;
         const int rows = clip.enabled ? (std::max)(1, (std::min)(clip.rows, p.height)) : 1;
@@ -266,8 +276,7 @@ namespace BossPartsEditor {
     }
     // 可視状態を呼び出し元が返す。装甲・付属品の破壊状態と表示を一致させる。
     template<class IsLinkedVisible>
-    inline void DrawWorld(int form, float screenX, float screenY, float cameraZoom,
-        bool flipX, IsLinkedVisible isVisible) {
+    inline void DrawWorld(int form, float screenX, float screenY, float cameraZoom, bool flipX, float angle, IsLinkedVisible isVisible) {
         if (!Active(form)) return;
         const auto& parts = profiles[form].parts;
         // 小数十個だけの描画順ソート。毎フレームのヒープ確保なし。
@@ -288,7 +297,7 @@ namespace BossPartsEditor {
             const bool shown = p.link < 0 || isVisible(p.link);
             if (shown) {
                 breaking[index] = false;
-                DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime);
+                DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, angle);
             }
             else {
                 if (wasVisible[index] && p.clips[3].enabled) {

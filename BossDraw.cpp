@@ -347,6 +347,17 @@ void Boss::Draw(const PortalArena& arena) const {
 		}
 #pragma endregion
 
+#pragma region 回転処理
+
+		float angle = 0.0f;
+		if (coasterStage_) {
+			if (state_ == BossState::TackleVerticalForm2 || state_ == BossState::BreakCoaster) {
+				flip = false;
+				angle = 90.0f;
+			}
+		}
+
+#pragma endregion
 
 		const bool stunned = state_ == BossState::Dizzy || state_ == BossState::ArmorStun || state_ == BossState::ArmorImpact;
 		const bool attacking = state_ == BossState::Rush || state_ == BossState::Press || state_ == BossState::Shot || state_ == BossState::Toy || state_ == BossState::Stage2Special;
@@ -354,13 +365,14 @@ void Boss::Draw(const PortalArena& arena) const {
 
 		BossPartsEditor::SetMode(stunned ? 2 : attacking ? 1 : 0);
 		BossPartsEditor::DrawWorld(coasterStage_ ? 1 : 0, float(point.x), float(point.y),
-			GetCameraZoom(), flip, [&](int link)
+			GetCameraZoom(), flip, angle, [&](int link)
  {
 	 if (link >= 0 && link <= 3) return IsArmorAttached(link);
 	 if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
 	 return true;
 			});
 	} 
+
 	else if (coasterStage_ && AssetEditor::Handle(AssetEditor::BossForm2) >= 0) {
 		DrawCoasterArt(bodyLean);
 	} 

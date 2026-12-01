@@ -114,7 +114,8 @@ void Stage4::Update() {
 void Stage4::Draw() {
     Novice::DrawBox(0, 0, 1280, 720, 0, 0x182333FF, kFillModeSolid);
     box({ W / 2,H / 2 }, W, H, 0x26384AFF);box({ W / 2,Floor / 2 }, W, Floor, 0x566879FF);
-    if (BossPartsEditor::Active(3)) { BossPartsEditor::SetMode(remaining() == 0 ? 2 : (s.attack >= 0 ? 1 : 0));BossPartsEditor::DrawWorld(3, static_cast<float>(sx(body.x)), static_cast<float>(sy(body.y)), GetCameraZoom(), false, [](int link) {if (link >= 1 && link <= 3)return s.parts[link - 1] > 0;if (link == 10)return s.parts[3] > 0;return true;}); }
+    if (BossPartsEditor::Active(3)) { BossPartsEditor::SetMode(remaining() == 0 ? 2 : (s.attack >= 0 ? 1 : 0));
+    BossPartsEditor::DrawWorld(3, static_cast<float>(sx(body.x)), static_cast<float>(sy(body.y)), GetCameraZoom(), false, 0.0f, [](int link) {if (link >= 1 && link <= 3)return s.parts[link - 1] > 0;if (link == 10)return s.parts[3] > 0;return true;}); }
     else if (art >= 0)Novice::DrawSprite(sx(body.x - 750), sy(body.y + 450), art, 1.0f, 1.0f, 0, 0xFFFFFFFF);else box(body, 1500, 900, 0x607080FF);
 
     for (int i = 0;i < 4;++i) { circle(partPos[i], 48, s.parts[i] > 0 ? 0xE5B65CFF : 0x444444FF, false);if (s.parts[i] > 0)Novice::ScreenPrintf(sx(partPos[i].x) - 12, sy(partPos[i].y) - 8, "%d: %d%%", i + 1, static_cast<int>(arena.GetPartLoosen(i + 1) * 100.0f)); }
