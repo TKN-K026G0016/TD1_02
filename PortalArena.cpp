@@ -134,8 +134,9 @@ bool PortalArena::Update() {
         ExactPlayerBattle::SetBossAnchorStart(fixedCount);
         // 第2ステージで機体が退場したら、ボスに繋がる触手だけ解除。
         // 背景GPへの接続や、プレイヤーの移動物理は維持する。
-        if (coasterStage_ && bossOutsideScreen_)
+        if (coasterStage_ && bossOutsideScreen_) {
             ExactPlayerBattle::RequestReleaseBossGrips();
+        }
         ExactPlayerBattle::Update(points, totalCount);
         const auto snap = ExactPlayerBattle::GetSnapshot();
         if (snap.fellInPit) {
