@@ -18,7 +18,7 @@
 struct BattlePoint { float x = 0.0f; float y = 0.0f; };
 
 struct BossBattleSettings {
-    static constexpr int kMaxAnchors = 8;
+    static constexpr int kMaxAnchors = 30;
     static constexpr int kArmorHooks = 4;
     static constexpr const char* kFilename = "bossbattle_stage1.txt";
     int anchorCount = 6;

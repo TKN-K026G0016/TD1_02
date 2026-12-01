@@ -407,7 +407,7 @@ void StageBattleEditor::Draw() {
                     }
                     if (GetStageId() == StageId::Coaster && ImGui::CollapsingHeader("背景GP：流れ・配置", ImGuiTreeNodeFlags_DefaultOpen)) {
                         auto& v = Stage2Tuning::values;
-                        ImGui::SliderInt("ステージ2：流れるGP数", &v.gpCount, 0, 2);
+                        ImGui::SliderInt("ステージ2：流れるGP数", &v.gpCount, 0, 20);
                         ImGui::SliderFloat("GPの流速", &v.gpScrollSpeed, 0.0f, 6.0f);
                         ImGui::SliderFloat("GPの間隔", &v.gpSpacing, 260.0f, 1000.0f);
                         ImGui::DragFloat("GP開始X", &v.gpStartX, 1.0f, 0.0f, 1280.0f);

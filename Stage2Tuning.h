@@ -59,7 +59,11 @@ namespace Stage2Tuning {
         v.missileInterval = std::clamp(v.missileInterval, 20, 180);
         v.gpScrollSpeed = std::clamp(v.gpScrollSpeed, 0.0f, 6.0f);
         v.gpSpacing = std::clamp(v.gpSpacing, 260.0f, 1000.0f);
-        v.gpCount = std::clamp(v.gpCount, 0, 2);
+
+        //流れるGPの数
+        v.gpCount = std::clamp(v.gpCount, 0, 20);
+
+
         v.gpStartX = std::clamp(v.gpStartX, 0.0f, 1280.0f);
         v.gpLeftY = std::clamp(v.gpLeftY, 50.0f, 650.0f);
         v.gpRightY = std::clamp(v.gpRightY, 50.0f, 650.0f);

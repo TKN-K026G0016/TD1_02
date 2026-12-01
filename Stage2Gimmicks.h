@@ -99,6 +99,7 @@ public:
                 m.active = false;
         }
     }
+
     Vector2 Anchor(int index) const {
         // Two GP per screen, spaced by 640px, flowing slowly to the left.
         // Wrap each GP cleanly after leaving the screen.
@@ -108,6 +109,7 @@ public:
         while (x > 1240.0f) x -= 1280.0f;
         return { x, index % 2 ? Stage2Tuning::values.gpRightY : Stage2Tuning::values.gpLeftY };
     }
+
     bool IsSplit() const { return split_; }
     float Loosen() const { return loosen_; }
     bool ConsumeLoosen() {
