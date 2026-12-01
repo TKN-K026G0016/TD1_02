@@ -83,7 +83,6 @@ enum class TextureType {
 
 	BossForm2EyeNormal,
 
-	BossForm2Shadow,
 	BossForm2Missile,
 	BossForm2Cutter,
 
@@ -115,6 +114,7 @@ enum class TextureType {
 	WindScrewEffect,
 	PeelOffEffect,
 	PeelOffBackground,
+	TackleForm2Background,
 
 	//UI
 

@@ -4,6 +4,8 @@
 #include "Tool.h"
 #include "Texture.h"
 
+#include "BossBase.h"
+
 #define _USE_MATH_DEFINES
 #include <math.h>
 
@@ -110,6 +112,33 @@ private:
 
 #pragma endregion
 
+#pragma region データ: Form2BackgroundEffect
+
+class TackleForm2BackgroundEffect {
+public:
+	TackleForm2BackgroundEffect(TackleForm2Side tackleSide);
+
+	void Update(void);
+	void Draw(void);
+
+	bool GetIsShoot(void) const;
+
+private:
+	Vector2 pos_ = {};
+	Vector2 velocity_ = {};
+
+	bool isShoot_ = false;
+
+	Timer breakTimer_{ 80 };
+
+	//突進方向(0~4)
+	TackleForm2Side nowSide_ = TackleForm2Side::Up;
+
+	Texture texture_ = {};
+};
+
+#pragma endregion
+
 #pragma region データ: AnimEffect
 
 class AnimEffect {
@@ -143,6 +172,7 @@ void CreateTriangleEffect(Vector2 pos, float sizeValue, float moveSpeed, float m
 void CreateCircleEffect(Vector2 pos, float endSizeValue, float easingSpeed, unsigned int color, TypeDrawEffect typeDraw);
 
 void CreatePeelOffBackground(void);
+void CreateTackleForm2Background(TackleForm2Side side);
 
 void CreateExplosionEffect(Vector2 pos, TypeDrawEffect typeDraw);
 void CreateWindScrewEffect(Vector2 pos, TypeDrawEffect typeDraw);

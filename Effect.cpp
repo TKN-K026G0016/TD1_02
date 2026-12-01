@@ -80,6 +80,39 @@ static std::vector<PeelOffBackground> peelOffBackgrounds;
 
 #pragma endregion
 
+#pragma region データ: TackleForm2Background
+
+struct DataTackleForm2BackgroundEffect {
+	Vector2 size = { 128, 128 };
+
+	//移動関係
+	float firstMoveSpeed = 10.0f;
+	float accelerationSpeed = 0.1f;
+
+	//開始地点
+	Vector2 startPos[5] = {
+		//Up
+		{-200, 500},
+		//Down
+		{-200, 240},
+		//Left
+		{240, 940},
+		//Right
+		{1040, 940},
+		//Center
+		{-200, 940},
+	};
+
+	//ヨコに飛ぶ際の傾き
+	float rotateTheta = -ToFloat(M_PI) / 2.0f;
+
+	Texture texture = {};
+};
+static DataTackleForm2BackgroundEffect dataTackleForm2BackgroundEffect;
+static std::vector<TackleForm2BackgroundEffect> tackleForm2BackgroundEffects;
+
+#pragma endregion
+
 #pragma region データ: AnimEffect
 
 static std::vector<AnimEffect> animEffects;
@@ -149,6 +182,10 @@ static void InitPeelOffBackground(void);
 static void UpdatePeelOffBackground(void);
 static void DrawPeelOffBackground(void);
 
+static void InitTackleForm2Background(void);
+static void UpdateTackleForm2Background(void);
+static void DrawTackleForm2Background(void);
+
 static void InitAnimEffect();
 static void UpdateAnimEffect();
 static void DrawAnimEffectAsObj();
@@ -167,6 +204,7 @@ void InitEffect(void) {
 	InitTriangleEffect();
 	InitCircleEffect();
 	InitPeelOffBackground();
+	InitTackleForm2Background();
 
 	InitAnimEffect();
 	InitExplosionEffect();
@@ -180,6 +218,7 @@ void UpdateEffect(void) {
 	UpdateTriangleEffect();
 	UpdateCircleEffect();
 	UpdatePeelOffBackground();
+	UpdateTackleForm2Background();
 
 	UpdateAnimEffect();
 
@@ -188,6 +227,8 @@ void UpdateEffect(void) {
 
 void DrawEffectAsBG(void) {
 	RenderCamera::Scope camera(RenderCamera::Effect);
+
+	DrawTackleForm2Background();
 	DrawPeelOffBackground();
 }
 
@@ -588,6 +629,113 @@ void PeelOffBackground::Draw(void) {
 }
 
 bool PeelOffBackground::GetIsShoot(void) const {
+	return isShoot_;
+}
+
+#pragma endregion
+
+#pragma endregion
+
+#pragma region 関数: TackleForm2Background
+
+static void InitTackleForm2Background(void){
+	dataTackleForm2BackgroundEffect.texture = GetTexture(TextureType::TackleForm2Background);
+
+	tackleForm2BackgroundEffects.clear();
+}
+
+static void UpdateTackleForm2Background(void) {
+	for (std::size_t i = 0; i < tackleForm2BackgroundEffects.size();) {
+
+		tackleForm2BackgroundEffects[i].Update();
+
+		if (!tackleForm2BackgroundEffects[i].GetIsShoot()) {
+			tackleForm2BackgroundEffects.erase(tackleForm2BackgroundEffects.begin() + i);
+
+			continue;
+		}
+
+		i++;
+	}
+
+}
+
+static void DrawTackleForm2Background(void) {
+	for (std::size_t i = 0; i < tackleForm2BackgroundEffects.size();) {
+			
+		tackleForm2BackgroundEffects[i].Draw();
+
+		i++;
+	}
+}
+
+/// <summary>
+/// Tackle(Form2)の背景演出生成処理
+/// </summary>
+/// <param name="side">タックルの方向</param>
+void CreateTackleForm2Background(TackleForm2Side side) {
+	tackleForm2BackgroundEffects.push_back(TackleForm2BackgroundEffect(side));
+}
+
+#pragma region 関数: TackleForm2Backgroundクラス関係
+
+TackleForm2BackgroundEffect::TackleForm2BackgroundEffect(TackleForm2Side tackleSide) {
+	isShoot_ = true;
+	nowSide_ = tackleSide;
+
+	pos_ = dataTackleForm2BackgroundEffect.startPos[ToInt(tackleSide)];
+
+	//ヨコの初速度
+	if (nowSide_ == TackleForm2Side::Up || nowSide_ == TackleForm2Side::Down) {
+		velocity_ = { dataTackleForm2BackgroundEffect.firstMoveSpeed, 0 };
+	}
+	//タテの初速度
+	else {
+		velocity_ = { 0, -dataTackleForm2BackgroundEffect.firstMoveSpeed };
+	}
+
+	texture_ = dataTackleForm2BackgroundEffect.texture;
+}
+
+/// <summary>
+/// 移動と自壊処理
+/// </summary>
+void TackleForm2BackgroundEffect::Update(void) {
+	//ヨコ
+	if (nowSide_ == TackleForm2Side::Up || nowSide_ == TackleForm2Side::Down) {
+		velocity_.x += dataTackleForm2BackgroundEffect.accelerationSpeed;
+	}
+	//タテ
+	else {
+		velocity_.y -= dataTackleForm2BackgroundEffect.accelerationSpeed;
+	}
+
+	//座標に反映
+	pos_ = AddVector2(pos_, velocity_);
+
+#pragma region 自壊処理
+
+	breakTimer_.CountUp();
+	if (breakTimer_.IsReady()) {
+		breakTimer_.Reset();
+		isShoot_ = false;
+	}
+
+#pragma endregion
+
+	UpdateAnimation(texture_);
+}
+
+/// <summary>
+/// 描画処理
+/// </summary>
+void TackleForm2BackgroundEffect::Draw(void) {
+	float angle = (nowSide_ == TackleForm2Side::Up || nowSide_ == TackleForm2Side::Down) ? dataTackleForm2BackgroundEffect.rotateTheta : 0.0f;
+
+	DrawTextureAsObj(dataTackleForm2BackgroundEffect.texture, pos_, dataTackleForm2BackgroundEffect.size, angle, false);
+}
+
+bool TackleForm2BackgroundEffect::GetIsShoot(void) const {
 	return isShoot_;
 }
 

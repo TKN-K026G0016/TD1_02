@@ -97,7 +97,6 @@ void InitTexture(void) {
 
 		{ Novice::LoadTexture("./resources/texture/boss/form2/eye/eye_normal.png"), { 128, 128 }, {0}, 0, 0, WHITE },
 
-		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/boss_shadow.png"), { 128, 128 }, {5}, 5, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/missile.png"), { 128, 128 }, {6}, 2, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/cutter2.png"), { 128, 128 }, {0}, 0, 0, WHITE },
 
@@ -131,6 +130,7 @@ void InitTexture(void) {
 		{ LoadEffectTexture("./resources/texture/effect/wind_screw_effect.png", 128, 128, 10), { 128, 128 }, {2}, 10, 0, WHITE },
 		{ LoadEffectTexture("./resources/texture/effect/peel_off_effect.png", 256, 256, 5), { 256, 256 }, {3}, 5, 0, WHITE },
 		{ LoadEffectTexture("./resources/texture/effect/peel_off_background.png", 1280, 720, 0), { 1280, 720 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/boss_shadow.png"), { 128, 128 }, {5}, 5, 0, WHITE },
 
 		//UI
 
