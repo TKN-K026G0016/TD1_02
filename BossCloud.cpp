@@ -1,6 +1,7 @@
 #include "RenderCameraDraw.h"
 #include "CameraBackgroundTuning.h"
 #include "BossCloud.h"
+#include "RoundIntro.h"
 #include <map>
 #include <string>
 #include <cmath>
@@ -9,6 +10,9 @@
 #include <cstring>
 
 namespace CloudRuntime {
+
+	// 開始カットインを流したかどうか(雲が上に着いた時に1回だけ流す)
+	bool introShown = false;
 
 	// 再入場しても同じ画像を繰り返し読み込まない。
 	int CloudTexture(const char* path) {
@@ -228,6 +232,8 @@ namespace CloudRuntime {
 			sunR = 0.0f;
 			// 主人公・杭・体力・攻撃のタイミングも最初から
 			playerOn = false;
+			introShown = false;
+			RoundIntro::Stop();
 			windOn = false;
 			windFade = 0.0f;
 			jumpReady = true;
@@ -783,8 +789,17 @@ namespace CloudRuntime {
 			}
 		}
 
-		// ---------- 主人公(雲が上に着いたら、下から出てくる) ----------
-		if (playerOn == false && isClear == false && centerY <= kGoalY + 50.0f) {
+		//開始カットイン
+		if (centerY > kGoalY + 50.0f) {
+			introShown = false;   // まだ登っている最中(やり直した時もここで戻る)
+		}
+		if (introShown == false && playerOn == false && isClear == false && centerY <= kGoalY + 50.0f) {
+			introShown = true;
+			RoundIntro::Start(2);   // 雲ステージ = ROUND 3/4
+		}
+
+		// 主人公(カットインが終わったら下から出てくる)
+		if (playerOn == false && isClear == false && centerY <= kGoalY + 50.0f && !RoundIntro::IsPlaying()) {
 			playerOn = true;
 			player.pos.x = kCenterX;
 			player.pos.y = 790.0f;

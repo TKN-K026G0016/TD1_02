@@ -13,6 +13,7 @@
 #include <Novice.h>
 #include <dinput.h>
 #include "GameOver.h"
+#include "RoundIntro.h"
 
 namespace {
     StageId currentStage = StageId::Copter;
@@ -36,6 +37,13 @@ void ResetStageBattle(StageId stage) {
     case StageId::Coaster: Stage2::Init(); break;
     case StageId::Cloud: InitCloudStage(); break;
     case StageId::Form4: Stage4::Init(); break;
+    }
+    // 戦闘開始前の演出
+    // 雲ステージだけは雲が上に着いた時に BossCloud.cpp 側で流す
+    if (stage == StageId::Cloud) {
+        RoundIntro::Stop();
+    } else {
+        RoundIntro::Start(static_cast<int>(stage) - 1);
     }
 }
 
@@ -70,6 +78,13 @@ void UpdateStage() {
         }
         return;
     }
+    // 演出中は戦闘を止める。雲ステージだけは雲を動かし続ける
+    if (RoundIntro::IsPlaying()) {
+        RoundIntro::Update();
+        if (currentStage == StageId::Cloud) UpdateCloudStage();
+        return;
+    }
+
     switch (currentStage) {
     case StageId::Copter: Stage1::Update(liveKeys); break;
     case StageId::Coaster: Stage2::Update(liveKeys); break;

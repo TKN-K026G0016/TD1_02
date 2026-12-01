@@ -3,6 +3,7 @@
 #include "scene_manager.h"
 #include "Camera.h"
 #include "Stage.h"
+#include "RoundIntro.h"
 #include <Novice.h>
 
 static void Pause(void) {
@@ -24,6 +25,7 @@ void UpdatePlay(void) {
 }
 
 void DrawPlay(void) {
-    
+
     DrawStage();
+    RoundIntro::Draw();
 }
