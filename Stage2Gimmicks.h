@@ -139,17 +139,34 @@ public:
     void Draw() const {
         if (!RenderCamera::Visible())return;
         for (int i = 0;i < 4;++i) if (missiles_[i].active) {
-            // PNGを登録していれば専用画像で描画し、未登録時は従来の図形に戻す。
+
             const Missile& m = missiles_[i];
             const auto& missileImage = AssetEditor::assets[AssetEditor::Stage2Missile];
             if (missileImage.handle >= 0 && missileImage.width > 0) {
+                // --- アニメーション設定（シートに合わせて変更） ---
+                constexpr int kFrameCount = 3;     // 横に並んでいるコマ数（1なら静止画）
+                constexpr int kAnimInterval = 7;   // 何フレームごとに次のコマへ進むか（60fps基準）
+                // ------------------------------------------------
+
+                const int frameW = (std::max)(1, missileImage.width / kFrameCount);
+                const int frameH = missileImage.height;
+                const int animFrame = (m.age / kAnimInterval) % kFrameCount;
+                const int srcX = animFrame * frameW;
+
                 const float scale = GetCameraZoom() * AssetEditor::Scale(AssetEditor::Stage2Missile);
                 const Vector2i screen = PortalDraw::ToScreen(m.position);
-                const int dw = int(missileImage.width * scale);
-                const int dh = int(missileImage.height * scale);
+                const int dw = int(frameW * scale);
+                const int dh = int(frameH * scale);
                 const float direction = std::atan2(m.velocity.y, m.velocity.x);
-                Novice::DrawSprite(screen.x - dw / 2, screen.y - dh / 2,
-                    missileImage.handle, scale, scale, -direction, 0xFFFFFFFF);
+
+                Novice::DrawSpriteRect(
+                    screen.x - dw / 2, screen.y - dh / 2,
+                    srcX, 0, frameW, frameH,
+                    missileImage.handle,
+                    scale / kFrameCount, scale,
+                    -direction,
+                    0xFFFFFFFF
+                );
                 continue;
             }
             const float angle = std::atan2(m.velocity.y, m.velocity.x);
