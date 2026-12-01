@@ -14,29 +14,40 @@
 #include "Title.h"
 #include "Play.h"
 #include "Pause.h"
+#include "GameOver.h"
+#include "Stage.h"
+#include "Camera.h"
 
 #pragma region データ: シーン関係
 
 // 初期化関数の配列
-static constexpr void (*InitFuncs[ToInt(Scene::Count)])(void) = {
+static constexpr void (*InitFuncs[])(void) = {
 	InitTitle,
 	InitPlay,
 	InitPause,
+	InitGameOver,
 };
 
 // アップデート関数の配列
-static constexpr void (*UpdateFuncs[ToInt(Scene::Count)])(void) = {
+static constexpr void (*UpdateFuncs[])(void) = {
 	UpdateTitle,
 	UpdatePlay,
 	UpdatePause,
+	UpdateGameOver,
 };
 
 // 描画関数の配列
-static constexpr void (*DrawFuncs[ToInt(Scene::Count)])(void) = {
+static constexpr void (*DrawFuncs[])(void) = {
 	DrawTitle,
 	DrawPlay,
 	DrawPause,
+	DrawGameOver,
 };
+
+// シーン追加時に関数登録が漏れたら、実行時ではなくコンパイル時に検出する。
+static_assert(sizeof(InitFuncs) / sizeof(InitFuncs[0]) == ToInt(Scene::Count), "Missing scene init");
+static_assert(sizeof(UpdateFuncs) / sizeof(UpdateFuncs[0]) == ToInt(Scene::Count), "Missing scene update");
+static_assert(sizeof(DrawFuncs) / sizeof(DrawFuncs[0]) == ToInt(Scene::Count), "Missing scene draw");
 
 //現在のシーン
 static Scene nowScene = Scene::Title;
@@ -123,7 +134,12 @@ static void MoveFadePanel(void) {
 					break;
 				case FadeTarget::Play:
 					ChangeScene(Scene::Play);
-
+					break;
+				case FadeTarget::Continue:
+					// InitPlay() はステージ1に戻すため、現在のステージだけを再初期化する。
+					RetryStage();
+					UpdateCamera();
+					ChangeSceneImmediate(Scene::Play);
 					break;
 				}
 			}
@@ -201,9 +217,10 @@ void UpdateScene(void) {
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void DrawScene(void) {
-	if (nowScene == Scene::Pause) {
+	if (nowScene == Scene::Pause || nowScene == Scene::GameOver) {
+		// ゲームオーバー中も戦闘画面を止めたまま、メニューを重ねる。
 		DrawPlay();
-		DrawPause();
+		DrawFuncs[ToInt(nowScene)]();
 	}
 	else {
 		DrawFuncs[ToInt(nowScene)]();
