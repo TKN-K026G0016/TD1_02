@@ -14,6 +14,7 @@
 #include <dinput.h>
 #include "GameOver.h"
 #include "RoundIntro.h"
+#include "ScoreSystem.h"
 
 namespace {
     StageId currentStage = StageId::Copter;
@@ -30,6 +31,7 @@ void ResetStageBattle(StageId stage) {
     CameraBackgroundTuning::SelectStage(int(stage));
     SetBossMashCamera(false, 640, 360);
     InitGameOver();
+    ScoreSystem::BeginStage(static_cast<int>(stage)); // コンティニュー時は開始時点の点数へ戻す
     ExactPlayerBattle::SetLargeArena(stage == StageId::Form4);
     SetLargeArenaCamera(stage == StageId::Form4);
     switch (currentStage) {
@@ -49,6 +51,7 @@ void ResetStageBattle(StageId stage) {
 
 void InitStage() {
     StageBattle::LoadSettings();
+    ScoreSystem::ResetRun();
     ResetStageBattle(StageId::Copter);
 }
 
@@ -84,6 +87,7 @@ void UpdateStage() {
         if (currentStage == StageId::Cloud) UpdateCloudStage();
         return;
     }
+    ScoreSystem::Tick(); // 戦闘中のみ: 点数ポップアップと戦闘時間を進める
 
     switch (currentStage) {
     case StageId::Copter: Stage1::Update(liveKeys); break;
@@ -100,6 +104,8 @@ void DrawStage() {
     case StageId::Cloud: DrawCloudStage(); break;
     case StageId::Form4: Stage4::Draw(); break;
     }
+    ScoreSystem::DrawPopups();
+    ScoreSystem::DrawHud();
 }
 
 Vector2 GetGravityScale() { return kGravityScale; }

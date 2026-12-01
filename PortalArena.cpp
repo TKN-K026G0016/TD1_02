@@ -14,6 +14,7 @@
 #include "PortalDraw.h"
 #include "PortalMath.h"
 #include "Texture.h"
+#include "ScoreSystem.h"
 #include <Novice.h>
 #include <cmath>
 
@@ -157,8 +158,11 @@ bool PortalArena::Update() {
             PeelEditor::kTargetCount,
             points, totalCount);
         // 本体(0)と目(最終番号)は移動用GP。張力が足りても破壊要求しない。
-        if (part > 0 && part != 9 && ScrewExists(part))
+        if (part > 0 && part != 9 && ScrewExists(part)) {
+            // スコア用: 引きはがし(引っ張りイベントあり)か、緩ませ100%かを記録する。
+            ScoreSystem::NotePeelKind(snap.yankTarget >= fixedCount);
             player_.QueueSampleArmorPeel(part);
+        }
         // 実際に引っ張るイベントが発生したときだけ失敗判定する。
         // 緩ませだけで外れた場合に失敗扱いしない。
         if (BossCombatEditor::values.twoGripPeelEnabled &&

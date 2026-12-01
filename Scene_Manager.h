@@ -17,6 +17,8 @@ enum class Scene {
 	Pause,
 	//ゲームオーバー
 	GameOver,
+	//リザルト(ボス4撃破後)
+	Result,
 
 	Count
 };

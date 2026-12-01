@@ -31,6 +31,7 @@
 #include "GameHudEditor.h"
 #include "GameOver.h"
 #include "Scene_Manager.h"
+#include "ScoreSystem.h"
 
 #include "Effect.h"
 
@@ -240,6 +241,10 @@ void StageBattle::Update(const char* liveKeys) {
             //ヒットストップ発生
             TriggerHitStopEffect(0);
 
+            {
+                const Vector2 screwPos = battleContext.arena.GetScrewWorldPosition(peelRequest);
+                ScoreSystem::OnScrewPeeled(screwPos.x, screwPos.y);
+            }
             battleContext.arena.NotifyArmorPeeled(peelRequest);
             player.OnArmorPeeled();
         }
@@ -252,7 +257,10 @@ void StageBattle::Update(const char* liveKeys) {
     if (battleContext.stageCleared) return;
     if (battleContext.boss.IsDefeated()) {
         battleContext.boss.Update(); // コプターの撃破時落下は最後まで見せる
-        if (++battleContext.clearDelayFrames >= 45) battleContext.stageCleared = true;
+        if (++battleContext.clearDelayFrames >= 45) {
+            battleContext.stageCleared = true;
+            ScoreSystem::OnStageCleared(int(GetStageId()));
+        }
         return;
     }
     {
