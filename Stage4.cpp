@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include "GameOver.h"
+#include "ScoreSystem.h"
 
 // 第4形態の攻撃AI。プレイヤー・ネジ・カメラは共通処理。ワールドは右・上が正。
 namespace {
@@ -41,6 +42,7 @@ namespace {
         bool custom[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
         int maxParts = 0;
         bool cleared = false;
+        int clearWait = 0;
 
     };
     State s;
@@ -161,7 +163,8 @@ void Stage4::Update() {
     editorKey = pressed;
     if (editorOpen)return;
 #endif
-    if (s.cleared) return;
+    // 撃破後は「CLEAR!」を少し見せてからリザルトへ。
+    if (s.cleared) { if (++s.clearWait == 120) ChangeScene(Scene::Result); return; }
     SyncTargets();
     if (arena.Update()) { Init();return; }
     auto& player = arena.GetPlayer();s.p = player.GetPosition();
@@ -171,9 +174,11 @@ void Stage4::Update() {
     GameHudEditor::Tick(!player.IsDefeated());
     const int peel = player.ConsumeArmorPeelRequest();
     if (PeelEditor::CustomTarget(peel) && s.custom[peel - PeelEditor::kCustomFirst]) {
+        { const Vector2 sp = arena.GetScrewWorldPosition(peel); ScoreSystem::OnScrewPeeled(sp.x, sp.y); }
         s.custom[peel - PeelEditor::kCustomFirst] = false;arena.NotifyArmorPeeled(peel);player.OnArmorPeeled();SyncTargets();
     }
     if (peel >= 1 && peel <= 4 && s.parts[peel - 1] > 0) {
+        { const Vector2 sp = arena.GetScrewWorldPosition(peel); ScoreSystem::OnScrewPeeled(sp.x, sp.y); }
         s.parts[peel - 1] = 0;arena.NotifyArmorPeeled(peel);player.OnArmorPeeled();
         stopPart(peel - 1);
         SyncTargets();
@@ -183,6 +188,8 @@ void Stage4::Update() {
     constexpr int coreIndex = 8 + BossBattleSettings::kArmorHooks + PortalArena::kExtraBossPoints - 1;
     if (remaining() == 0 && s.coreCooldown == 0 && (snap.handGripIndex[0] == coreIndex || snap.handGripIndex[1] == coreIndex || player.HitTestEnemy(eye, 65.0f) != PortalAttackKind::None)) {
         s.bossHp = (std::max)(0, s.bossHp - 10);s.coreCooldown = 30;s.cleared = s.bossHp == 0;
+        ScoreSystem::AddWorld(ScoreSystem::kCoreHit, eye.x, eye.y);
+        if (s.cleared) ScoreSystem::OnFinalClear(player.GetHp(), player.GetMaxHp());
     }
     if (s.cleared) {
         endAttack(); s.repair = -1;

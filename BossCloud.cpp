@@ -2,6 +2,7 @@
 #include "CameraBackgroundTuning.h"
 #include "BossCloud.h"
 #include "RoundIntro.h"
+#include "ScoreSystem.h"
 #include <map>
 #include <string>
 #include <cmath>
@@ -1338,6 +1339,7 @@ namespace CloudRuntime {
 					if (sqrtf(peelGapX * peelGapX + peelGapY * peelGapY) >= kPeelNeedLen) {
 						if (rs.gripTarget == -1) {
 							// 雲を1つ剥がす(巻きで削れている途中でも剥がれる。削れた分はそのまま残る)
+							ScoreSystem::AddScreen(ScoreSystem::kScrewYank, rs.gripPos.x, rs.gripPos.y);
 							peelCloud();
 							if (bossHp <= 0) {
 								bossChip = 0.0f;
@@ -1345,6 +1347,7 @@ namespace CloudRuntime {
 						}
 						else if (rs.gripTarget == kSunSlot) {
 							// 太陽を引きはがす:太陽は縮んで消えて、攻撃はキャンセル
+							ScoreSystem::AddScreen(ScoreSystem::kScrewYank, rs.gripPos.x, rs.gripPos.y);
 							sunBroken = true;
 							stakeOn[rs.gripTarget] = false;
 							rs.gripTarget = -2;
@@ -1359,6 +1362,7 @@ namespace CloudRuntime {
 							stakePeels[stakePeelNext].vy = ropeDy / ropeDist * kPeelPieceSpeed - 3.0f;
 							stakePeels[stakePeelNext].s = 1.0f;
 							stakePeelNext = (stakePeelNext + 1) % kStakePeelMax;
+							ScoreSystem::AddScreen(ScoreSystem::kStakeYank, rs.gripPos.x, rs.gripPos.y);
 							stakeOn[rs.gripTarget] = false;
 							rs.gripTarget = -2;
 						}
@@ -1687,6 +1691,7 @@ namespace CloudRuntime {
 		// 雲の体力が無くなったらクリア(攻撃は止める)
 		if (bossHp <= 0 && isClear == false) {
 			isClear = true;
+			ScoreSystem::OnStageCleared(3);
 			attack = 0;
 			attackRunning = false;
 			waterH = 0.0f;
