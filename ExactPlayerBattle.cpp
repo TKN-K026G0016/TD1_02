@@ -601,9 +601,12 @@ namespace ExactSampleNonAlternateBattle {
 		static auto MoveY = [&](float amount) -> bool
 			{
 				player.pos.y += amount;
-				if (player.pos.y + kPlayerHalfH > kFloorY) {
-					player.pos.y = kFloorY - kPlayerHalfH;
-					return true;
+				// 穴の上にいない場合のみ床判定を行う
+				if (!ExactPlayerBattle::IsOverCenterPit(player.pos.x)) {
+					if (player.pos.y + kPlayerHalfH > kFloorY) {
+						player.pos.y = kFloorY - kPlayerHalfH;
+						return true;
+					}
 				}
 				if (player.pos.y - kPlayerHalfH < 0.0f) {
 					player.pos.y = kPlayerHalfH;

@@ -991,7 +991,7 @@ void Boss::Update() {
                 //突進方向の決定
                 DecideTackleSide();
                 //警告処理へ
-                ChangeState(BossState::Warning);
+                 ChangeState(BossState::Warning);
             }
         }
 
