@@ -14,6 +14,8 @@
 #include "Title.h"
 #include "Play.h"
 #include "Pause.h"
+#include "GameOver.h"
+#include "Stage.h"
 
 #pragma region データ: シーン関係
 
@@ -22,6 +24,7 @@ static constexpr void (*InitFuncs[ToInt(Scene::Count)])(void) = {
 	InitTitle,
 	InitPlay,
 	InitPause,
+	InitGameOver,
 };
 
 // アップデート関数の配列
@@ -29,6 +32,7 @@ static constexpr void (*UpdateFuncs[ToInt(Scene::Count)])(void) = {
 	UpdateTitle,
 	UpdatePlay,
 	UpdatePause,
+	UpdateGameOver,
 };
 
 // 描画関数の配列
@@ -36,6 +40,7 @@ static constexpr void (*DrawFuncs[ToInt(Scene::Count)])(void) = {
 	DrawTitle,
 	DrawPlay,
 	DrawPause,
+	DrawGameOver,
 };
 
 //現在のシーン
@@ -125,6 +130,11 @@ static void MoveFadePanel(void) {
 					ChangeScene(Scene::Play);
 
 					break;
+				case FadeTarget::Continue:
+					//Playの初期化(InitPlay)は通さず、今のボス部屋だけ最初の状態に戻す
+					RetryStage();
+					ChangeSceneImmediate(Scene::Play);
+					break;
 				}
 			}
 		}
@@ -204,6 +214,11 @@ void DrawScene(void) {
 	if (nowScene == Scene::Pause) {
 		DrawPlay();
 		DrawPause();
+	}
+	else if (nowScene == Scene::GameOver) {
+		//止まったプレイ画面の上にゲームオーバーを重ねる
+		DrawPlay();
+		DrawGameOver();
 	}
 	else {
 		DrawFuncs[ToInt(nowScene)]();

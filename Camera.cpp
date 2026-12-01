@@ -1,10 +1,13 @@
 #include "Camera.h"
+#include "RenderCamera.h"
 
 #include "Vector2.h"
 #include "Common.h"
 #include "Matrix.h"
 #include "Tool.h"
+#include "CameraBackgroundTuning.h"
 #include <cmath>
+#include <algorithm>
 
 
 struct Camera {
@@ -35,6 +38,12 @@ struct Camera {
     Matrix3x3 worldToScreenMatrix = {};
 };
 Camera camera;
+static bool largeArenaCamera = false;
+static Vector2 largeTarget{};
+void SetLargeArenaCamera(bool enabled, float x, float y) {
+    if (enabled && !largeArenaCamera) camera.zoom = (std::max)(1.0f, CameraBackgroundTuning::Current().zoom);
+    largeArenaCamera = enabled;largeTarget = { x,y };
+}
 
 /// <summary>
 /// 画面変換行列の更新処理
@@ -42,7 +51,7 @@ Camera camera;
 /// <param name=""></param>
 static void UpdateWorldToScreenMatrix(void) {
     //ワールド行列作成
-    Matrix3x3 worldMatrix = MakeWorldMatrix({ camera.zoom, camera.zoom }, camera.rotateTheta,
+    Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f / camera.zoom, 1.0f / camera.zoom }, camera.rotateTheta,
         { camera.pos.x + camera.shakeOffset.x, camera.pos.y + camera.shakeOffset.y });
     //ビュー行列
     Matrix3x3 viewMatrix = Inverse(worldMatrix);
@@ -75,14 +84,52 @@ void SetCameraFollowY(float playerWorldY) {
 
 void UpdateCamera(void) {
     // 座標をいきなり変えず、8%ずつ追従。描画を一切増やさず滑らかにする。
-    const float goalZoom = camera.bossMashCamera ? 1.28f : 1.0f;
-    // 【注意】通常時の描画倍率は1.0。連打中だけカメラを一時的に寄せる。
+    // カメラ設定：従来の固定モードを初期値として維持。
+    if (largeArenaCamera) {
+        const auto& cfg = CameraBackgroundTuning::Current();
+        camera.zoom += ((std::max)(1.0f, cfg.zoom) - camera.zoom) * 0.15f;
+        const float hx = 640.0f / camera.zoom, hy = 360.0f / camera.zoom;
+        const float x = (std::max)(hx, (std::min)(2500.0f - hx, largeTarget.x));
+        const float y = (std::max)(hy, (std::min)(1080.0f - hy, largeTarget.y));
+        const float ease = cfg.followEase;
+        camera.pos.x = (std::max)(hx, (std::min)(2500.0f - hx, camera.pos.x + (x - camera.pos.x) * ease));
+        camera.pos.y = (std::max)(hy, (std::min)(1080.0f - hy, camera.pos.y + (y - camera.pos.y) * ease));
+        CameraBackgroundTuning::cameraX = camera.pos.x; CameraBackgroundTuning::cameraY = camera.pos.y;
+        if (camera.shakeRemaining > 0) {
+            const float decay = float(camera.shakeRemaining) / float((std::max)(1, camera.shakeTotal));
+            ++camera.shakeTick;
+            camera.shakeOffset = { std::sin(camera.shakeTick * 2.37f) * camera.shakePower * decay,std::cos(camera.shakeTick * 1.71f) * camera.shakePower * decay };
+            --camera.shakeRemaining;
+        }
+        else camera.shakeOffset = {};
+        UpdateWorldToScreenMatrix(); return;
+    }
+    auto& t = CameraBackgroundTuning::Current();
+    const float goalZoom = camera.bossMashCamera ? 1.28f
+        : (std::max)(1.0f, t.zoom); // ステージより広い範囲を見せない
     camera.zoom += (goalZoom - camera.zoom) * 0.12f;
-    if (std::fabs(camera.zoom - goalZoom) < 0.001f)camera.zoom = goalZoom;
-    const float focusX = camera.bossMashCamera ? camera.mashFocus.x : 640.0f;
-    const float focusY = camera.bossMashCamera ? camera.mashFocus.y : camera.followTargetY;
-    camera.pos.x += (focusX - camera.pos.x) * 0.12f;
-    camera.pos.y += (focusY - camera.pos.y) * 0.12f;
+    if (std::fabs(camera.zoom - goalZoom) < 0.001f) camera.zoom = goalZoom;
+    const float wantedX = (t.follow ? CameraBackgroundTuning::targetX : 640.0f) + t.offsetX;
+    const float wantedY = (t.follow ? CameraBackgroundTuning::targetY : 360.0f) + t.offsetY;
+    const float focusX = camera.bossMashCamera ? camera.mashFocus.x
+        : CameraBackgroundTuning::Clamp(wantedX, t.minX, t.maxX);
+    const float focusY = camera.bossMashCamera ? camera.mashFocus.y
+        : CameraBackgroundTuning::Clamp(wantedY, t.minY, t.maxY);
+    const float ease = camera.bossMashCamera ? 0.12f : CameraBackgroundTuning::Clamp(t.followEase, 0.01f, 1.0f);
+    camera.pos.x += (focusX - camera.pos.x) * ease;
+    camera.pos.y += (focusY - camera.pos.y) * ease;
+    // 【ステージ外の映り込み防止】カメラの画面端がステージ境界を越えないよう制限。
+    // 画面と同じ1280x720の固定ステージでは、等倍ならカメラ中心は固定になる。
+    // 拡大中は、見える範囲に応じた分だけ追従できる。
+    const float halfViewX = camera.viewSize.x * 0.5f / camera.zoom;
+    const float halfViewY = camera.viewSize.y * 0.5f / camera.zoom;
+    const float midX = 640.0f, midY = 360.0f;
+    const float limitX = (std::max)(0.0f, midX - halfViewX);
+    const float limitY = (std::max)(0.0f, midY - halfViewY);
+    camera.pos.x = (std::max)(midX - limitX, (std::min)(midX + limitX, camera.pos.x));
+    camera.pos.y = (std::max)(midY - limitY, (std::min)(midY + limitY, camera.pos.y));
+    CameraBackgroundTuning::cameraX = camera.pos.x;
+    CameraBackgroundTuning::cameraY = camera.pos.y;
     // ボス着地や外装剥がれでは、一瞬だけ世界を拡大する。オブジェクト追加なし。
     if (camera.zoomPunchRemaining > 0) {
         // ズームは上の専用補間で制御。既存のPunch演出はシェイク優先。
@@ -127,7 +174,9 @@ void ShakeCamera(float power, int frames) {
 /// </summary>
 /// <returns>camera.zoom</returns>
 float GetCameraZoom(void) {
-    return camera.zoom;
+    const auto* s = RenderCamera::Current();
+    if (!s || s->mode == RenderCamera::Legacy) return camera.zoom;
+    return s->scale * (s->mode == RenderCamera::Linked && s->zoom ? camera.zoom : 1.0f);
 }
 
 /// <summary>
@@ -135,7 +184,16 @@ float GetCameraZoom(void) {
 /// </summary>
 /// <returns>camera.worldToScreenMatrix</returns>
 Matrix3x3 GetWorldToScreenMatrix(void) {
-    return camera.worldToScreenMatrix;
+    const auto* s = RenderCamera::Current();
+    if (!s || s->mode == RenderCamera::Legacy) return camera.worldToScreenMatrix;
+    const bool linked = s->mode == RenderCamera::Linked;
+    const float z = GetCameraZoom();
+    const float cx = linked && s->x ? camera.pos.x : 640.0f;
+    const float cy = linked && s->y ? camera.pos.y : 360.0f;
+    const float shx = linked && s->shake ? camera.shakeOffset.x : 0.0f;
+    const float shy = linked && s->shake ? camera.shakeOffset.y : 0.0f;
+    Matrix3x3 m = { {{z,0,0},{0,-z,0},{640.0f - (cx + shx) * z + s->offsetX,360.0f + (cy + shy) * z + s->offsetY,1}} };
+    return m;
 }
 
 #pragma endregion

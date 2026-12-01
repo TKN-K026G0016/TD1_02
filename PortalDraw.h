@@ -1,5 +1,6 @@
 #pragma once
 #include "PortalMath.h"
+#include "RenderCamera.h"
 #include "Camera.h"
 #include "Tool.h"
 #include <Novice.h>
@@ -16,16 +17,19 @@ namespace PortalDraw {
         return px > 0 ? px : 1;
     }
     inline void Circle(Vector2 p, float r, unsigned int c, bool fill = true) {
+        if (!RenderCamera::Visible())return;
         Vector2i s = ToScreen(p);
         Novice::DrawEllipse(s.x, s.y, Scale(r), Scale(r), 0.0f, c,
             fill ? kFillModeSolid : kFillModeWireFrame);
     }
     inline void Line(Vector2 a, Vector2 b, unsigned int c) {
+        if (!RenderCamera::Visible())return;
         Vector2i p = ToScreen(a);
         Vector2i q = ToScreen(b);
         Novice::DrawLine(p.x, p.y, q.x, q.y, c);
     }
     inline void Box(Vector2 center, float w, float h, unsigned int c) {
+        if (!RenderCamera::Visible())return;
         Vector2i s = ToScreen(center);
         int width = Scale(w);
         int height = Scale(h);
@@ -35,6 +39,7 @@ namespace PortalDraw {
     // 【空中回転攻撃の描画】BOXのみ回転させる。物理判定は回転させない。
     // Noviceの描画角はスクリーン基準なので、+Y上向きの角度を反転する。
     inline void RotatedBox(Vector2 center, float w, float h, float worldAngle, unsigned int c) {
+        if (!RenderCamera::Visible())return;
         Vector2i s = ToScreen(center);
         const int width = Scale(w);
         const int height = Scale(h);

@@ -1,3 +1,5 @@
+#include "AssetEditor.h"
+#include "CameraBackgroundTuning.h"
 // ============================================================================
 // 【このファイルの役割】PortalArena.cpp — ボス戦の床・杭・プレイヤー管理
 // 移動杭と外装ネジの座標をまとめ、プレイヤー更新へ渡す。背景/杭とプレイヤーは別々に描く。
@@ -7,12 +9,20 @@
 // ============================================================================
 
 #include "PortalArena.h"
+#include "ExactPlayerBattle.h"
+#include "MiniUnityEditor.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
+#include "Texture.h"
 #include <Novice.h>
 #include <cmath>
 
+
+
 using namespace PortalMath;
+namespace {
+    constexpr int kEditorGripCapacity = MiniUnityEditor::kMaxEditorGripPoints;
+}
 // ------------------------------------------------------------------------
 // 【関数】PortalArena::Initialize()
 // 何をする？ オブジェクトを使い始めるときに値を初期状態へ戻す。リトライ時にも重要。
@@ -20,8 +30,29 @@ using namespace PortalMath;
 // ------------------------------------------------------------------------
 void PortalArena::Initialize() {
     player_.Initialize({ 420.0f,110.0f });
-    frame_ = 0;connected_ = false;mashPulse_ = false;
+    ExactPlayerBattle::Reset();
+    coasterStage_ = false;
+    form4_ = false;
+    armorTension_.SetForm(0);
+    for (bool& removed : removedForm4_) removed = false;
+    for (int i = 0; i < PeelEditor::kTargetCount - PeelEditor::kCustomFirst; ++i) {
+        customEnabled_[i] = false;
+        customPoints_[i] = {};
+    }
+    frame_ = 0;lastFailedYankFrame_ = -1000;
+    for (int i = 0; i < kMaxAnchors; ++i) movingGpRespawnAt_[i] = 0;
+    stage2_.Reset();armorTension_.Reset();connected_ = false;mashPulse_ = false;
     for (int i = 0;i < BossBattleSettings::kArmorHooks;++i) { armorPointEnabled_[i] = false;armorPoints_[i] = {}; }
+    for (int i = 0;i < kExtraBossPoints;++i) { extraPointEnabled_[i] = false;extraPoints_[i] = {}; }
+
+#pragma region テクスチャ読み込み処理
+    bgForm1Texture = GetTexture(TextureType::BackgroundForm1);
+    bg1Form2Texture = GetTexture(TextureType::Background1Form2);
+    bg2Form2Texture = GetTexture(TextureType::Background2Form2);
+    bg3Form2Texture = GetTexture(TextureType::Background3Form2);
+
+#pragma endregion
+
 }
 // ------------------------------------------------------------------------
 // 【関数】PortalArena::SetBattleSettings()
@@ -41,12 +72,37 @@ void PortalArena::SetBattleSettings(const BossBattleSettings& settings) {
 void PortalArena::SetBossArmorTargets(const Vector2 points[BossBattleSettings::kArmorHooks], const bool enabled[BossBattleSettings::kArmorHooks]) {
     for (int i = 0;i < BossBattleSettings::kArmorHooks;++i) { armorPointEnabled_[i] = enabled[i];armorPoints_[i] = points[i]; }
 }
+void PortalArena::SetBossExtraTargets(const Vector2 points[kExtraBossPoints], const bool enabled[kExtraBossPoints]) {
+    for (int i = 0; i < kExtraBossPoints; ++i) { extraPointEnabled_[i] = enabled[i];extraPoints_[i] = points[i]; }
+}
 // ------------------------------------------------------------------------
 // 【関数】PortalArena::Update()
 // 何をする？ 1フレーム分の入力・物理・状態遷移を進める。描画ではなく内部状態を更新する。
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
+void PortalArena::ConfigureForm4(const Vector2* anchors) {
+    form4_ = true; armorTension_.SetForm(3); anchorCount_ = 8;
+    for (int i = 0;i < anchorCount_;++i) anchors_[i] = anchors[i];
+}
+void PortalArena::RemoveForm4Grip(int index) { if (form4_ && index >= 0 && index < anchorCount_) removedForm4_[index] = true; }
+int PortalArena::ActiveAnchorCount() const {
+    return coasterStage_ ? Stage2Tuning::values.gpCount : anchorCount_;
+}
+Vector2 PortalArena::AnchorPosition(int index) const {
+    return coasterStage_ ? stage2_.Anchor(index) : anchors_[index];
+}
+int PortalArena::CollectSceneGrips(Vector2* grips, int capacity) const {
+    if (form4_) return 0;
+    return MiniUnityEditor::CollectGripPoints(coasterStage_ ? 2 : 1, grips, capacity);
+}
+
 bool PortalArena::Update() {
+    const int anchorCount = ActiveAnchorCount();
+    // エディターのGPは目標配列に直接書き込む。中間配列とコピーを省く。
+    Vector2 points[kMaxAnchors + kEditorGripCapacity + PeelEditor::kTargetCount] = {};
+    const int additionalCount = CollectSceneGrips(points + anchorCount, kEditorGripCapacity);
+    const int fixedCount = anchorCount + additionalCount;
+    const int totalCount = fixedCount + PeelEditor::kTargetCount;
     // 【注目】【入力取得】キーボード／ゲームパッドを共通形式へ変換。
     const PortalCommands commands = input_.Read();
     connected_ = commands.connected;
@@ -55,102 +111,94 @@ bool PortalArena::Update() {
     // 【ターゲット一覧】設定された移動用杭＋ボス外装の四隅ネジ4点。
     // 取り外した外装は巨大な距離へ追い出して選択できなくする。
     // 【注目】【目標配列】前半＝移動杭、後半＝ボスのネジ。固定杭の個数を境界としてPlayerに渡す。
-    Vector2 points[kMaxAnchors + BossBattleSettings::kArmorHooks] = {};
-    for (int i = 0;i < anchorCount_;++i) points[i] = anchors_[i];
-    for (int i = 0;i < BossBattleSettings::kArmorHooks;++i) points[anchorCount_ + i] = armorPointEnabled_[i]
+    for (int i = 0; i < anchorCount; ++i) {
+        // 外れた流れるGPはサンプルの杭と同じ600F、選択対象に含めない。
+        points[i] = MovingGpAvailable(i)
+            ? AnchorPosition(i)
+            : Vector2{ 100000.0f, 100000.0f };
+    }
+    for (int i = 0;i < BossBattleSettings::kArmorHooks;++i) points[fixedCount + i] = armorPointEnabled_[i]
         ? armorPoints_[i] : Vector2{ 100000.0f,100000.0f };
-    // 【注目】【プレイヤー更新】敵に倒されていなければ物理・攻撃・触手を進める。
-    if (!player_.IsDefeated()) player_.Update(commands, points, anchorCount_ + BossBattleSettings::kArmorHooks, anchorCount_);
+    // ジェットとパイプも部位剥がしの対象として数える。
+    // 目と本体はBoss側で破壊不可にしている。
+    // 【プレイヤー更新】敵に倒されていなければ物理・攻撃・触手を進める。
+    for (int i = 0; i < kExtraBossPoints; ++i)
+        points[fixedCount + BossBattleSettings::kArmorHooks + i] = extraPointEnabled_[i]
+        ? extraPoints_[i] : Vector2{ 100000.0f,100000.0f };
+    for (int id = PeelEditor::kCustomFirst;id < PeelEditor::kTargetCount;++id)points[fixedCount + id] = ScrewExists(id) ? GetScrewWorldPosition(id) : Vector2{ 100000,100000 };
+    // Run the exact source physical simulation once, not PortalPlayer's old physics.
+    // 第2操作パターンは廃止。既存サンプルの非交互パターンのみ使用。
+    if (ExactPlayerBattle::IsAlternate()) ExactPlayerBattle::SetAlternate(false);
+    if (!player_.IsDefeated()) {
+        ExactPlayerBattle::SetMovingAnchorCount(coasterStage_ ? anchorCount : 0);
+        ExactPlayerBattle::SetBossAnchorStart(fixedCount);
+        // 第2ステージで機体が退場したら、ボスに繋がる触手だけ解除。
+        // 背景GPへの接続や、プレイヤーの移動物理は維持する。
+        if (coasterStage_ && bossOutsideScreen_)
+            ExactPlayerBattle::RequestReleaseBossGrips();
+        ExactPlayerBattle::Update(points, totalCount);
+        const auto snap = ExactPlayerBattle::GetSnapshot();
+        // 第2ステージの背景GPが触手で引き抜かれたら、
+        // PortalArena側の描画・照準も消す。ボスのネジは対象外。
+        if (coasterStage_ && snap.peeledStake >= 0 && snap.peeledStake < anchorCount &&
+            snap.peeledStake < kMaxAnchors) {
+            movingGpRespawnAt_[snap.peeledStake] = frame_ + 600;
+        }
+        player_.SyncSamplePose(snap.position, snap.velocity, snap.gripping, snap.pulling);
+        // ネジは「命中時に距離で緩ませ100%」または
+        // 「ボスGP＋背景GPを引っ張る」いずれかで外せる。
+        // プレイヤーの2本触手の物理・巻き取り計算は変更しない。
+        const int part = armorTension_.Update(snap, fixedCount,
+            PeelEditor::kTargetCount,
+            points, totalCount);
+        // 本体(0)と目(最終番号)は移動用GP。張力が足りても破壊要求しない。
+        if (part > 0 && part != 9 && ScrewExists(part))
+            player_.QueueSampleArmorPeel(part);
+        // 実際に引っ張るイベントが発生したときだけ失敗判定する。
+        // 緩ませだけで外れた場合に失敗扱いしない。
+        if (BossCombatEditor::values.twoGripPeelEnabled &&
+            snap.yankTarget >= fixedCount && part < 0 &&
+            BossCombatEditor::values.failedYankDamage>0 && frame_ - lastFailedYankFrame_ >= 40) {
+            player_.TakeDamage(BossCombatEditor::values.failedYankDamage, player_.GetPosition());
+            lastFailedYankFrame_ = frame_;
+        }
+    }
     ++frame_;
     return false;
 }
-// ------------------------------------------------------------------------
-// 【関数】PortalArena::DrawWorld()
-// 何をする？ 背景、床、移動杭などを描画。ボスより先に呼ぶ。
-// 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
-// ------------------------------------------------------------------------
-void PortalArena::DrawWorld() const {
-    // 【描画制限対策】固定アリーナは背景1BOX＋床2BOXのみ。
-    // 上空の出口や高い壁は置かず、ワイヤーを「攻撃回避」に使わせる。
-    PortalDraw::Box({ 640.0f,360.0f }, 1500.0f, 800.0f, 0xAECBD7FF);
-    PortalDraw::Box({ 640.0f,26.0f }, 1270.0f, 76.0f, 0x31364EFF);
-    PortalDraw::Box({ 640.0f,64.0f }, 1270.0f, 5.0f, 0xA2A8C4FF);
-    for (int i = 0;i < anchorCount_;++i) {
-        const Vector2 a = anchors_[i];
-        const float pulse = 4.0f + 2.5f * std::sin(frame_ * 0.13f + i);
-        PortalDraw::Box(a, 32.0f + pulse, 32.0f + pulse, 0x734DC3FF);
-        PortalDraw::Box(a, 19.0f, 19.0f, 0xFFD0AAFF);
-        if (i == player_.GetSelectedAnchor()) {
-            // 選択中は4辺のBOXで大きく強調。これだけで狙いやすさが上がる。
-            PortalDraw::Box({ a.x - 27,a.y }, 3, 35, 0xFFFFFFFF);
-            PortalDraw::Box({ a.x + 27,a.y }, 3, 35, 0xFFFFFFFF);
-            PortalDraw::Box({ a.x,a.y + 27 }, 35, 3, 0xFFFFFFFF);
-            PortalDraw::Box({ a.x,a.y - 27 }, 35, 3, 0xFFFFFFFF);
-        }
+// ボス巻き直し用インターフェイス。操作と触手シミュレーションは変更しない。
+int PortalArena::MostLooseScrew(float* loosenValue) const {
+    const int count = PeelEditor::kTargetCount;
+    float best = 0.0f;int chosen = -1;
+    for (int i = 0;i < count;++i) {
+        if (!ScrewExists(i))continue;
+        const float value = armorTension_.Loosen(i);
+        if (value > best) { best = value;chosen = i; }
     }
-    // 【ボス外装の取っ掛かり】照準が合ったネジだけ白い四角で強調する。
-    // 通常はボス自身が十字を描くので追加描画は選択中の2BOXだけ。
-    for (int i = 0;i < BossBattleSettings::kArmorHooks;++i) if (armorPointEnabled_[i] &&
-        player_.GetSelectedAnchor() == anchorCount_ + i) {
-        const Vector2 p = armorPoints_[i];
-        PortalDraw::Box({ p.x,p.y + 13.0f }, 24, 3, 0xFFFFFFFF);
-        PortalDraw::Box({ p.x,p.y - 13.0f }, 24, 3, 0xFFFFFFFF);
-    }
-    // インデックスを確認して範囲外アクセスを防ぐ。
-    const int idx = player_.GetSelectedAnchor();
-    if (idx >= 0 && idx < anchorCount_ + BossBattleSettings::kArmorHooks) {
-        if (idx < anchorCount_ || armorPointEnabled_[idx - anchorCount_]) {
-            const Vector2 target = idx < anchorCount_ ? anchors_[idx] : armorPoints_[idx - anchorCount_];
-            PortalDraw::Line(player_.GetPosition(), target, 0xB5F6C966);
-        }
-    }
+    if (loosenValue)*loosenValue = best;
+    return chosen;
 }
-
-// ------------------------------------------------------------------------
-// 【関数】PortalArena::DrawPlayer()
-// 何をする？ プレイヤーと触手を描画。ボスより後に呼ぶことで手前になる。
-// 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
-// ------------------------------------------------------------------------
-void PortalArena::DrawPlayer() const {
-    // ボスの描画後に呼ぶと、プレイヤーと触手がボスより手前に描かれる。
-    player_.Draw();
+void PortalArena::TightenScrew(int index, float perFrame) {
+    if (ScrewExists(index))armorTension_.Tighten(index, perFrame);
 }
-
-// ------------------------------------------------------------------------
-// 【関数】PortalArena::Draw()
-// 何をする？ 現在の状態を画面に表示する。基本的にゲームの座標やHPは変えない。
-// 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
-// ------------------------------------------------------------------------
-void PortalArena::Draw() const {
-    // 互換用。Stage.cppでは DrawWorld/DrawPlayer を別々に呼ぶ。
-    DrawWorld();
-    DrawPlayer();
+bool PortalArena::ScrewExists(int index) const {
+    if (PeelEditor::CustomTarget(index))return customEnabled_[index - PeelEditor::kCustomFirst];
+    if (index >= 0 && index < BossBattleSettings::kArmorHooks)return armorPointEnabled_[index];
+    const int extra = index - BossBattleSettings::kArmorHooks;
+    return extra >= 0 && extra < kExtraBossPoints && extraPointEnabled_[extra];
 }
-
-// ------------------------------------------------------------------------
-// 【関数】PortalArena::DrawHUD()
-// 何をする？ 操作説明やHP等の固定UIを描く。カメラを通さない。
-// 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
-// ------------------------------------------------------------------------
-void PortalArena::DrawHUD() const {
-    Novice::ScreenPrintf(18, 12, "LEFT: MOVE/UP JUMP  RIGHT: 8-WAY ATTACK  HOLD RIGHT ON LOCK: WIRE");
-    Novice::ScreenPrintf(18, 32, "GROUND RUSH! JUMP / WIRE OVER IT -> BOSS STUN -> ATTACK!");
-    // 四隅のネジは狙って接続した時点で1つ解除。4個目で外装がめくれる。
-    const char* status = player_.IsPullingArmor() ? "ARMOR SCREW: LOCK -> REMOVE" :
-        player_.IsAutoLaunching() ? "WIRE LAUNCH!" :
-        player_.IsGripping() ? "WIRE SPIN: LIGHT AUTO ATTACK" :
-        player_.IsSpinning() ? "AIR SPIN ATTACK" :
-        player_.GetSelectedAnchor() >= 0 ? "LOCK: HOLD RIGHT STICK -> AUTO GRAPPLE" : "RIGHT STICK: INSTANT TENTACLE ATTACK";
-    const int target = player_.GetSelectedAnchor();
-    if (target >= anchorCount_ && !player_.IsPullingArmor()) status = "SCREW: AIM AT THE CORNER AND LOCK";
-    Novice::ScreenPrintf(18, 52, "%s  /  %s", connected_ ? "GAMEPAD" : "KEYBOARD", status);
-    if (player_.IsPullingArmor()) {
-        const float progress = player_.GetArmorPullProgress();
-        // 文字とBOX2個だけ。新しいパーティクルや長いロープは描かない。
-        Novice::DrawBox(18, 72, 180, 8, 0, 0x222735FF, kFillModeSolid);
-        // 22F経過後はずっと緑。Jを離せば確実に剥がれる。
-        const unsigned int color = player_.IsArmorPullReady() ?
-            0x65E4A5FF : 0xFFB468FF;
-        Novice::DrawBox(18, 72, static_cast<int>(180 * progress), 8, 0, color, kFillModeSolid);
-    }
+Vector2 PortalArena::GetScrewWorldPosition(int index) const {
+    if (PeelEditor::CustomTarget(index))return customPoints_[index - PeelEditor::kCustomFirst];
+    if (index >= 0 && index < BossBattleSettings::kArmorHooks)return armorPoints_[index];
+    const int extra = index - BossBattleSettings::kArmorHooks;
+    return extra >= 0 && extra < kExtraBossPoints ? extraPoints_[extra] : Vector2{};
+}
+// Stage 2 only. No changes to sample player movement or tentacle rendering.
+void PortalArena::UpdateStage2(Vector2 bossPosition, int bossHp, int bossMaxHp, int specialMode, int specialFrame) {
+    if (!coasterStage_) return;
+    stage2_.Update(player_.GetPosition(), bossPosition, bossHp, bossMaxHp,
+        player_.IsGripping() || player_.HasWireMomentum(), specialMode, specialFrame);
+}
+int PortalArena::Stage2HitPlayer(Vector2 player, Vector2* source) {
+    return coasterStage_ ? stage2_.CheckHit(player, 24.0f, source) : 0;
 }

@@ -1,10 +1,11 @@
 #pragma once
-#include "vector2.h"
+#include "Vector2.h"
 
-//ウィンドウの大きさ
-constexpr Vector2i kWindowSize = { 1280, 720 };
-//ウィンドウの中央座標
-constexpr Vector2 kWindowCenter = { 640, 360 };
+// ゲーム本体のウィンドウサイズ（元の1280x720を維持）
+inline constexpr Vector2i kWindowSize = { 1280, 720 };
 
-//worldPosとscreenPosのズレ
-constexpr Vector2i kDelayBetweenWToS = { 0, kWindowSize.y };
+// 画面中央座標
+inline constexpr Vector2 kWindowCenter = { 640.0f, 360.0f };
+
+// ワールド座標（中央が原点・Y上向き）から画面座標への変換オフセット
+inline constexpr Vector2 kDelayBetweenWToS = { 640.0f, 360.0f };

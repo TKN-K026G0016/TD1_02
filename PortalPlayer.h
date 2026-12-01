@@ -2,6 +2,7 @@
 #include "PortalInput.h"
 #include "PortalTentacle.h"
 #include "PortalConfig.h"
+#include "StageCollision.h"
 
 // 衝突した攻撃の種類。Stage.cppがダメージ計算に使う。
 enum class PortalAttackKind { None, Normal, Spin, Grapple };
@@ -10,7 +11,8 @@ class PortalPlayer {
 public:
     void Initialize(Vector2 position);
     // fixedCount個までは移動杭。それ以降はボスの外装取っ掛かり。
-    void Update(const PortalCommands& input, const Vector2* anchors, int anchorCount, int fixedCount = 4);
+    void Update(const PortalCommands& input, const Vector2* anchors,
+        int anchorCount, int fixedCount = 4, int breakableCount = 4);
     int ConsumeArmorPeelRequest();
     // 【外装フック】引っ張っている相手と張力を表示・ボスの姿勢変形に使う。
     bool IsPullingArmor() const { return armorPeelFrames_ > 0; }
@@ -24,13 +26,18 @@ public:
     // ボスが外装スタンから復帰した衝撃。無敵時間とは別に速度だけ吹き飛ばす。
     void ApplyWakeBlast(Vector2 bossPosition, float pushX, float downSpeed); // -1:なし、0..2:剥がしたい外装番号（Stageへ一度だけ通知）
     void Draw() const;
+    // エディターで配置した床・壁との衝突だけ補正。既存移動・触手物理は変更しない。
+    void ResolveStageColliders(Vector2 previousPosition, const StageCollision::Rect* rects, int count);
     const Vector2& GetPosition() const { return position_; }
+    void SyncSamplePose(Vector2 pos, Vector2 vel, bool gripping, bool pulling);
+    void QueueSampleArmorPeel(int armorIndex) { if (armorIndex >= 0)armorPeelRequest_ = armorIndex; }
     Vector2 GetVelocity() const { return velocity_; }
     int GetSelectedAnchor() const { return selectedAnchor_; }
     bool IsGripping() const;
+    int GetGrappleMode() const { return grappleMode_; }
     bool IsSpinning() const { return spinFrames_ > 0; }
     bool IsAutoLaunching() const { return launchVisualFrames_ > 0; }
-    bool HasWireMomentum() const { return launchMomentumFrames_ > 0; } // ワイヤー射出後の回避中も有効
+    bool HasWireMomentum() const { return sampleGripping_ || launchMomentumFrames_ > 0; } // ワイヤー射出後の回避中も有効
     bool IsGrounded() const { return grounded_; }
 
     // 【ボス連携】触手・スピンとボス円の接触判定。1フレームで最強の攻撃を返す。
@@ -40,11 +47,31 @@ public:
     bool TakeDamage(int damage, Vector2 source);
     int GetHp() const { return hp_; }
     static constexpr int kMaxHp = 100;
+    int GetMaxHp() const { return maxHp_; }
+    void SetMaxHp(int value) {
+        if (value < 1) value = 1;
+        const bool wasFull = hp_ >= maxHp_;
+        maxHp_ = value;
+        if (wasFull) hp_ = maxHp_;
+        else if (hp_ > maxHp_) hp_ = maxHp_;
+    }
+    void SetCurrentHpForEditor(int value) {
+        if (value < 0) value = 0;
+        hp_ = value > maxHp_ ? maxHp_ : value;
+    }
     bool IsDefeated() const { return hp_ <= 0; }
 
 private:
+    bool sampleGripping_ = false;
+    bool samplePulling_ = false;
+    int maxHp_ = kMaxHp;
+    int grappleMode_ = 0;
+    int requestedTentacleSlot_ = 0;
+    int payoutFrames_ = 0;
+    int activeTentacleSlot_ = -1;
     void ReleaseAll();
-    int FindAnchor(Vector2 direction, const Vector2* anchors, int count, int fixedCount) const;
+    int FindAnchor(Vector2 direction, const Vector2* anchors,
+        int count, int fixedCount, int breakableCount) const;
     void StartSpin();
 
     Vector2 position_ = {}, velocity_ = {}, aim_ = { 1,0 };
@@ -91,3 +118,6 @@ private:
     float castPulse_ = 0.0f, landingBounce_ = 0.0f, gripStretch_ = 0.0f, bodyLean_ = 0.0f;
     PortalTentacle gates_[PortalConfig::kGateCount];
 };
+
+bool GetIsFinishRush(void);
+void SetIsFinishRush(bool flag);
