@@ -152,6 +152,34 @@ static DataPeelOffEffect dataPeelOffEffect;
 
 #pragma endregion
 
+#pragma region データ: PlayerDamageEffect
+
+struct DataPlayerDamageEffect {
+	Vector2 size = { 256, 256 };
+
+	Texture texture = {};
+};
+static DataPlayerDamageEffect dataPlayerDamageEffect;
+
+#pragma endregion
+
+#pragma region データ: FinishRushHitEffect
+
+struct DataFinishRushHitEffect {
+	Vector2 size = { 512, 512 };
+
+	Texture texture = {};
+};
+static DataFinishRushHitEffect dataFinishRushHitEffect;
+
+#pragma endregion
+
+#pragma region データ: FinishRushScreenEffect
+
+static FinishRushScreenEffect finishRushScreenEffect;
+
+#pragma endregion
+
 #pragma region データ: HitStopEffect
 
 struct HitStopEffect {
@@ -194,6 +222,8 @@ static void DrawAnimEffectAsUI();
 static void InitExplosionEffect(void);
 static void InitWindScrewEffect(void);
 static void InitPeelOffEffect(void);
+static void InitPlayerDamageEffect(void);
+static void InitFinishRushHitEffect(void);
 
 static void InitHitStop(void);
 static void UpdateHitStop(void);
@@ -210,6 +240,8 @@ void InitEffect(void) {
 	InitExplosionEffect();
 	InitWindScrewEffect();
 	InitPeelOffEffect();
+	InitPlayerDamageEffect();
+	InitFinishRushHitEffect();
 
 	InitHitStop();
 }
@@ -909,6 +941,79 @@ static void InitPeelOffEffect(void) {
 void CreatePeelOffEffect(Vector2 pos, TypeDrawEffect typeDraw) {
 	if (!CanDrawTexture(dataPeelOffEffect.texture)) return;
 	animEffects.push_back(AnimEffect(pos, dataPeelOffEffect.texture, dataPeelOffEffect.size, typeDraw));
+}
+
+#pragma endregion
+
+#pragma region 関数: PlayerDamageEffect
+
+/// <summary>
+/// PlayerDamageEffectのテクスチャ読み込み処理
+/// </summary>
+static void InitPlayerDamageEffect(void) {
+	dataPlayerDamageEffect.texture = GetTexture(TextureType::PlayerDamageEffect);
+}
+
+/// <summary>
+/// PlayerDamageEffectの生成処理
+/// </summary>
+/// <param name="pos">生成座標</param>
+/// <param name="typeDraw">表示タイプ</param>
+void CreatePlayerDamageEffect(Vector2 pos, TypeDrawEffect typeDraw){
+	animEffects.push_back(AnimEffect(pos, dataPlayerDamageEffect.texture, dataPlayerDamageEffect.size, typeDraw));
+}
+
+#pragma endregion
+
+#pragma region 関数: FinishRushHitEffect
+
+static void InitFinishRushHitEffect(void) {
+	dataFinishRushHitEffect.texture = GetTexture(TextureType::FinishRushHitEffect);
+}
+
+/// <summary>
+/// FinishRushHitEffectの生成処理
+/// </summary>
+/// <param name="pos">生成座標</param>
+/// <param name="typeDraw">座標タイプ</param>
+void CreateFinishRushHitEffect(Vector2 pos, TypeDrawEffect typeDraw) {
+	animEffects.push_back(AnimEffect(pos, dataFinishRushHitEffect.texture, dataFinishRushHitEffect.size, typeDraw));
+}
+
+#pragma endregion
+
+#pragma region 関数: FinishRushScreenEffect
+
+static void UpdateFinishRushScreenEffect(void) {
+	finishRushScreenEffect.Update();
+}
+
+static void DrawFinishRushScreenEffect(void) {
+	//格納中は表示をスキップ
+	if (finishRushScreenEffect.GetIsStandby()) return;
+
+	finishRushScreenEffect.Draw();
+}
+
+FinishRushScreenEffect::FinishRushScreenEffect(void) {
+	texture_ = GetTexture(TextureType::ActionLine);
+}
+
+void FinishRushScreenEffect::Update(void) {
+
+	UpdateAnimation(texture_);
+}
+
+void FinishRushScreenEffect::Draw(void) {
+
+}
+
+bool FinishRushScreenEffect::GetIsShoot(void) const {
+
+}
+
+bool FinishRushScreenEffect::GetIsStandby(void) const {
+
 }
 
 #pragma endregion

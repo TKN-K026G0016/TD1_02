@@ -4,6 +4,7 @@
 #include "Camera.h"
 #include "Stage.h"
 #include "RoundIntro.h"
+#include "Effect.h"
 #include <Novice.h>
 
 static void Pause(void) {
@@ -16,6 +17,8 @@ void InitPlay(void) {
     InitCamera();
     InitStage();
     UpdateCamera(); 
+
+    CreateFinishRushHitEffect({ 640, 360 }, TypeDrawEffect::Obj);
 }
 
 void UpdatePlay(void) {

@@ -150,6 +150,39 @@ private:
 
 #pragma endregion
 
+#pragma region データ: FinishRushScreenEffect
+
+class FinishRushScreenEffect {
+public:
+	FinishRushScreenEffect(void);
+
+	void Update(void);
+	void Draw(void);
+
+	bool GetIsShoot(void) const;
+	bool GetIsStandby(void) const;
+
+private:
+	bool isShoot = false;
+
+	Vector2 pos_ = { 640, 360 };
+	Vector2 size_ = { 1280, 720 };
+
+	float easingT_ = 0.0f;
+	float easingSpeed_ = 0.1f;
+	EasingMode easingMode_ = EasingMode::EaseInOut;
+
+	//透明度
+	int alpha_ = 0;
+
+	Vector2 standbySize_ = { 2560, 1440 };
+	Vector2 showSize_ = { 1280, 720 };
+
+	Texture texture_ = {};
+};
+
+#pragma endregion
+
 #pragma region データ: AnimEffect
 
 class AnimEffect {
@@ -188,6 +221,8 @@ void CreateTackleForm2Background(int side);
 void CreateExplosionEffect(Vector2 pos, TypeDrawEffect typeDraw);
 void CreateWindScrewEffect(Vector2 pos, TypeDrawEffect typeDraw);
 void CreatePeelOffEffect(Vector2 pos, TypeDrawEffect typeDraw);
+void CreatePlayerDamageEffect(Vector2 pos, TypeDrawEffect typeDraw);
+void CreateFinishRushHitEffect(Vector2 pos, TypeDrawEffect typeDraw);
 
 void TriggerHitStopEffect(int time);
 bool GetIsHitStop(void);

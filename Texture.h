@@ -115,6 +115,12 @@ enum class TextureType {
 	PeelOffEffect,
 	PeelOffBackground,
 	TackleForm2Background,
+	PlayerDamageEffect,
+	FinishRushHitEffect,
+	ActionLine,
+	PartsPieceL,
+	PartsPieceM,
+	PartsPieceS,
 
 	//UI
 
