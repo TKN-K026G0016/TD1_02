@@ -44,6 +44,35 @@ namespace ExactPlayerBattle {
 
 #pragma endregion
 
+#pragma region 穴関係
+
+	//穴が空いているフラグ
+	static bool centerPitEnabled = false;
+	static float centerPitHalfWidth = 140.0f;
+
+	/// <summary>
+	/// 穴をセットする処理
+	/// </summary>
+	/// <param name="enabled">有効化フラグ</param>
+	/// <param name="halfWidth">穴の肩幅</param>
+	void SetCenterPit(bool enabled, float halfWidth) {
+		centerPitEnabled = enabled;
+		centerPitHalfWidth = halfWidth;
+	}
+
+	/// <summary>
+	/// 穴の上にいるかの確認処理
+	/// </summary>
+	/// <param name="playerX">プレイヤーの座標</param>
+	/// <returns></returns>
+	static bool IsOverCenterPit(float playerX) {
+		if (!centerPitEnabled) return false;
+		const float centerX = 640.0f;
+		return (playerX > centerX - centerPitHalfWidth) && (playerX < centerX + centerPitHalfWidth);
+	}
+
+#pragma endregion
+
 	static int movingAnchorCount = 0;
 	static unsigned int playerTint = 0xFFFFFFFF; // プレイヤー本体の描画色
 	static float playerShakeX = 0.0f; // プレイヤー本体の絵だけずらす量(ゲームオーバーの揺れ)
@@ -550,7 +579,8 @@ namespace ExactSampleNonAlternateBattle {
 		static auto MoveY = [&](float amount) -> bool
 			{
 				player.pos.y += amount;
-				if (player.pos.y + kPlayerHalfH > kFloorY) {
+				if (!ExactPlayerBattle::IsOverCenterPit(player.pos.x) &&
+					player.pos.y + kPlayerHalfH > kFloorY) {
 					player.pos.y = kFloorY - kPlayerHalfH;
 					return true;
 				}
@@ -796,7 +826,8 @@ namespace ExactSampleNonAlternateBattle {
 				}
 
 				// 足元が床か
-				bool isGround = (player.pos.y + kPlayerHalfH + 1.0f >= kFloorY);
+				bool isGround = !ExactPlayerBattle::IsOverCenterPit(player.pos.x) &&
+					(player.pos.y + kPlayerHalfH + 1.0f >= kFloorY);
 
 				// 着地でジャンプ回復・反動も止める
 				if (isGround == true) {
@@ -1960,6 +1991,21 @@ namespace ExactSampleNonAlternateBattle {
 						}
 					}
 				}
+
+#pragma region 穴
+
+				if (ExactPlayerBattle::centerPitEnabled) {
+					//const int pitW = static_cast<int>(ExactPlayerBattle::centerPitHalfWidth * 2.0f);
+					//const int pitLeft = 640 - static_cast<int>(ExactPlayerBattle::centerPitHalfWidth);
+					//const int floorY = static_cast<int>(kFloorY);
+					//const int pitHeight = kWindowHeight - floorY;
+
+					Vector2 vertex[kVertexNum] = {};
+					SetVertex({ 640, 30 }, { ExactPlayerBattle::centerPitHalfWidth * 2 ,30 }, 0.0f, vertex);
+					DrawHitBox(vertex, RED);
+				}
+
+#pragma endregion
 
 				// プレイヤー画像だけ描画倍率を1.0倍に固定する。
 				// 1コマ64x64pxの画像は、ゲーム画面でも64x64pxで表示する。
@@ -3562,6 +3608,8 @@ namespace ExactSampleAlternateBattle {
 							}
 						};
 
+
+
 					// Floor supplied by stage scene.
 
 					// 杭(ひっかけポイント)
@@ -4174,7 +4222,16 @@ namespace ExactPlayerBattle {
 		ExactSampleNonAlternateBattle::kWindowHeight = enabled ? 1080 : 720;
 		ExactSampleNonAlternateBattle::kFloorY = enabled ? 1016.0f : 656.0f;
 	}
-	void Reset() { pendingReset = true; current = {}; SetIsFinishRush(false); dataFinishRush = {}; releaseAllGripsRequested = false; releaseBossGripsRequested = false; }
+	void Reset() { 
+		pendingReset = true; 
+		current = {}; 
+		SetIsFinishRush(false); 
+		dataFinishRush = {}; 
+		centerPitEnabled = false;
+		releaseAllGripsRequested = false; 
+		releaseBossGripsRequested = false; 
+	}
+
 	void SetAlternate(bool value) { if (alternate != value) { alternate = value; pendingReset = true; } }
 	bool IsAlternate() { return alternate; }
 	void Update(const ::Vector2* anchors, int count) {

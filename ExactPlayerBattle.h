@@ -8,6 +8,10 @@ namespace ExactPlayerBattle {
     void SetFinishRushTarget(Vector2 targetPos);
     Vector2 GetFinishRushTarget();
     void RequestReleaseAllGrips();
+
+    //真ん中に穴をあける処理
+    void SetCenterPit(bool enabled, float halfWidth = 140.0f);
+
     struct Snapshot {
         Vector2 position = { 420,128 }; Vector2 velocity = {}; bool gripping = false; bool pulling = false; int gripIndex = -1; int peeledStake = -1;
         int handGripIndex[2] = { -1,-1 }; bool handPulling[2] = { false,false };

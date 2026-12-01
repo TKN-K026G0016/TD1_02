@@ -99,10 +99,12 @@ static constexpr DataArm dataArm;
 
 #pragma endregion
 
-#pragma region データ: 攻撃力
+#pragma region データ: Tackle(Form2)
 
 //Tackle(Form2)の攻撃力
 static constexpr int kTackleForm2DamageValue = 10;
+//Tackleの警告時間
+static constexpr int kTackleForm2DurationTime = 120;
 
 #pragma endregion
 
@@ -566,14 +568,14 @@ int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitS
 
 #pragma region 突進(Form2)
 
-    if (state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2) {
+    if (state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2 || state_ == BossState::BreakCoaster) {
         // 横タックルは横長、縦タックルは縦長で判定
         const float halfW = (state_ == BossState::TackleHorizonForm2) ? BossStage1::kBossWidth * 0.5f : kHitRadius;
         const float halfH = (state_ == BossState::TackleHorizonForm2) ? kHitRadius : BossStage1::kBossWidth * 0.5f;
 
         if (Abs(playerPosition.x - position_.x) <= halfW + playerRadius && Abs(playerPosition.y - position_.y) <= halfH + playerRadius) {
             if (hitSource) *hitSource = position_;
-            return 20; // ダメージ量（必要に応じて調整）
+            return kTackleForm2DamageValue;
         }
         return 0;
     }
@@ -671,7 +673,7 @@ void Boss::Update() {
                 // ChooseAttack() 内で既に Stage2Special などへ遷移していなければ次へ進む
                 if (state_ == BossState::Idle) {
                     // タックル攻撃が選ばれた場合、まずはFrameOut処理へ
-                    if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+                    if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2 ||nextAttack_ == BossAttack::BreakCoaster) {
                         ChangeState(BossState::FrameOutForm2);
                     } else {
                         ChangeState(BossState::Warning);
@@ -692,7 +694,11 @@ void Boss::Update() {
         case BossAttack::Rush: durationFrames = battleSettings_.rushWarning;break;
         case BossAttack::Press:durationFrames = battleSettings_.pressWarning;break;
         case BossAttack::Shot: durationFrames = battleSettings_.shotWarning;break;
-
+        case BossAttack::TackleHorizonForm2:
+        case BossAttack::TackleVerticalForm2:
+        case BossAttack::BreakCoaster:
+            durationFrames = kTackleForm2DurationTime;
+            break;
 
         //==================
         // コマとヨーヨー
@@ -761,7 +767,7 @@ void Boss::Update() {
         }
 
         //==================
-        // 呼び動作処理
+        // 予備動作処理
         //==================
         if (stateFrame_ >= duration && readyToRush) {
             switch (nextAttack_) {
@@ -785,6 +791,9 @@ void Boss::Update() {
                 break;
             case BossAttack::TackleVerticalForm2:
                 ChangeState(BossState::TackleVerticalForm2);
+                break;
+            case BossAttack::BreakCoaster:
+                ChangeState(BossState::BreakCoaster);
                 break;
             }
         }
@@ -981,7 +990,7 @@ void Boss::Update() {
     case BossState::FrameOutForm2: {
         //画面外に移動完了したら、
         if (MoveFrameOutHovering()) {
-            if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
+            if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2 || nextAttack_ == BossAttack::BreakCoaster) {
                 //突進方向の決定
                 DecideTackleSide();
                 //警告処理へ
@@ -1004,7 +1013,11 @@ void Boss::Update() {
 
         break;
     }
+    case BossState::BreakCoaster: {
+        BreakCoaster();
 
+        break;
+    }
 
     case BossState::Defeated: break;
     }
@@ -1116,16 +1129,6 @@ void Boss::ChangeState(BossState next) {
 
             // 最初はアームと同じ位置に玩具を置く
             toyPosition_ = armPosition_;
-
-        }
-
-        //===================
-        // 突進(Form2)
-        //===================
-        if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2) {
-            //突進方向の決定
-
-            //背景に飛んでいくエフェクトを出す
 
         }
 
@@ -1294,6 +1297,11 @@ void Boss::ChangeState(BossState next) {
         break;
     }
     case BossState::TackleVerticalForm2: {
+        WarpToTackleStartPos();
+
+        break;
+    }
+    case BossState::BreakCoaster: {
         WarpToTackleStartPos();
 
         break;
