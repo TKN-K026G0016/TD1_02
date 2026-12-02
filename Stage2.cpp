@@ -12,7 +12,8 @@ namespace Stage2 {
     void Draw() { StageBattle::Draw(); }
     void SetupBoss(Boss& boss) { boss.StartCoasterStage(); }
     bool IsBossOffscreen(const Boss& boss) {
-        return boss.GetPosition().x < 0.0f || boss.GetPosition().x > 1280.0f;
+        return (boss.GetPosition().x < 0.0f || boss.GetPosition().x > 1280.0f 
+            || boss.GetPosition().y < 0.0f || boss.GetPosition().y > 720.0f);
     }
     void UpdateGimmicks(PortalArena& arena, const Boss& boss) {
         arena.UpdateStage2(boss.GetPosition(), boss.GetHp(), boss.GetMaxHp(),

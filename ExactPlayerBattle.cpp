@@ -16,6 +16,7 @@
 #include "PlayerTuning.h"
 #include "Vector2.h"
 #include "BossCombatEditorSettings.h"
+#include "Effect.h"
 
 // ボスが画面外へ退場したフレームに、ボスGPとの接続だけを解除する。
 // 通常の背景GPと、プレイヤーの移動・ジャンプ計算には触れない。
@@ -1756,7 +1757,7 @@ namespace ExactSampleNonAlternateBattle {
 				for (int si = 0; si < kStakeNum; si++) {
 					Stake& stk = stakes[si];
 					if (si >= ExactPlayerBattle::BossAnchorStart()) continue;
-					if (ExactPlayerBattle::largeArena && stk.goneFrames >= 900000) continue;
+					if (/*ExactPlayerBattle::largeArena &&*/ stk.goneFrames >= 900000) continue;
 					int px = RoundPx(stk.pos.x) - kTileSize / 2;
 					int py = RoundPx(stk.pos.y) - kTileSize / 2;
 					// 外れた杭の跡:薄い杭の影 + 点線の輪 + リポップまでの残り秒数を、元の場所に重ねて出す

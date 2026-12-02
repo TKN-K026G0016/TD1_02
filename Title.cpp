@@ -74,6 +74,13 @@ const int kFadeInHold = 20;                                  // 最初、真っ�
 const int kFadeInLen = 50;                                   // 黒から画面が現れるまでの時間
 const int kFadeInIntroStart = kFadeInHold + kFadeInLen - 10; // 外装の降下が始まるフレーム(フェードの終わり際に少し重ねる)
 
+// 引っこ抜かれた文字の動き(外装が剥がれた時に、その方向へ少し引っぱられて、元の位置に戻る)
+const float kKickDist = 22.0f;                               // 引っぱられる最大の距離(px)
+const float kKickSideRatio = 0.24f;                          // 横への寄り方(外装の飛んでいく向きと同じ割合。左右の文字ほど横へ)
+const float kKickTilt = 0.10f;                               // 引っぱられて傾く角度(ラジアン)
+const int kKickOut = 8;                                      // 引っぱられきるまでのフレーム(短いほど勢いよく)
+const int kKickBack = 26;                                    // 元の位置に戻るまでのフレーム(kRipLenより短くする)
+
 const int kPickReach = 24;                                   // 触手が選択肢のGPまで伸びる
 const int kPickGrab = 44;                                    // ぐっと引っぱって、ここで板が引き剥がされ、同時に画面ぜんぶ(外装)が一括で外れる
 const int kPickPullLen = 36;                                 // 引き剥がされた板が、触手のほうへ飛んでいく時間
@@ -376,32 +383,21 @@ int introT = 0, menuT = 0, pickT = 0;   // 各場面の経過
 int fadeInT = 0;                     // 最初の暗転フェードの経過
 int selected = 0;                    // 今選んでいるモード(0=NORMAL 1=HARD)
 int chosen = 0;                      // 決定したモード
-float shakeAmp = 0.0f;               // 画面の揺れ(px)
-float titleAmp = 0.0f;               // タイトルの揺れ(ラジアン)
-float flash = 0.0f;                  // 白い閃光(0〜1)
+float flash = 0.0f;                  // 白い閃光(0〜1。画面が外れる瞬間だけ光る)
 Difficulty difficulty = Difficulty::Normal;
 float swingTheta[2] = { 0.0f, 0.0f };      // 板の揺れの角度(ラジアン。0がまっすぐ)
 float swingOmega[2] = { 0.0f, 0.0f };      // 板の揺れの速さ
 float swingPivotX[2] = { 0.0f, 0.0f };     // 1フレーム前のGPのx
 float swingPivotVel[2] = { 0.0f, 0.0f };   // 1フレーム前のGPの速さ
 
-// 衝撃:画面とタイトルが揺れて、一瞬光る。powerが大きいほど強い
-void Impact(float power) {
-	shakeAmp = 6.0f * power;
-	titleAmp = 0.10f * power;
-	flash = 0.45f * power;
-}
-
 void ResetSwing(int t);              // 下で定義(板の揺れを止まった状態に戻す)
 
 void StartMenu(bool skip) {
 	phase = Phase::Menu;
 	menuT = 0;
-	if (skip) {                      // 演出を飛ばした時は、揺れも消して最初から選べる状態にする
+	if (skip) {                      // 演出を飛ばした時は、最初から選べる状態にする
 		introT = kMenuStart;
 		menuT = 100;
-		shakeAmp = 0.0f;
-		titleAmp = 0.0f;
 	}
 	ResetSwing(menuT);
 }
@@ -424,6 +420,52 @@ Pose PiecePose(int i) {
 		p.y -= e * 1100.0f;
 		p.ang = (side == 0.0f ? 0.25f : side * 0.9f) * e;     // 左の文字は左へ、右の文字は右へ傾いて飛ぶ
 	}
+	return p;
+}
+
+// 引っこ抜かれた時の動き。さっと引っぱられて(0→1)、ゆっくり元に戻る(1→0)。ripは剥がれてからのフレーム
+float KickCurve(int rip) {
+	if (rip < 0) { return 0.0f; }
+	if (rip < kKickOut) { return EaseOutCubic(static_cast<float>(rip) / kKickOut); }
+	const float u = Clamp01(static_cast<float>(rip - kKickOut) / kKickBack);
+	return 1.0f - u * u * (3.0f - 2.0f * u);
+}
+
+// 文字iの今の位置。外装が引っこ抜かれた時に、その方向へ少し引っぱられて、元の位置に戻る
+Pose LogoPose(int i) {
+	Pose p = { PieceHomeX(i), kTitleY, 0.0f, 1.0f };
+	if (phase != Phase::Intro) { return p; }
+	const float k = KickCurve(introT - (kRipStart + i * kRipGap));
+	const float side = (i - (kLogoCount - 1) * 0.5f) / ((kLogoCount - 1) * 0.5f);   // 左端=-1 中央=0 右端=+1
+	p.x += side * kKickSideRatio * kKickDist * k;            // 外装が飛んでいく方向(上と、左右の文字は少し外側)
+	p.y -= kKickDist * k;
+	p.ang = side * kKickTilt * k;
+	return p;
+}
+
+// 画面が外れた瞬間にバラバラに散る部品(文字と下線)。vx,vy=最初の勢い(px/フレーム) spin=回る速さ(ラジアン/フレーム)
+struct Scatter { float vx, vy, spin; };
+const Scatter kLogoScatter[kLogoCount] = {
+	{ -15.0f, -16.0f, -0.22f },
+	{  -8.0f, -20.0f,  0.30f },
+	{   2.0f, -13.0f, -0.12f },
+	{   9.0f, -19.0f,  0.26f },
+	{  16.0f, -15.0f, -0.30f },
+};
+const Scatter kLineScatter[2] = {                            // 下線の左半分・右半分
+	{ -11.0f, -14.0f, -0.18f },
+	{  12.0f, -17.0f,  0.22f },
+};
+
+// 散る部品の今の位置。画面が外れた瞬間の位置(homeX,homeY)から、勢いよく飛び出して、重みで落ちる
+Pose ScatterPose(float homeX, float homeY, const Scatter& sc) {
+	const float dir = (chosen == 0) ? -1.0f : 1.0f;
+	const float u = (phase == Phase::Done) ? 200.0f : static_cast<float>(pickT - kPickGrab);
+	Pose p;
+	p.x = homeX + dir * 14.0f + sc.vx * u;                   // 14pxは、外れた瞬間の画面のずれ分
+	p.y = homeY + sc.vy * u + 0.5f * kFallGravity * u * u;
+	p.ang = sc.spin * u;
+	p.alpha = 1.0f;
 	return p;
 }
 
@@ -500,17 +542,12 @@ Pose PlatePose(int i) {
 void UpdateImpl() {
 	++frame;
 	++fadeInT;
-	shakeAmp *= 0.88f;  if (shakeAmp < 0.1f) { shakeAmp = 0.0f; }
-	titleAmp *= 0.95f;  if (titleAmp < 0.001f) { titleAmp = 0.0f; }
 	flash *= 0.84f;
 	const bool canInput = (GetNowModeFade() == ModeFade::Standby);
 
 	switch (phase) {
 	case Phase::Intro: {
 		if (fadeInT >= kFadeInIntroStart) { ++introT; }   // フェードが進んでから外装を降ろす
-		for (int i = 0; i < kLogoCount; ++i) {
-			if (introT == kRipStart + i * kRipGap) { Impact(1.0f); }   // 剥がれた瞬間の衝撃
-		}
 		// 演出中にもう一度ボタンを押したら、メニューまで飛ばす
 		if (canInput && CheckInputAction(InputAction::Confirm)) { StartMenu(true); }
 		else if (introT >= kMenuStart) { StartMenu(false); }
@@ -524,7 +561,7 @@ void UpdateImpl() {
 			if (CheckInputAction(InputAction::Confirm)) {
 				chosen = selected;
 				difficulty = (chosen == 0) ? Difficulty::Normal : Difficulty::Hard;
-				PlaySe(SeType::Sample);
+				PlaySe(SeType::Sample); //効果音（仮）
 				phase = Phase::Pick;
 				pickT = 0;
 			}
@@ -548,7 +585,7 @@ void UpdateImpl() {
 }
 
 // 描画(パーツごと)
-// 画面シートの変形を決める(ふだんは揺れだけ。板を引き剥がした瞬間、画面ぜんぶが1枚の外装として外れて落ちる)
+// 画面シート(背景)の変形を決める(ふだんは動かない。板を引き剥がした瞬間、背景が外れて落ちる。文字は別にバラバラに散る)
 void ApplySheet() {
 	sheet = Sheet();
 	const float dir = (chosen == 0) ? -1.0f : 1.0f;          // 触手のいる側(左=-1 右=+1)
@@ -561,8 +598,6 @@ void ApplySheet() {
 		// 触手が板のGPを掴んで引っぱる間:画面ぜんぶが触手の側へ引かれて、ガタガタ震える(外れそうな感じ)
 		const float p = Clamp01(static_cast<float>(pickT - kPickReach) / (kPickGrab - kPickReach));
 		sheet.off = { dir * 14.0f * p * p + std::sin(pickT * 2.6f) * 3.0f * p, std::sin(pickT * 3.1f + 1.0f) * 2.0f * p };
-	} else {
-		sheet.off = { std::sin(frame * 1.9f) * shakeAmp, std::cos(frame * 2.3f) * shakeAmp };
 	}
 }
 
@@ -582,23 +617,38 @@ void DrawSheetBackground() {
 	Box(1266.0f, 360.0f, 2.0f, 692.0f, 0.0f, edge);
 }
 
-// 本タイトル。1文字ずつ(ハ→ガ→シ→タ→コ)。衝撃でタイトルが中央を軸に揺れる
+const float kUnderlineY = kTitleY + kLogoSize * 0.5f + 14.0f;
+
+// 下線の長さ(剥がれきったあとにすっと伸びる)
+float UnderlineLen() {
+	if (phase != Phase::Intro) { return 760.0f; }
+	return 760.0f * EaseOutCubic((introT - (kRipStart + kRipGap * (kLogoCount - 1) + 10)) / 40.0f);
+}
+
+// 本タイトル。1文字ずつ(ハ→ガ→シ→タ→コ)。剥がされた文字は、引っこ抜かれた方向へ少し寄って、元の位置に戻る
 void DrawTitleLogo() {
-	const float ang = std::sin(frame * 0.55f) * titleAmp;
-	const float c = std::cos(ang);
-	const float s = std::sin(ang);
 	for (int i = 0; i < kLogoCount; ++i) {
-		const float lx = (i - (kLogoCount - 1) * 0.5f) * kLogoAdvance;           // タイトルの中心から見た、この文字の位置
-		DrawSpr(spr.logo[i], kTitleX + lx * c, kTitleY + lx * s, kLogoSize, kLogoSize, ang, kWhite);
+		const Pose p = LogoPose(i);
+		DrawSpr(spr.logo[i], p.x, p.y, kLogoSize, kLogoSize, p.ang, kWhite);
 	}
-	// 下線(剥がれきったあとにすっと伸びる)
-	float line = 760.0f;
-	if (phase == Phase::Intro) { line = 760.0f * EaseOutCubic((introT - (kRipStart + kRipGap * (kLogoCount - 1) + 10)) / 40.0f); }
+	const float line = UnderlineLen();
 	if (line > 1.0f) {
-		const float y = kTitleY + kLogoSize * 0.5f + 14.0f;
-		Box(kTitleX - line * 0.25f, y, line * 0.5f, 4.0f, 0.0f, kPink);
-		Box(kTitleX + line * 0.25f, y, line * 0.5f, 4.0f, 0.0f, kMint);
+		Box(kTitleX - line * 0.25f, kUnderlineY, line * 0.5f, 4.0f, 0.0f, kPink);
+		Box(kTitleX + line * 0.25f, kUnderlineY, line * 0.5f, 4.0f, 0.0f, kMint);
 	}
+}
+
+// 画面が外れた後の本タイトル。文字と下線がバラバラに散って落ちる(背景とは別の動きなので、シートの外に描く)
+void DrawScatterTitle() {
+	for (int i = 0; i < kLogoCount; ++i) {
+		const Pose p = ScatterPose(PieceHomeX(i), kTitleY, kLogoScatter[i]);
+		DrawSpr(spr.logo[i], p.x, p.y, kLogoSize, kLogoSize, p.ang, kWhite);
+	}
+	const float line = 760.0f;
+	const Pose l = ScatterPose(kTitleX - line * 0.25f, kUnderlineY, kLineScatter[0]);
+	const Pose r = ScatterPose(kTitleX + line * 0.25f, kUnderlineY, kLineScatter[1]);
+	Box(l.x, l.y, line * 0.5f, 4.0f, l.ang, kPink);
+	Box(r.x, r.y, line * 0.5f, 4.0f, r.ang, kMint);
 }
 
 // 外装1枚(上にGPがある)
@@ -661,7 +711,7 @@ void InitTitle(void) {
 	fadeInT = 0;
 	selected = 0;
 	chosen = 0;
-	shakeAmp = titleAmp = flash = 0.0f;
+	flash = 0.0f;
 	difficulty = Difficulty::Normal;
 	ResetSwing(0);
 	sheet = Sheet();
@@ -686,7 +736,7 @@ void DrawTitle(void) {
 		sheet.off = keep;
 	}
 	DrawSheetBackground();
-	if (phase != Phase::Intro || introT >= kRipStart) { DrawTitleLogo(); }
+	if (!released && (phase != Phase::Intro || introT >= kRipStart)) { DrawTitleLogo(); }
 	DrawArmor();
 	Vector2 gpOnScreen = { 0.0f, 0.0f };               // 引っぱられている板のGPの、画面上の位置
 	if (phase == Phase::Menu || (phase == Phase::Pick && !released)) {
@@ -703,6 +753,7 @@ void DrawTitle(void) {
 	}
 
 	sheet = Sheet();                                   // ここから先はシートの外(画面に直接)
+	if (released) { DrawScatterTitle(); }               // 文字と下線は、背景とは別にバラバラに散る
 	if (phase == Phase::Pick) {
 		if (released) {                                // 板はシートから離れて、触手に持っていかれる
 			Pose p = PlatePose(chosen);

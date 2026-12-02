@@ -14,5 +14,5 @@ AssetEditorV3
 12	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_12_000003.png
 13	32	32	8	1	1.0000	-
 14	32	32	8	1	1.0000	-
-15	128	128	15	1	1.0000	./resources/texture/editor_assets/slot_15_000002.png
+15	128	128	15	1	1.0000	./resources/texture/editor_assets/slot_15_000003.png
 16	128	128	8	1	1.0000	./resources/texture/editor_assets/slot_16_000003.png

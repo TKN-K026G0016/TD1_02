@@ -67,8 +67,20 @@ namespace CloudRuntime {
 			};
 
 
-		// 背景
-		DrawSpriteC(sprBg, 640.0f, 360.0f, 1280.0f, 720.0f, 255.0f);
+#pragma region 背景
+
+		//// 背景
+		//DrawSpriteC(sprBg, 640.0f, 360.0f, 1280.0f, 720.0f, 255.0f);
+
+		for (int i = 0; i < kBgLimit; i++) {
+			DrawTextureAsUI(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] }, { 1280.0f, 720.0f }, 0.0f);
+			// 2枚目（1枚目の真上に繋げる分：上から降りてくる）
+			DrawTextureAsUI(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] + 720.0f }, { 1280.0f, 720.0f }, 0.0f);
+		}
+
+#pragma endregion
+
+
 
 		// 杭(ひっかけポイント。上から落ちてきて下へスクロール)
 		camera.Set(RenderCamera::Grip);

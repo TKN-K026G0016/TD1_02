@@ -4,6 +4,8 @@
 #include "Tool.h"
 #include "Texture.h"
 
+//#include "BossBase.h"
+
 #define _USE_MATH_DEFINES
 #include <math.h>
 
@@ -110,6 +112,80 @@ private:
 
 #pragma endregion
 
+#pragma region データ: Form2BackgroundEffect
+
+enum class TackleForm2BackgroundSide {
+	Up = 0,
+	Down = 1,
+	Left = 2,
+	Right = 3,
+
+	Center = 4,
+
+	Count
+};
+
+class TackleForm2BackgroundEffect {
+public:
+	TackleForm2BackgroundEffect(TackleForm2BackgroundSide tackleSide);
+
+	void Update(void);
+	void Draw(void);
+
+	bool GetIsShoot(void) const;
+
+private:
+	Vector2 pos_ = {};
+	Vector2 velocity_ = {};
+
+	bool isShoot_ = false;
+
+	Timer breakTimer_{ 120 };
+
+	//突進方向(0~4)
+	TackleForm2BackgroundSide nowSide_ = TackleForm2BackgroundSide::Up;
+
+	Texture texture_ = {};
+};
+
+#pragma endregion
+
+#pragma region データ: FinishRushScreenEffect
+
+class FinishRushScreenEffect {
+public:
+	FinishRushScreenEffect(void);
+
+	void Update(void);
+	void Draw(void);
+
+	void LoadTexture(void);
+	bool GetIsShoot(void) const;
+	bool GetIsStandby(void) const;
+	void SetIsShoot(bool enable);
+
+	float easingT_ = 0.0f;
+	EasingMode easingMode_ = EasingMode::EaseInOut;
+
+private:
+	bool isShoot_ = false;
+
+	Vector2 pos_ = { 640, 360 };
+	Vector2 size_ = { 1280, 720 };
+
+	float easingSpeed_ = 0.1f;
+
+	//透明度
+	int alpha_ = 0;
+
+	Vector2 standbySize_ = { 2560, 1440 };
+	Vector2 showSize_ = { 1280, 720 };
+
+	Texture texture_ = {};
+};
+
+#pragma endregion
+
 #pragma region データ: AnimEffect
 
 class AnimEffect {
@@ -133,6 +209,43 @@ protected:
 
 #pragma endregion
 
+#pragma region データ: PieceEffect
+
+enum class TypePieceEffect {
+	L,
+	M,
+	S,
+
+	Count
+};
+
+class PieceEffect {
+public:
+	PieceEffect(Vector2 pos, TypePieceEffect typePiece, unsigned int color, TypeDrawEffect typeDraw);
+
+	void Update(void);
+	void Draw(void);
+
+	bool GetIsShoot(void) const;
+
+private:
+	Vector2 pos_ = {};
+	TypePieceEffect typePiece_ = TypePieceEffect::L;
+
+	bool isShoot_ = false;
+
+	TypeDrawEffect typeDraw_ = TypeDrawEffect::Obj;
+
+	Vector2 velocity_ = {};
+	float rotateTheta_ = 0.0f;
+
+	Timer breakTimer_{ 100 };
+
+	unsigned int color_ = {};
+};
+
+#pragma endregion
+
 void InitEffect(void);
 void UpdateEffect(void);
 void DrawEffectAsBG(void);
@@ -143,10 +256,17 @@ void CreateTriangleEffect(Vector2 pos, float sizeValue, float moveSpeed, float m
 void CreateCircleEffect(Vector2 pos, float endSizeValue, float easingSpeed, unsigned int color, TypeDrawEffect typeDraw);
 
 void CreatePeelOffBackground(void);
+void CreateTackleForm2Background(int side);
 
 void CreateExplosionEffect(Vector2 pos, TypeDrawEffect typeDraw);
 void CreateWindScrewEffect(Vector2 pos, TypeDrawEffect typeDraw);
 void CreatePeelOffEffect(Vector2 pos, TypeDrawEffect typeDraw);
+void CreatePlayerDamageEffect(Vector2 pos, TypeDrawEffect typeDraw);
+void CreateFinishRushHitEffect(Vector2 pos, TypeDrawEffect typeDraw);
 
+void TriggerFinishRushScreenEffect(bool enable);
+
+
+void CreatePieceEffect(Vector2 pos, unsigned int color, TypePieceEffect typePiece, TypeDrawEffect typeDraw);
 void TriggerHitStopEffect(int time);
 bool GetIsHitStop(void);

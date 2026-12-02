@@ -18,6 +18,8 @@ using PortalMath::Abs;
 using PortalMath::Dist2;
 using PortalMath::Approach;
 
+#include "Effect.h"
+
 #pragma region 足場関連(Stageに移すかも)
 
 //足場破壊済みフラグ
@@ -314,7 +316,7 @@ void Boss::MoveFrameInHovering(void) {
 bool Boss::MoveFrameOutHovering(void) {
     dataHovering.hoveringEasingT += dataHovering.easingSpeed;
 
-    //終了したら通常移動にする
+    //終了したら
     if (dataHovering.hoveringEasingT >= 1.0f) {
         dataHovering.hoveringEasingT = 1.0f;
 
@@ -392,6 +394,9 @@ void Boss::DecideTackleSide(void) {
     else if (nextAttack_ == BossAttack::BreakCoaster) {
         tackleManager.nowSide = TackleForm2Side::Center;
     }
+
+    //背景演出の生成
+    CreateTackleForm2Background(ToInt(tackleManager.nowSide));
 
     tackleManager.tackleTimer.Reset();
 }

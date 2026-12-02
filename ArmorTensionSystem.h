@@ -20,13 +20,6 @@ public:
     void SetForm(int form) { form_ = form; }
 
 
-
-
-
-
-
-
-
     void Reset() {
         for (int i = 0;i < kMaxParts;++i) loosen_[i] = 0.0f;
         displayTarget_ = -1; lastGap_ = 0.0f; resultFrames_ = 0; success_ = false;
@@ -91,6 +84,11 @@ public:
                     previousGrip_[1 - h] = snap.handGripIndex[1 - h];
                     success_ = true;
                     resultFrames_ = 60;
+
+                    for (int i = 0; i < 2; i++) {
+                        CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+                    }
+
                     return part;
                 }
             }
@@ -120,6 +118,10 @@ public:
                 Vector2 screwPosition = gripPoints[snap.yankTarget];
                 CreatePeelOffEffect(screwPosition, TypeDrawEffect::Obj);
                 CreatePeelOffBackground();
+                CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
+                for (int i = 0; i < 3; i++) {
+                    CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+                }
 
                 return target;
             }

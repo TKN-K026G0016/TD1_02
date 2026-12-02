@@ -80,6 +80,39 @@ static std::vector<PeelOffBackground> peelOffBackgrounds;
 
 #pragma endregion
 
+#pragma region データ: TackleForm2Background
+
+struct DataTackleForm2BackgroundEffect {
+	Vector2 size = { 128, 128 };
+
+	//移動関係
+	float firstMoveSpeed = 10.0f;
+	float accelerationSpeed = 1.3f;
+
+	//開始地点
+	Vector2 startPos[5] = {
+		//Up
+		{-200, 500},
+		//Down
+		{-200, 240},
+		//Left
+		{240, -200},
+		//Right
+		{1040, -200},
+		//Center
+		{-200, -200},
+	};
+
+	//ヨコに飛ぶ際の傾き
+	float rotateTheta = -ToFloat(M_PI) / 2.0f;
+
+	Texture texture = {};
+};
+static DataTackleForm2BackgroundEffect dataTackleForm2BackgroundEffect;
+static std::vector<TackleForm2BackgroundEffect> tackleForm2BackgroundEffects;
+
+#pragma endregion
+
 #pragma region データ: AnimEffect
 
 static std::vector<AnimEffect> animEffects;
@@ -119,6 +152,76 @@ static DataPeelOffEffect dataPeelOffEffect;
 
 #pragma endregion
 
+#pragma region データ: PlayerDamageEffect
+
+struct DataPlayerDamageEffect {
+	Vector2 size = { 256, 256 };
+
+	Texture texture = {};
+};
+static DataPlayerDamageEffect dataPlayerDamageEffect;
+
+#pragma endregion
+
+#pragma region データ: FinishRushHitEffect
+
+struct DataFinishRushHitEffect {
+	Vector2 size = { 512, 512 };
+
+	Texture texture = {};
+};
+static DataFinishRushHitEffect dataFinishRushHitEffect;
+
+#pragma endregion
+
+#pragma region データ: FinishRushScreenEffect
+
+static FinishRushScreenEffect finishRushScreenEffect;
+
+#pragma endregion
+
+#pragma region データ: FinishRushBackgroundEffect
+
+struct FinishRushBackgroundEffect {
+	Vector2 pos = { 640, 360 };
+	Vector2 size = { 1280, 720 };
+
+	int alpha = 0;
+	int alphaMax = 180;
+
+	Texture texture = {};
+};
+static FinishRushBackgroundEffect finishRushBackgroundEffect;
+
+#pragma endregion
+
+#pragma region Data: PieceEffect
+
+struct DataPieceEffect {
+	int firstSpeed[2] = { 1, 20 };
+	float gravityScale = 0.8f;
+
+	//rotateSpeed
+	float rotateSpeed = ToFloat(M_PI) / 12.0f;
+
+	//サイズ
+	Vector2 size[ToInt(TypePieceEffect::Count)] = {
+		{64, 64},
+		{32, 32},
+		{16, 16}
+	};
+
+	//テクスチャ
+	Texture texture[ToInt(TypePieceEffect::Count)] = {};
+
+};
+static DataPieceEffect dataPieceEffect;
+
+static std::vector<PieceEffect> pieceEffects;
+
+
+#pragma endregion
+
 #pragma region データ: HitStopEffect
 
 struct HitStopEffect {
@@ -149,6 +252,10 @@ static void InitPeelOffBackground(void);
 static void UpdatePeelOffBackground(void);
 static void DrawPeelOffBackground(void);
 
+static void InitTackleForm2Background(void);
+static void UpdateTackleForm2Background(void);
+static void DrawTackleForm2Background(void);
+
 static void InitAnimEffect();
 static void UpdateAnimEffect();
 static void DrawAnimEffectAsObj();
@@ -157,6 +264,20 @@ static void DrawAnimEffectAsUI();
 static void InitExplosionEffect(void);
 static void InitWindScrewEffect(void);
 static void InitPeelOffEffect(void);
+static void InitPlayerDamageEffect(void);
+static void InitFinishRushHitEffect(void);
+
+static void InitFinishRushScreenEffect(void);
+static void UpdateFinishRushScreenEffect(void);
+static void DrawFinishRushScreenEffect(void);
+
+static void InitFinishRushBackgroundEffect(void);
+static void UpdateFinishRushBackgroundEffect(void);
+static void DrawFinishRushBackgroundEffect(void);
+
+static void InitPieceEffect(void);
+static void UpdatePieceEffect(void);
+static void DrawPieceEffect(void);
 
 static void InitHitStop(void);
 static void UpdateHitStop(void);
@@ -167,11 +288,19 @@ void InitEffect(void) {
 	InitTriangleEffect();
 	InitCircleEffect();
 	InitPeelOffBackground();
+	InitTackleForm2Background();
 
 	InitAnimEffect();
 	InitExplosionEffect();
 	InitWindScrewEffect();
 	InitPeelOffEffect();
+	InitPlayerDamageEffect();
+	InitFinishRushHitEffect();
+
+	InitFinishRushScreenEffect();
+	InitFinishRushBackgroundEffect();
+
+	InitPieceEffect();
 
 	InitHitStop();
 }
@@ -180,15 +309,23 @@ void UpdateEffect(void) {
 	UpdateTriangleEffect();
 	UpdateCircleEffect();
 	UpdatePeelOffBackground();
+	UpdateTackleForm2Background();
 
 	UpdateAnimEffect();
 
+	UpdateFinishRushScreenEffect();
+	UpdateFinishRushBackgroundEffect();
+
+	UpdatePieceEffect();
 	UpdateHitStop();
 }
 
 void DrawEffectAsBG(void) {
 	RenderCamera::Scope camera(RenderCamera::Effect);
+
+	DrawTackleForm2Background();
 	DrawPeelOffBackground();
+	DrawFinishRushBackgroundEffect();
 }
 
 void DrawEffectAsObj(void) {
@@ -198,6 +335,7 @@ void DrawEffectAsObj(void) {
 	DrawCircleEffectAsObj();
 
 	DrawAnimEffectAsObj();
+	DrawPieceEffect();
 }
 
 void DrawEffectAsUI(void) {
@@ -206,6 +344,7 @@ void DrawEffectAsUI(void) {
 	DrawCircleEffectAsUI();
 
 	DrawAnimEffectAsUI();
+	DrawFinishRushScreenEffect();
 }
 
 #pragma region 関数: TriangleEffect
@@ -595,6 +734,113 @@ bool PeelOffBackground::GetIsShoot(void) const {
 
 #pragma endregion
 
+#pragma region 関数: TackleForm2Background
+
+static void InitTackleForm2Background(void){
+	dataTackleForm2BackgroundEffect.texture = GetTexture(TextureType::TackleForm2Background);
+
+	tackleForm2BackgroundEffects.clear();
+}
+
+static void UpdateTackleForm2Background(void) {
+	for (std::size_t i = 0; i < tackleForm2BackgroundEffects.size();) {
+
+		tackleForm2BackgroundEffects[i].Update();
+
+		if (!tackleForm2BackgroundEffects[i].GetIsShoot()) {
+			tackleForm2BackgroundEffects.erase(tackleForm2BackgroundEffects.begin() + i);
+
+			continue;
+		}
+
+		i++;
+	}
+
+}
+
+static void DrawTackleForm2Background(void) {
+	for (std::size_t i = 0; i < tackleForm2BackgroundEffects.size();) {
+			
+		tackleForm2BackgroundEffects[i].Draw();
+
+		i++;
+	}
+}
+
+/// <summary>
+/// Tackle(Form2)の背景演出生成処理
+/// </summary>
+/// <param name="side">タックルの方向(TackleSideをToIntにしてね)</param>
+void CreateTackleForm2Background(int side) {
+	tackleForm2BackgroundEffects.push_back(TackleForm2BackgroundEffect(static_cast<TackleForm2BackgroundSide>(side)));
+}
+
+#pragma region 関数: TackleForm2Backgroundクラス関係
+
+TackleForm2BackgroundEffect::TackleForm2BackgroundEffect(TackleForm2BackgroundSide tackleSide) {
+	isShoot_ = true;
+	nowSide_ = tackleSide;
+
+	pos_ = dataTackleForm2BackgroundEffect.startPos[ToInt(tackleSide)];
+
+	//ヨコの初速度
+	if (nowSide_ == TackleForm2BackgroundSide::Up || nowSide_ == TackleForm2BackgroundSide::Down) {
+		velocity_ = { dataTackleForm2BackgroundEffect.firstMoveSpeed, 0 };
+	}
+	//タテの初速度
+	else {
+		velocity_ = { 0, dataTackleForm2BackgroundEffect.firstMoveSpeed };
+	}
+
+	texture_ = dataTackleForm2BackgroundEffect.texture;
+}
+
+/// <summary>
+/// 移動と自壊処理
+/// </summary>
+void TackleForm2BackgroundEffect::Update(void) {
+	//ヨコ
+	if (nowSide_ == TackleForm2BackgroundSide::Up || nowSide_ == TackleForm2BackgroundSide::Down) {
+		velocity_.x += dataTackleForm2BackgroundEffect.accelerationSpeed;
+	}
+	//タテ
+	else {
+		velocity_.y += dataTackleForm2BackgroundEffect.accelerationSpeed;
+	}
+
+	//座標に反映
+	pos_ = AddVector2(pos_, velocity_);
+
+#pragma region 自壊処理
+
+	breakTimer_.CountUp();
+	if (breakTimer_.IsReady()) {
+		breakTimer_.Reset();
+		isShoot_ = false;
+	}
+
+#pragma endregion
+
+	UpdateAnimation(texture_);
+}
+
+/// <summary>
+/// 描画処理
+/// </summary>
+void TackleForm2BackgroundEffect::Draw(void) {
+	float angle = (nowSide_ == TackleForm2BackgroundSide::Up || nowSide_ == TackleForm2BackgroundSide::Down) ? dataTackleForm2BackgroundEffect.rotateTheta : 0.0f;
+
+	DrawTextureAsObj(texture_, pos_, dataTackleForm2BackgroundEffect.size, angle, false);
+}
+
+bool TackleForm2BackgroundEffect::GetIsShoot(void) const {
+	return isShoot_;
+}
+
+#pragma endregion
+
+#pragma endregion
+
 #pragma region 関数: AnimEffect
 
 /// <summary>
@@ -762,6 +1008,265 @@ void CreatePeelOffEffect(Vector2 pos, TypeDrawEffect typeDraw) {
 	if (!CanDrawTexture(dataPeelOffEffect.texture)) return;
 	animEffects.push_back(AnimEffect(pos, dataPeelOffEffect.texture, dataPeelOffEffect.size, typeDraw));
 }
+
+#pragma endregion
+
+#pragma region 関数: PlayerDamageEffect
+
+/// <summary>
+/// PlayerDamageEffectのテクスチャ読み込み処理
+/// </summary>
+static void InitPlayerDamageEffect(void) {
+	dataPlayerDamageEffect.texture = GetTexture(TextureType::PlayerDamageEffect);
+}
+
+/// <summary>
+/// PlayerDamageEffectの生成処理
+/// </summary>
+/// <param name="pos">生成座標</param>
+/// <param name="typeDraw">表示タイプ</param>
+void CreatePlayerDamageEffect(Vector2 pos, TypeDrawEffect typeDraw){
+	animEffects.push_back(AnimEffect(pos, dataPlayerDamageEffect.texture, dataPlayerDamageEffect.size, typeDraw));
+}
+
+#pragma endregion
+
+#pragma region 関数: FinishRushHitEffect
+
+static void InitFinishRushHitEffect(void) {
+	dataFinishRushHitEffect.texture = GetTexture(TextureType::FinishRushHitEffect);
+}
+
+/// <summary>
+/// FinishRushHitEffectの生成処理
+/// </summary>
+/// <param name="pos">生成座標</param>
+/// <param name="typeDraw">座標タイプ</param>
+void CreateFinishRushHitEffect(Vector2 pos, TypeDrawEffect typeDraw) {
+	animEffects.push_back(AnimEffect(pos, dataFinishRushHitEffect.texture, dataFinishRushHitEffect.size, typeDraw));
+}
+
+#pragma endregion
+
+#pragma region 関数: FinishRushScreenEffect
+
+static void InitFinishRushScreenEffect(void) {
+	finishRushScreenEffect.LoadTexture();
+}
+
+static void UpdateFinishRushScreenEffect(void) {
+	//格納中はキップ
+	if (finishRushScreenEffect.GetIsStandby()) return;
+
+	finishRushScreenEffect.Update();
+}
+
+static void DrawFinishRushScreenEffect(void) {
+	//格納中は表示をスキップ
+	if (finishRushScreenEffect.GetIsStandby()) return;
+
+	finishRushScreenEffect.Draw();
+}
+
+/// <summary>
+/// 集中線エフェクトの切り替え処理
+/// </summary>
+/// <param name="enable">フラグ</param>
+void TriggerFinishRushScreenEffect(bool enable) {
+	finishRushScreenEffect.SetIsShoot(enable);
+}
+
+#pragma region FinishRushScreenEffectクラス
+
+FinishRushScreenEffect::FinishRushScreenEffect(void) {
+
+}
+
+void FinishRushScreenEffect::LoadTexture(void) {
+	texture_ = GetTexture(TextureType::ActionLine);
+}
+
+void FinishRushScreenEffect::Update(void) {
+	//出現時の処理
+	if (isShoot_) {
+		if (easingT_ < 1.0f) {
+			easingT_ += easingSpeed_;
+			if (easingT_ >= 1.0f) {
+				easingT_ = 1.0f;
+			}
+		}
+	}
+	//退場時の処理
+	else {
+		if (easingT_ > 0.0f) {
+			easingT_ -= easingSpeed_;
+			if (easingT_ <= 0.0f) {
+				easingT_ = 0.0f;
+			}
+		}
+	}
+
+	float easedT = CreateEasedT(easingT_, easingMode_);
+	size_ = UpdateValueByEasing(standbySize_, showSize_, easedT);
+	alpha_ = UpdateValueByEasing(kAlphaMin, kAlphaMax, easedT);
+
+	UpdateAnimation(texture_);
+}
+
+void FinishRushScreenEffect::Draw(void) {
+	Texture texture = texture_;
+	texture.color = (texture_.color & 0xFFFFFF00) | alpha_;
+
+	DrawTextureAsUI(texture, pos_, size_, 0.0f);
+}
+
+bool FinishRushScreenEffect::GetIsShoot(void) const {
+	return isShoot_;
+}
+
+bool FinishRushScreenEffect::GetIsStandby(void) const {
+	return (!isShoot_ && easingT_ <= 0.0f);
+}
+
+/// <summary>
+/// isShoot切り替え処理
+/// </summary>
+/// <param name="enable"></param>
+void FinishRushScreenEffect::SetIsShoot(bool enable) {
+	isShoot_ = enable;
+}
+
+#pragma endregion
+
+#pragma endregion
+
+#pragma region 関数: FinishRushBackgroundEffect
+
+static void InitFinishRushBackgroundEffect(void) {
+	finishRushBackgroundEffect = {};
+	finishRushBackgroundEffect.texture = GetTexture(TextureType::White1x1);
+}
+
+static void UpdateFinishRushBackgroundEffect(void) {
+	if (finishRushScreenEffect.GetIsStandby()) return;
+
+	float easedT = CreateEasedT(finishRushScreenEffect.easingT_, finishRushScreenEffect.easingMode_);
+	finishRushBackgroundEffect.alpha = UpdateValueByEasing(kAlphaMin, finishRushBackgroundEffect.alphaMax, easedT);
+}
+
+static void DrawFinishRushBackgroundEffect(void) {
+	if (finishRushScreenEffect.GetIsStandby()) return;
+
+	Texture texture = finishRushBackgroundEffect.texture;
+	texture.color = (BLACK & 0xFFFFFF00) | finishRushBackgroundEffect.alpha;
+
+	DrawTextureAsUI(texture, finishRushBackgroundEffect.pos, finishRushBackgroundEffect.size, 0.0f);
+}
+
+#pragma endregion
+
+#pragma region 関数: PieceEffect
+
+static void InitPieceEffect(void) {
+	dataPieceEffect.texture[0] = GetTexture(TextureType::PartsPieceL);
+	dataPieceEffect.texture[1] = GetTexture(TextureType::PartsPieceM);
+	dataPieceEffect.texture[2] = GetTexture(TextureType::PartsPieceS);
+
+	pieceEffects.clear();
+}
+
+static void UpdatePieceEffect(void) {
+	for (std::size_t i = 0; i < pieceEffects.size();) {
+
+		pieceEffects[i].Update();
+
+		if (!pieceEffects[i].GetIsShoot()) {
+			pieceEffects.erase(pieceEffects.begin() + i);
+
+			continue;
+		}
+
+		i++;
+	}
+}
+
+static void DrawPieceEffect(void) {
+	for (std::size_t i = 0; i < pieceEffects.size();) {
+		pieceEffects[i].Draw();
+
+		i++;
+	}
+}
+
+/// <summary>
+/// PieceEffectの生成処理
+/// </summary>
+/// <param name="pos">生成座標</param>
+/// <param name="color">色</param>
+/// <param name="typePiece">破片の種類</param>
+/// <param name="typeDraw">表示タイプ</param>
+void CreatePieceEffect(Vector2 pos, unsigned int color, TypePieceEffect typePiece, TypeDrawEffect typeDraw) {
+	pieceEffects.push_back(PieceEffect(pos, typePiece, color, typeDraw));
+}
+
+#pragma region 関数: PieceEffectクラス
+
+PieceEffect::PieceEffect(Vector2 pos, TypePieceEffect typePiece, unsigned int color, TypeDrawEffect typeDraw) {
+	isShoot_ = true;
+
+	pos_ = pos;
+	typePiece_ = typePiece;
+	color_ = color;
+	typeDraw_ = typeDraw;
+
+	//ランダムな方向設定
+	float randomTheta = ToFloat(GetRand(45, 135)) * ToFloat(M_PI) / 180.0f;
+
+	float randomSpeed =
+		ToFloat(GetRand(
+			dataPieceEffect.firstSpeed[0],
+			dataPieceEffect.firstSpeed[1]));
+
+	velocity_.x = cosf(randomTheta) * randomSpeed;
+	velocity_.y = sinf(randomTheta) * randomSpeed;
+
+}
+
+void PieceEffect::Update(void) {
+
+	//重力による低下処理
+	velocity_.y -= dataPieceEffect.gravityScale;
+	
+	pos_.x += velocity_.x;
+	pos_.y += velocity_.y;
+
+	rotateTheta_ += dataPieceEffect.rotateSpeed;
+
+#pragma region 自壊処理
+
+	breakTimer_.CountUp();
+	if (breakTimer_.IsReady()) {
+		breakTimer_.Reset();
+		isShoot_ = false;
+	}
+
+#pragma endregion
+}
+
+void PieceEffect::Draw(void) {
+	Texture texture = dataPieceEffect.texture[ToInt(typePiece_)];
+	texture.color = color_;
+
+	Vector2 size = dataPieceEffect.size[ToInt(typePiece_)];
+
+	DrawTextureAsObj(texture, pos_, size, rotateTheta_, 0.0f);
+}
+
+bool PieceEffect::GetIsShoot(void) const {
+	return isShoot_;
+}
+
+#pragma endregion
 
 #pragma endregion
 

@@ -1,6 +1,8 @@
 #include "RenderCameraDraw.h"
 #include "CameraBackgroundTuning.h"
 #include "BossCloud.h"
+#include "RoundIntro.h"
+#include "ScoreSystem.h"
 #include <map>
 #include <string>
 #include <cmath>
@@ -9,6 +11,9 @@
 #include <cstring>
 
 namespace CloudRuntime {
+
+	// 開始カットインを流したかどうか(雲が上に着いた時に1回だけ流す)
+	bool introShown = false;
 
 	// 再入場しても同じ画像を繰り返し読み込まない。
 	int CloudTexture(const char* path) {
@@ -19,11 +24,6 @@ namespace CloudRuntime {
 		if (handle >= 0) handles.emplace(path, handle);
 		return handle;
 	}
-
-
-
-
-
 
 
 	// 触手1本
@@ -155,6 +155,10 @@ namespace CloudRuntime {
 		for (int i = 0; i < kCloudPartNum; i++) {
 			parts[i].alive = true;
 		}
+
+		bgTexture[0] = GetTexture(TextureType::Background1Form3);
+		bgTexture[1] = GetTexture(TextureType::Background2Form3);
+		bgTexture[2] = GetTexture(TextureType::Background3Form3);
 	}
 
 	void CloudBoss::Update() {
@@ -229,6 +233,8 @@ namespace CloudRuntime {
 			sunR = 0.0f;
 			// 主人公・杭・体力・攻撃のタイミングも最初から
 			playerOn = false;
+			introShown = false;
+			RoundIntro::Stop();
 			windOn = false;
 			windFade = 0.0f;
 			jumpReady = true;
@@ -784,8 +790,17 @@ namespace CloudRuntime {
 			}
 		}
 
-		// ---------- 主人公(雲が上に着いたら、下から出てくる) ----------
-		if (playerOn == false && isClear == false && centerY <= kGoalY + 50.0f) {
+		//開始カットイン
+		if (centerY > kGoalY + 50.0f) {
+			introShown = false;   // まだ登っている最中(やり直した時もここで戻る)
+		}
+		if (introShown == false && playerOn == false && isClear == false && centerY <= kGoalY + 50.0f) {
+			introShown = true;
+			RoundIntro::Start(2);   // 雲ステージ = ROUND 3/4
+		}
+
+		// 主人公(カットインが終わったら下から出てくる)
+		if (playerOn == false && isClear == false && centerY <= kGoalY + 50.0f && !RoundIntro::IsPlaying()) {
 			playerOn = true;
 			player.pos.x = kCenterX;
 			player.pos.y = 790.0f;
@@ -1324,6 +1339,7 @@ namespace CloudRuntime {
 					if (sqrtf(peelGapX * peelGapX + peelGapY * peelGapY) >= kPeelNeedLen) {
 						if (rs.gripTarget == -1) {
 							// 雲を1つ剥がす(巻きで削れている途中でも剥がれる。削れた分はそのまま残る)
+							ScoreSystem::AddScreen(ScoreSystem::kScrewYank, rs.gripPos.x, rs.gripPos.y);
 							peelCloud();
 							if (bossHp <= 0) {
 								bossChip = 0.0f;
@@ -1331,6 +1347,7 @@ namespace CloudRuntime {
 						}
 						else if (rs.gripTarget == kSunSlot) {
 							// 太陽を引きはがす:太陽は縮んで消えて、攻撃はキャンセル
+							ScoreSystem::AddScreen(ScoreSystem::kScrewYank, rs.gripPos.x, rs.gripPos.y);
 							sunBroken = true;
 							stakeOn[rs.gripTarget] = false;
 							rs.gripTarget = -2;
@@ -1345,6 +1362,7 @@ namespace CloudRuntime {
 							stakePeels[stakePeelNext].vy = ropeDy / ropeDist * kPeelPieceSpeed - 3.0f;
 							stakePeels[stakePeelNext].s = 1.0f;
 							stakePeelNext = (stakePeelNext + 1) % kStakePeelMax;
+							ScoreSystem::AddScreen(ScoreSystem::kStakeYank, rs.gripPos.x, rs.gripPos.y);
 							stakeOn[rs.gripTarget] = false;
 							rs.gripTarget = -2;
 						}
@@ -1673,6 +1691,7 @@ namespace CloudRuntime {
 		// 雲の体力が無くなったらクリア(攻撃は止める)
 		if (bossHp <= 0 && isClear == false) {
 			isClear = true;
+			ScoreSystem::OnStageCleared(3);
 			attack = 0;
 			attackRunning = false;
 			waterH = 0.0f;
@@ -1769,6 +1788,20 @@ namespace CloudRuntime {
 		else {
 			timer = 0;
 		}
+
+#pragma region 背景のスクロール
+
+		for (int i = 0; i < kBgLimit; i++) {
+			bgScrollY[i] -= kBgScrollSpeed[i];
+			if (bgScrollY[i] <= -720.0f) {
+				bgScrollY[i] += 720.0f;
+			}
+			if (bgScrollY[i] >= 720.0f) {
+				bgScrollY[i] -= 720.0f;
+			}
+		}
+
+#pragma endregion
 
 		///
 	}

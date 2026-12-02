@@ -16,6 +16,8 @@
 #include <cmath>
 #include <algorithm>
 #include <array>
+#include "GameOver.h"
+#include "ScoreSystem.h"
 
 // 第4形態の攻撃AI。プレイヤー・ネジ・カメラは共通処理。ワールドは右・上が正。
 namespace {
@@ -41,6 +43,7 @@ namespace {
         bool custom[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
         int maxParts = 0;
         bool cleared = false;
+        int clearWait = 0;
 
     };
     State s;
@@ -162,7 +165,8 @@ void Stage4::Update() {
     editorKey = pressed;
     if (editorOpen)return;
 #endif
-    if (s.cleared) return;
+    // 撃破後は「CLEAR!」を少し見せてからリザルトへ。
+    if (s.cleared) { if (++s.clearWait == 120) ChangeScene(Scene::Result); return; }
     SyncTargets();
     if (arena.Update()) { Init();return; }
     auto& player = arena.GetPlayer();s.p = player.GetPosition();
@@ -172,9 +176,11 @@ void Stage4::Update() {
     GameHudEditor::Tick(!player.IsDefeated());
     const int peel = player.ConsumeArmorPeelRequest();
     if (PeelEditor::CustomTarget(peel) && s.custom[peel - PeelEditor::kCustomFirst]) {
+        { const Vector2 sp = arena.GetScrewWorldPosition(peel); ScoreSystem::OnScrewPeeled(sp.x, sp.y); }
         s.custom[peel - PeelEditor::kCustomFirst] = false;arena.NotifyArmorPeeled(peel);player.OnArmorPeeled();SyncTargets();
     }
     if (peel >= 1 && peel <= 4 && s.parts[peel - 1] > 0) {
+        { const Vector2 sp = arena.GetScrewWorldPosition(peel); ScoreSystem::OnScrewPeeled(sp.x, sp.y); }
         s.parts[peel - 1] = 0;arena.NotifyArmorPeeled(peel);player.OnArmorPeeled();
         stopPart(peel - 1);
         SyncTargets();
@@ -184,6 +190,8 @@ void Stage4::Update() {
     constexpr int coreIndex = 8 + BossBattleSettings::kArmorHooks + PortalArena::kExtraBossPoints - 1;
     if (remaining() == 0 && s.coreCooldown == 0 && (snap.handGripIndex[0] == coreIndex || snap.handGripIndex[1] == coreIndex || player.HitTestEnemy(eye, 65.0f) != PortalAttackKind::None)) {
         s.bossHp = (std::max)(0, s.bossHp - 10);s.coreCooldown = 30;s.cleared = s.bossHp == 0;
+        ScoreSystem::AddWorld(ScoreSystem::kCoreHit, eye.x, eye.y);
+        if (s.cleared) ScoreSystem::OnFinalClear(player.GetHp(), player.GetMaxHp());
     }
     if (s.cleared) {
         endAttack(); s.repair = -1;
@@ -265,7 +273,6 @@ void Stage4::Draw() {
     camera.Set(RenderCamera::Boss);
     if (BossPartsEditor::Active(3)) { BossPartsEditor::SetMode(remaining() == 0 ? 2 : (s.attack >= 0 ? 1 : 0));BossPartsEditor::DrawWorld(3, body, false, [](int link) {if (link >= 100) { int id = link - 100;return PeelEditor::CustomTarget(id) && s.custom[id - PeelEditor::kCustomFirst]; }if (link >= 1 && link <= 3)return s.parts[link - 1] > 0;if (link == 10)return s.parts[3] > 0;return true;}); }
     else if (art >= 0 && RenderCamera::Visible())Novice::DrawSprite(sx(body.x - 750), sy(body.y + 450), art, GetCameraZoom(), GetCameraZoom(), 0, 0xFFFFFFFF);else box(body, 1500, 900, 0x607080FF);
-    box({ W / 2,H / 2 }, W, H, 0x26384AFF);box({ W / 2,Floor / 2 }, W, Floor, 0x566879FF);
 
     //if (BossPartsEditor::Active(3)) { BossPartsEditor::SetMode(remaining() == 0 ? 2 : (s.attack >= 0 ? 1 : 0));
     //BossPartsEditor::DrawWorld(3, static_cast<float>(sx(body.x)), static_cast<float>(sy(body.y)), GetCameraZoom(), false, 0.0f, [](int link) {if (link >= 1 && link <= 3)return s.parts[link - 1] > 0;if (link == 10)return s.parts[3] > 0;return true;}); }
@@ -312,6 +319,7 @@ void Stage4::Draw() {
         circle(target, 55.0f, 0x80FF80FF, false);
     }
     camera.Set(RenderCamera::None);
+    PrepareGameOverStagePlayerDraw();
     DrawEffectAsObj();
     PrepareGameOverStagePlayerDraw();
     arena.DrawPlayer();

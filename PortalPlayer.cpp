@@ -1,6 +1,7 @@
 #include "PortalPlayer.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
+#include "ScoreSystem.h"
 #include <cmath>
 using namespace PortalMath;
 
@@ -628,6 +629,7 @@ bool PortalPlayer::TakeDamage(int damage, Vector2 source) {
     if (damage <= 0 || hurtFrames_ > 0 || hp_ <= 0) return false;
     hp_ -= damage;
     if (hp_ < 0) hp_ = 0;
+    ScoreSystem::OnPlayerDamaged();
     hurtFrames_ = 48;  // 同じ弾が連続ヒットしないよう無敵時間を設ける。
     velocity_.x = (position_.x < source.x) ? -7.0f : 7.0f;
     velocity_.y = 7.0f;

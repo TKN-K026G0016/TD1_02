@@ -12,6 +12,9 @@
 #include "ExactPlayerBattle.h"
 #include <Novice.h>
 #include <dinput.h>
+#include "GameOver.h"
+#include "RoundIntro.h"
+#include "ScoreSystem.h"
 
 namespace {
     StageId currentStage = StageId::Copter;
@@ -27,6 +30,8 @@ void ResetStageBattle(StageId stage) {
     RenderCamera::SelectStage(int(stage));
     CameraBackgroundTuning::SelectStage(int(stage));
     SetBossMashCamera(false, 640, 360);
+    InitGameOver();
+    ScoreSystem::BeginStage(static_cast<int>(stage)); // コンティニュー時は開始時点の点数へ戻す
     ExactPlayerBattle::SetLargeArena(stage == StageId::Form4);
     SetLargeArenaCamera(stage == StageId::Form4);
     switch (currentStage) {
@@ -35,10 +40,18 @@ void ResetStageBattle(StageId stage) {
     case StageId::Cloud: InitCloudStage(); break;
     case StageId::Form4: Stage4::Init(); break;
     }
+    // 戦闘開始前の演出
+    // 雲ステージだけは雲が上に着いた時に BossCloud.cpp 側で流す
+    if (stage == StageId::Cloud) {
+        RoundIntro::Stop();
+    } else {
+        RoundIntro::Start(static_cast<int>(stage) - 1);
+    }
 }
 
 void InitStage() {
     StageBattle::LoadSettings();
+    ScoreSystem::ResetRun();
     ResetStageBattle(StageId::Copter);
 }
 
@@ -68,6 +81,14 @@ void UpdateStage() {
         }
         return;
     }
+    // 演出中は戦闘を止める。雲ステージだけは雲を動かし続ける
+    if (RoundIntro::IsPlaying()) {
+        RoundIntro::Update();
+        if (currentStage == StageId::Cloud) UpdateCloudStage();
+        return;
+    }
+    ScoreSystem::Tick(); // 戦闘中のみ: 点数ポップアップと戦闘時間を進める
+
     switch (currentStage) {
     case StageId::Copter: Stage1::Update(liveKeys); break;
     case StageId::Coaster: Stage2::Update(liveKeys); break;
@@ -83,6 +104,8 @@ void DrawStage() {
     case StageId::Cloud: DrawCloudStage(); break;
     case StageId::Form4: Stage4::Draw(); break;
     }
+    ScoreSystem::DrawPopups();
+    ScoreSystem::DrawHud();
 }
 
 Vector2 GetGravityScale() { return kGravityScale; }

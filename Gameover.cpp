@@ -9,6 +9,8 @@
 #include <Novice.h>
 #include <cmath>
 #include <string>
+#include "PortalDraw.h"
+#include "Camera.h"
 
 namespace {
 
@@ -99,6 +101,7 @@ void UpdateGameOver(void) {
 	if (frame == 0) {
 		StartVibration(1.0f, 55);
 		const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
+
 		// ステージ4ではワールド座標をカメラで画面座標へ変換する。
 		const bool largeArena = GetStageId() == StageId::Form4;
 		const int height = largeArena ? 1080 : 720;
@@ -109,6 +112,11 @@ void UpdateGameOver(void) {
 			height, largeArena);
 		originX = static_cast<float>(origin.x);
 		originY = static_cast<float>(origin.y);
+
+		const Vector2i screen = PortalDraw::ToScreen(snap.position);
+		originX = static_cast<float>(screen.x);
+		originY = static_cast<float>(screen.y) + kOrbOffsetY * GetCameraZoom();
+
 	}
 
 	// 固めている間だけプレイヤーを揺らす(最後は静かに止まる)

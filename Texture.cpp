@@ -97,7 +97,6 @@ void InitTexture(void) {
 
 		{ Novice::LoadTexture("./resources/texture/boss/form2/eye/eye_normal.png"), { 128, 128 }, {0}, 0, 0, WHITE },
 
-		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/boss_shadow.png"), { 128, 128 }, {5}, 5, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/missile.png"), { 128, 128 }, {6}, 2, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/cutter2.png"), { 128, 128 }, {0}, 0, 0, WHITE },
 
@@ -118,6 +117,10 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/stage/form2/background_2.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/stage/form2/background_3.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
 
+		{ Novice::LoadTexture("./resources/texture/stage/form3/background_3.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/stage/form3/background_2.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/stage/form3/background_1.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
+
 		//Effect
 		{ LoadEffectTexture("./resources/texture/effect/particle/triangle.png", 26, 22, 0), { 26, 22 }, {0}, 0, 0, WHITE },
 		{ LoadEffectTexture("./resources/texture/effect/particle/circle.png", 256, 256, 0), { 256, 256 }, {0}, 0, 0, WHITE },
@@ -127,6 +130,13 @@ void InitTexture(void) {
 		{ LoadEffectTexture("./resources/texture/effect/wind_screw_effect.png", 128, 128, 10), { 128, 128 }, {2}, 10, 0, WHITE },
 		{ LoadEffectTexture("./resources/texture/effect/peel_off_effect.png", 256, 256, 5), { 256, 256 }, {3}, 5, 0, WHITE },
 		{ LoadEffectTexture("./resources/texture/effect/peel_off_background.png", 1280, 720, 0), { 1280, 720 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/boss_shadow.png"), { 128, 128 }, {5}, 5, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/effect/player_damage_effect.png"), { 256, 256 }, {2}, 5, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/effect/finish_rush_hit_effect.png"), { 512, 512 }, {1}, 5, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/effect/action_line.png"), { 1280, 720 }, {5}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/effect/parts_piece_l.png"), { 64, 64 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/effect/parts_piece_m.png"), { 32, 32 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/effect/parts_piece_s.png"), { 16, 16 }, {0}, 0, 0, WHITE },
 
 		//UI
 

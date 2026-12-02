@@ -83,7 +83,6 @@ enum class TextureType {
 
 	BossForm2EyeNormal,
 
-	BossForm2Shadow,
 	BossForm2Missile,
 	BossForm2Cutter,
 
@@ -102,6 +101,10 @@ enum class TextureType {
 	Background2Form2,
 	Background3Form2,
 
+	Background1Form3,
+	Background2Form3,
+	Background3Form3,
+
 	//Effect
 	ParticleTriangle,
 	ParticleCircle,
@@ -111,6 +114,13 @@ enum class TextureType {
 	WindScrewEffect,
 	PeelOffEffect,
 	PeelOffBackground,
+	TackleForm2Background,
+	PlayerDamageEffect,
+	FinishRushHitEffect,
+	ActionLine,
+	PartsPieceL,
+	PartsPieceM,
+	PartsPieceS,
 
 	//UI
 

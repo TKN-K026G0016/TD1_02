@@ -15,8 +15,13 @@
 #include "Play.h"
 #include "Pause.h"
 #include "GameOver.h"
+
 #include "Stage.h"
 #include "Camera.h"
+
+#include "Result.h"
+#include "Stage.h"
+
 
 #pragma region データ: シーン関係
 
@@ -26,6 +31,9 @@ static constexpr void (*InitFuncs[])(void) = {
 	InitPlay,
 	InitPause,
 	InitGameOver,
+
+	InitResult,
+
 };
 
 // アップデート関数の配列
@@ -34,6 +42,8 @@ static constexpr void (*UpdateFuncs[])(void) = {
 	UpdatePlay,
 	UpdatePause,
 	UpdateGameOver,
+
+	UpdateResult, 作業場所1
 };
 
 // 描画関数の配列
@@ -42,6 +52,9 @@ static constexpr void (*DrawFuncs[])(void) = {
 	DrawPlay,
 	DrawPause,
 	DrawGameOver,
+
+	DrawResult,
+
 };
 
 // シーン追加時に関数登録が漏れたら、実行時ではなくコンパイル時に検出する。
@@ -136,9 +149,11 @@ static void MoveFadePanel(void) {
 					ChangeScene(Scene::Play);
 					break;
 				case FadeTarget::Continue:
+
 					// InitPlay() はステージ1に戻すため、現在のステージだけを再初期化する。
 					RetryStage();
 					UpdateCamera();
+				
 					ChangeSceneImmediate(Scene::Play);
 					break;
 				}
@@ -217,8 +232,8 @@ void UpdateScene(void) {
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void DrawScene(void) {
-	if (nowScene == Scene::Pause || nowScene == Scene::GameOver) {
-		// ゲームオーバー中も戦闘画面を止めたまま、メニューを重ねる。
+
+	if (nowScene == Scene::Pause || nowScene == Scene::GameOver || nowScene == Scene::Result) {
 		DrawPlay();
 		DrawFuncs[ToInt(nowScene)]();
 	}
