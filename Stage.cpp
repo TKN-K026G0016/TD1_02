@@ -11,22 +11,37 @@
 #include "Effect.h"
 #include "ExactPlayerBattle.h"
 #include <Novice.h>
+#include <cmath>
 #include <dinput.h>
 #include "GameOver.h"
 #include "RoundIntro.h"
 #include "ScoreSystem.h"
+#include "Story.h"
+#include "StageBattleContext.h"
 
 namespace {
     StageId currentStage = StageId::Copter;
     bool f7Prev = false;
     bool spacePrev = false;
     constexpr Vector2 kGravityScale = { 0.0f, -1.2f };
+    bool bossEnterIntroPending = false; // 第二ボス: 飛行機が完全に画面へ入ったらROUND2演出を出す
+    int bossEnterT = 0;                 // その待ちの経過フレーム(念のための保険)
+    int bossSettledT = 0;               // 飛行機が舞い降り終わってからのフレーム数
+    constexpr int kRound2Delay = 15;    // 舞い降り終わってから、少し置いてROUND2
+    constexpr int kRound2Timeout = 600; // 念のための保険(止まりを検出できなくても、この時間で出す)
+    int clearWait = 0;                  // ボス撃破(クリア)後の経過フレーム。たまったら撃破後の演出が自動で始まる
+    constexpr float kBossFullyInY = 580.0f;
 }
 
 StageId GetStageId() { return currentStage; }
 
 void ResetStageBattle(StageId stage) {
+    const StageId prevStage = currentStage;   // 第三→第四の初回遷移だけ演出を入れる(リトライでは流さない)
     currentStage = stage;
+    bossEnterIntroPending = false;
+    bossEnterT = 0;
+    bossSettledT = 0;
+    clearWait = 0;
     RenderCamera::SelectStage(int(stage));
     CameraBackgroundTuning::SelectStage(int(stage));
     SetBossMashCamera(false, 640, 360);
@@ -44,6 +59,28 @@ void ResetStageBattle(StageId stage) {
     // 雲ステージだけは雲が上に着いた時に BossCloud.cpp 側で流す
     if (stage == StageId::Cloud) {
         RoundIntro::Stop();
+        // 第二ボス後だけ: 目玉を追う演出 → 終わると雲ステージ本来の登場(BossCloud側のROUND演出)へ
+        if (Story::ConsumeBoss3PreRequest()) Story::StartBoss3Pre(nullptr);
+    } else if (stage == StageId::Copter && Story::ConsumeBoss1PreRequest()) {
+        // OP直後だけ: 第一ボス前の会話 → 白フェード → ROUND演出 → 戦闘
+        auto& bc = StageBattleInternal::battleContext;
+        RoundIntro::Stop();
+        // 町に降り立つ位置(戦闘開始時の立ち位置)。xを固定し、演出の着地点と戦闘開始位置をそろえる
+        constexpr float kBoss1LandX = 197.0f;
+        Vector2 landPos = bc.arena.GetPlayerPosition();
+        landPos.x = kBoss1LandX;
+        Story::SetActors(landPos, bc.boss.GetPosition());
+        Story::StartBoss1Pre([] { RoundIntro::Start(0); });
+    } else if (stage == StageId::Coaster && Story::ConsumeBoss2PreRequest()) {
+        // 第一ボス後のトランジション明け: 着地 → 黒丸が飛行機を乗っ取る → ボス入場でROUND2
+        auto& bc = StageBattleInternal::battleContext;
+        RoundIntro::Stop();
+        Story::SetActors(bc.arena.GetPlayerPosition(), bc.boss.GetPosition());
+        Story::StartBoss2Pre([] { bossEnterIntroPending = true; });
+    } else if (stage == StageId::Form4 && prevStage == StageId::Cloud) {
+        // 天空の城に到着 → 古代兵器 → 黒フェード。黒が明けてからROUND演出
+        RoundIntro::Stop();
+        Story::StartBoss4Pre([] { RoundIntro::Start(3); });
     } else {
         RoundIntro::Start(static_cast<int>(stage) - 1);
     }
@@ -68,10 +105,30 @@ void UpdateStage() {
 
     const bool f7Now = liveKeys[DIK_F7] != 0;
     const bool spaceNow = liveKeys[DIK_SPACE] != 0;
-    const bool nextStage = (f7Now && !f7Prev) ||
-        (spaceNow && !spacePrev && StageBattle::IsCleared() && (currentStage == StageId::Copter || currentStage == StageId::Coaster));
+    const bool debugNext = f7Now && !f7Prev;
+    // クリア表示は出さない。撃破してクリア状態になったら、少し置いて撃破後の演出が自動で始まる(Spaceで早送りも可)
+    const bool clearedNow = StageBattle::IsCleared() && (currentStage == StageId::Copter || currentStage == StageId::Coaster);
+    if (clearedNow) ++clearWait; else clearWait = 0;
+    const bool clearNext = clearedNow && ((spaceNow && !spacePrev) || clearWait >= 60);
     f7Prev = f7Now;
     spacePrev = spaceNow;
+    // 会話・演出中は戦闘を止める(演出側がSpaceを使うので、次ステージ判定より前に置く)
+    if (Story::UpdateOverlay()) return;
+    const bool nextStage = debugNext || clearNext;
+    if (clearNext && currentStage == StageId::Coaster) {
+        // 撃破演出の待機中にボスが落下しているため、イベント開始直前の位置を渡す。
+        const auto& bc = StageBattleInternal::battleContext;
+        Story::SetActors(bc.arena.GetPlayerPosition(), bc.boss.GetPosition());
+        Story::StartBoss2Post([] { ResetStageBattle(StageId::Cloud); });
+        return;
+    }
+    if (clearNext && currentStage == StageId::Copter) {
+        // 撃破演出の待機中にボスが落下しているため、イベント開始直前の位置を渡す。
+        const auto& bc = StageBattleInternal::battleContext;
+        Story::SetActors(bc.arena.GetPlayerPosition(), bc.boss.GetPosition());
+        Story::StartBoss1Post([] { ResetStageBattle(StageId::Coaster); });
+        return;
+    }
     if (nextStage) {
         switch (currentStage) {
         case StageId::Copter: ResetStageBattle(StageId::Coaster); break;
@@ -87,13 +144,32 @@ void UpdateStage() {
         if (currentStage == StageId::Cloud) UpdateCloudStage();
         return;
     }
+    Story::ReleasePlayerHold(); // 戦闘が始まる: 演出の立ち絵をやめ、本物のプレイヤーへ
     ScoreSystem::Tick(); // 戦闘中のみ: 点数ポップアップと戦闘時間を進める
 
     switch (currentStage) {
     case StageId::Copter: Stage1::Update(liveKeys); break;
     case StageId::Coaster: Stage2::Update(liveKeys); break;
-    case StageId::Cloud: UpdateCloudStage(); break;
+    case StageId::Cloud:
+        UpdateCloudStage();
+        // 第三ボス撃破 → 雲ステージ側のフェードアウトが終わったら、第四ステージへ(第四側はフェードインで始まる)
+        if (IsCloudStageEnded()) ResetStageBattle(StageId::Form4);
+        break;
     case StageId::Form4: Stage4::Update(); break;
+    }
+    // 第二ボス(飛行機)が上から落ちてきて、完全に画面へ入ったら ROUND 2 の演出(Update後に判定するので初期位置では発動しない)
+    if (bossEnterIntroPending && currentStage == StageId::Coaster) {
+        ++bossEnterT;
+        // 飛行機は FrameInForm2(舞い降りる)の間ずっと降りてくる。その状態を抜けたら「下がり切った」
+        const bool arrived = bossEnterT > 1 &&
+            StageBattleInternal::battleContext.boss.GetState() != BossState::FrameInForm2;
+        if (arrived) ++bossSettledT; else bossSettledT = 0;
+        if (bossSettledT >= kRound2Delay || bossEnterT > kRound2Timeout) {
+            bossEnterIntroPending = false;
+            bossEnterT = 0;
+            bossSettledT = 0;
+            RoundIntro::Start(1);
+        }
     }
 }
 
@@ -106,6 +182,7 @@ void DrawStage() {
     }
     ScoreSystem::DrawPopups();
     ScoreSystem::DrawHud();
+    Story::DrawOverlay();   // ボス前後の会話・演出(最前面)
 }
 
 Vector2 GetGravityScale() { return kGravityScale; }

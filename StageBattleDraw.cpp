@@ -12,12 +12,16 @@
 #include "MiniUnityEditor.h"
 #include "GameHudEditor.h"
 #include "GameOver.h"
+#include "Story.h"
+#include "ExactPlayerBattle.h"
 #ifdef USE_IMGUI
 #include <imgui.h>
 #endif
 
 #include "StageBattleContext.h"
 using namespace StageBattleInternal;
+
+void SetExtraScreenOffset(float x, float y);   // Camera.cpp: 画面上のずらし(px)。撃破後の演出で、倒れた機械だけを揺らして落とす
 
 // ------------------------------------------------------------------------
 // 【関数】DrawStage()
@@ -36,7 +40,12 @@ void StageBattle::Draw() {
     TileMapEditor::DrawWorld(int(GetStageId()));
     MiniUnityEditor::DrawWorld(int(GetStageId()), 0);
     // 【注目】【描画順②】ボスはプレイヤーより後ろに描く。
-    battleContext.boss.Draw(battleContext.arena);
+    if (!Story::HideBoss()) {
+        const Vector2 bossShift = Story::BossDrawOffset();   // 撃破後の演出中だけ、機械を震わせて下へ落とす
+        SetExtraScreenOffset(bossShift.x, bossShift.y);
+        battleContext.boss.Draw(battleContext.arena);
+        SetExtraScreenOffset(0.0f, 0.0f);
+    }
     if (!battleContext.boss.IsDefeated())battleContext.arena.DrawCustomScrews();
 
     if (!(battleContext.boss.IsCoasterStage() && Stage2::IsBossOffscreen(battleContext.boss)) &&
@@ -51,6 +60,7 @@ void StageBattle::Draw() {
     }
     MiniUnityEditor::DrawWorld(int(GetStageId()), 1);
     PrepareGameOverStagePlayerDraw();
+    if (Story::HidePlayer()) ExactPlayerBattle::SetDrawHidden(true); // 演出側のプレイヤー絵に差し替え中
 
     // 【注目】【描画順③】プレイヤーと触手は最後に描いて手前へ。
     DrawEffectAsObj();
@@ -128,15 +138,7 @@ void StageBattle::Draw() {
     //else if (battleContext.boss.IsWeakPointOpen())
     //    RenderCameraDraw::Print(975, 155, "CORE BONUS DAMAGE!");
     camera.Set(RenderCamera::Text);
-    if (battleContext.stageCleared) {
-        RenderCameraDraw::Box(370, 258, 545, 140, 0, 0x161B27DD, kFillModeSolid);
-        RenderCameraDraw::Print(555, 300, "STAGE %d CLEAR!", static_cast<int>(GetStageId()));
-        if (GetStageId() == StageId::Copter) Stage1::DrawClearGuide();
-        else Stage2::DrawClearGuide();
-    }
-    else if (battleContext.boss.IsDefeated()) {
-        RenderCameraDraw::Print(513, 180, "COPTER DOWN! GREAT FIGHT!");
-    }
+    // クリア表示(STAGE n CLEAR! / COPTER DOWN!)は出さない。撃破後はStage.cppが演出を自動で始める
 #ifdef _DEBUG
     const char* attack = "SHOT";
     // 【分岐表】現在の状態/攻撃種類に応じて、実行する処理を分ける。

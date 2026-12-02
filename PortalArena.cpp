@@ -30,7 +30,8 @@ namespace {
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void PortalArena::Initialize() {
-    player_.Initialize({ 420.0f,110.0f });
+    // ExactPlayerBattleの床上初期位置
+    player_.Initialize({ 420.0f,128.0f });
     ExactPlayerBattle::Reset();
     coasterStage_ = false;
     form4_ = false;

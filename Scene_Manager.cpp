@@ -12,6 +12,7 @@
 #include "Common.h"
 
 #include "Title.h"
+#include "Story.h"
 #include "Play.h"
 #include "Pause.h"
 #include "GameOver.h"
@@ -28,6 +29,7 @@
 // 初期化関数の配列
 static constexpr void (*InitFuncs[])(void) = {
 	InitTitle,
+	InitStory,
 	InitPlay,
 	InitPause,
 	InitGameOver,
@@ -39,6 +41,7 @@ static constexpr void (*InitFuncs[])(void) = {
 // アップデート関数の配列
 static constexpr void (*UpdateFuncs[])(void) = {
 	UpdateTitle,
+	UpdateStory,
 	UpdatePlay,
 	UpdatePause,
 	UpdateGameOver,
@@ -49,6 +52,7 @@ static constexpr void (*UpdateFuncs[])(void) = {
 // 描画関数の配列
 static constexpr void (*DrawFuncs[])(void) = {
 	DrawTitle,
+	DrawStory,
 	DrawPlay,
 	DrawPause,
 	DrawGameOver,
@@ -144,6 +148,9 @@ static void MoveFadePanel(void) {
 				switch (fadePanel.fadeTarget) {
 				case FadeTarget::Title:
 					ChangeScene(Scene::Title);
+					break;
+				case FadeTarget::Story:
+					ChangeScene(Scene::Story);
 					break;
 				case FadeTarget::Play:
 					ChangeScene(Scene::Play);

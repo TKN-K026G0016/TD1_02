@@ -11,6 +11,8 @@
 enum class Scene {
 	//タイトル
 	Title,
+	//OP演出(カーテン→宇宙→和室→町)
+	Story,
 	//ステージ(本編)
 	Play,
 	//ポーズ
@@ -36,6 +38,8 @@ enum class FadeTarget {
 	Title,
 	//タイトルから入り直す(最初のボスから)
 	Play,
+	//OP演出から入る
+	Story,
 	//今いるボス部屋をやり直す(ゲームオーバーのコンティニュー)
 	Continue,
 };

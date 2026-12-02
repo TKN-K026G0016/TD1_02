@@ -561,7 +561,9 @@ void UpdateImpl() {
 			if (CheckInputAction(InputAction::Confirm)) {
 				chosen = selected;
 				difficulty = (chosen == 0) ? Difficulty::Normal : Difficulty::Hard;
-				PlaySe(SeType::Sample); //効果音（仮）
+
+				//PlaySe(SeType::Sample); //効果音（仮）
+
 				phase = Phase::Pick;
 				pickT = 0;
 			}
@@ -574,7 +576,7 @@ void UpdateImpl() {
 		if (pickT >= kPickEnd) {                             // 画面が落ちきったら、既存のフェードで次のシーンへ
 			phase = Phase::Done;
 			ChangeModeFade(ModeFade::FadeOut);
-			ChangeFadeTarget(FadeTarget::Play);
+			ChangeFadeTarget(FadeTarget::Story);   // タイトル → OP演出(Story) → Play
 		}
 		break;
 	}

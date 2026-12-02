@@ -2,6 +2,9 @@
 #include "PortalDraw.h"
 #include "PortalMath.h"
 #include "ScoreSystem.h"
+
+#include "Effect.h"
+
 #include <cmath>
 using namespace PortalMath;
 
@@ -637,6 +640,9 @@ bool PortalPlayer::TakeDamage(int damage, Vector2 source) {
     armorPeelFrames_ = 0; armorPeelTarget_ = -1; armorTetherSlot_ = -1;
     armorPeelRequest_ = -1;
     normalAttackFrames_ = 0;
+
+    CreatePlayerDamageEffect(position_, TypeDrawEffect::Obj);
+
     return true;
 }
 

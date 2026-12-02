@@ -101,6 +101,8 @@ enum class TextureType {
 	Background2Form2,
 	Background3Form2,
 
+	Coaster,
+
 	Background1Form3,
 	Background2Form3,
 	Background3Form3,
@@ -123,7 +125,13 @@ enum class TextureType {
 	PartsPieceS,
 
 	//UI
+	PlayerHpGaugeFrame,
+	PlayerHpGaugeMeter,
+	PlayerHpGaugeDelayMeter,
 
+	BossHpGaugeFrame,
+	BossHpGaugeMeter,
+	BossHpGaugeDelayMeter,
 
 	//===============
 	//Gameover

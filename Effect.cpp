@@ -2,6 +2,7 @@
 #include "Effect.h"
 
 #include "Texture.h"
+#include "Se.h"
 
 #include <vector>
 #include <algorithm>
@@ -86,19 +87,19 @@ struct DataTackleForm2BackgroundEffect {
 	Vector2 size = { 128, 128 };
 
 	//移動関係
-	float firstMoveSpeed = 10.0f;
+	float firstMoveSpeed = 8.0f;
 	float accelerationSpeed = 1.3f;
 
 	//開始地点
 	Vector2 startPos[5] = {
 		//Up
-		{-200, 500},
-		//Down
 		{-200, 240},
+		//Down
+		{-200, 500},
 		//Left
-		{240, -200},
+		{400, -200},
 		//Right
-		{1040, -200},
+		{840, -200},
 		//Center
 		{-200, -200},
 	};

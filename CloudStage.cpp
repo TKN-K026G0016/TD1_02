@@ -10,3 +10,4 @@ namespace {
 void InitCloudStage() { cloudBoss.emplace(); }
 void UpdateCloudStage() { if (cloudBoss) cloudBoss->Update(); }
 void DrawCloudStage() { if (cloudBoss) cloudBoss->Draw(); }
+bool IsCloudStageEnded() { return cloudBoss && cloudBoss->IsEnded(); }

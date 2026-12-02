@@ -6,12 +6,31 @@
 #include "MiniUnityEditor.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
+#include "BossBase.h"
 
 #include "Texture.h"
 #include "Effect.h"
 
 #include <Novice.h>
 #include <cmath>
+
+#pragma region データ: Coaster
+
+struct DataCoaster {
+    int limit = 6;
+
+    Vector2 startPos = { 110, 60 };
+    float intervalX = 210;
+
+    Vector2 size = { 256, 128 };
+
+    Texture texture = {};
+    bool onceLoad = false;
+};
+static DataCoaster dataCoaster;
+
+#pragma endregion
+
 using namespace PortalMath;
 namespace {
     constexpr int kEditorGripCapacity = MiniUnityEditor::kMaxEditorGripPoints;
@@ -45,6 +64,7 @@ namespace {
         return drew;
     }
     void DrawCoaster(int frame) {
+        //背景
         RenderCamera::Scope camera(RenderCamera::Background);
         if (!DrawParallax(AssetEditor::Background2))
             PortalDraw::Box({ 640, 360 }, 1500, 800, 0x19364CFF);
@@ -54,21 +74,44 @@ namespace {
             const float height = 100.0f + ((i + 1) % 3) * 40.0f;
             PortalDraw::Box({ x, 70.0f + height * 0.5f }, 160, height, 0x28526AFF);
         }
+
+
         camera.Set(RenderCamera::Floor);
+
+        //レールの描画
         const int railShift = (frame % 10) * 12;
         PortalDraw::Box({ 640, 15 }, 1400, 7, 0x86ACB5FF);
         for (int i = 0; i < 12; ++i) {
             const float x = static_cast<float>(i * 120 - railShift);
             PortalDraw::Line({ x, 15 }, { x - 38.0f, -7 }, 0x43667DFF);
         }
+
         PortalDraw::Box({ 640, 44 }, 1270, 34, 0x2B3555FF);
         PortalDraw::Box({ 640, 62 }, 1270, 5, 0xFFBB62FF);
-        for (int i = 0; i < 8; ++i) {
-            const float x = 80.0f + 160.0f * i;
-            PortalDraw::Box({ x, 44 }, 110, 16, 0x52658AFF);
-            PortalDraw::Circle({ x, 21 }, 12.0f, 0x141C30FF);
+
+        //コースターの描画
+        if (!dataCoaster.onceLoad) {
+            dataCoaster.texture = GetTexture(TextureType::Coaster);
+            dataCoaster.onceLoad = true;
         }
-        PortalDraw::Line({ 55, 515 }, { 1225, 515 }, 0x648DA4FF);
+
+        UpdateAnimation(dataCoaster.texture);
+        for (int i = 0; i < dataCoaster.limit; i++) {
+            if (GetIsCoasterBroken() && (i == 2 || i == 3)) continue;
+
+            Vector2 pos = { dataCoaster.startPos.x + dataCoaster.intervalX * i, dataCoaster.startPos.y };
+            DrawTextureAsObj(dataCoaster.texture, pos, dataCoaster.size, 0.0f, false);
+        }
+
+        //コースターの描画
+        //for (int i = 0; i < 8; ++i) {
+        //    const float x = 80.0f + 160.0f * i;
+        //    PortalDraw::Box({ x, 44 }, 110, 16, 0x52658AFF);
+        //    PortalDraw::Circle({ x, 21 }, 12.0f, 0x141C30FF);
+        //}
+
+        //上空のガイドライン
+        //PortalDraw::Line({ 55, 515 }, { 1225, 515 }, 0x648DA4FF);
     }
 }
 
@@ -91,9 +134,9 @@ void PortalArena::DrawWorld() const {
         DrawCoaster(frame_);
         camera.Set(RenderCamera::Floor);
         if (stage2_.IsSplit()) {
-            PortalDraw::Box({ 640.0f,44.0f }, 180.0f, 52.0f, 0x19364CFF);
-            PortalDraw::Box({ 535.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
-            PortalDraw::Box({ 745.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
+            //PortalDraw::Box({ 640.0f,44.0f }, 180.0f, 52.0f, 0x19364CFF);
+            //PortalDraw::Box({ 535.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
+            //PortalDraw::Box({ 745.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
 
             //DrawTextureAsObj(bg1Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
             //DrawTextureAsObj(bg2Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);

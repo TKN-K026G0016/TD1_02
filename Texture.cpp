@@ -117,6 +117,8 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/stage/form2/background_2.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/stage/form2/background_3.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
 
+		{ Novice::LoadTexture("./resources/texture/stage/form2/coaster.png"), { 256, 128 }, {5}, 3, 0, WHITE },
+
 		{ Novice::LoadTexture("./resources/texture/stage/form3/background_3.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/stage/form3/background_2.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/stage/form3/background_1.png"), { 1280, 720 }, {0}, 0, 0, WHITE },
@@ -131,7 +133,7 @@ void InitTexture(void) {
 		{ LoadEffectTexture("./resources/texture/effect/peel_off_effect.png", 256, 256, 5), { 256, 256 }, {3}, 5, 0, WHITE },
 		{ LoadEffectTexture("./resources/texture/effect/peel_off_background.png", 1280, 720, 0), { 1280, 720 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/boss_shadow.png"), { 128, 128 }, {5}, 5, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/effect/player_damage_effect.png"), { 256, 256 }, {2}, 5, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/effect/player_damage_effect.png"), { 256, 256 }, {3}, 5, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/finish_rush_hit_effect.png"), { 512, 512 }, {1}, 5, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/action_line.png"), { 1280, 720 }, {5}, 3, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/parts_piece_l.png"), { 64, 64 }, {0}, 0, 0, WHITE },
@@ -139,8 +141,13 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/effect/parts_piece_s.png"), { 16, 16 }, {0}, 0, 0, WHITE },
 
 		//UI
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge.png"), { 512, 256 }, {7}, 5, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge_meter.png"), { 512, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge_delay_meter.png"), { 512, 256 }, {0}, 0, 0, WHITE },
 
-
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge.png"), { 512, 64 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge.png"), { 512, 64 }, {0}, 0, 0, BLUE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge.png"), { 512, 64 }, {0}, 0, 0, RED },
 
 		//===============
 		//Gameover

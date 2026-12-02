@@ -27,7 +27,11 @@ static bool isBreakCoaster = false;
 //足場の高さ
 static constexpr float kCoasterPosY = 50.0f;
 //穴の肩幅
-static constexpr float kPitHalfWidth = 250.0f;
+static constexpr float kPitHalfWidth = 200.0f;
+
+//コースター破壊時のエフェクトの位置
+static constexpr Vector2i kExplosionCreateRange = { 120, 30 };
+static constexpr unsigned int kPieceColor = 0x323255FF;
 
 #pragma endregion
 
@@ -77,9 +81,9 @@ struct TackleManager {
         //Down
         {1500, 200},
         //Left
-        {400, 1200},
+        {220, 1200},
         //Right
-        {880, 1200},
+        {1050, 1200},
         //Center
         {640, 1200}
     };
@@ -449,6 +453,18 @@ void Boss::BreakCoaster(void) {
     if (!isBreakCoaster && position_.y <= kCoasterPosY) {
         isBreakCoaster = true;
 
+        //Effect生成
+        for (int i = 0; i < 7; i++) {
+            Vector2 pos = position_;
+            pos.x += ToFloat(GetRand(-kExplosionCreateRange.x, kExplosionCreateRange.x));
+            pos.y += ToFloat(GetRand(-kExplosionCreateRange.y, kExplosionCreateRange.y));
+
+            CreateExplosionEffect(pos, TypeDrawEffect::Obj);
+            CreatePieceEffect(pos, kPieceColor, TypePieceEffect::L, TypeDrawEffect::Obj);
+            CreatePieceEffect(pos, kPieceColor, TypePieceEffect::M, TypeDrawEffect::Obj);
+            CreatePieceEffect(pos, kPieceColor, TypePieceEffect::S, TypeDrawEffect::Obj);
+        }
+
         //穴を生成
         ExactPlayerBattle::SetCenterPit(true, kPitHalfWidth);
     }
@@ -607,6 +623,10 @@ Vector2* Boss::GetTackleForm2StartPos(void) const {
 /// </summary>
 /// <returns>isBreakCoaster</returns>
 bool Boss::GetIsCoasterBroken(void) const {
+    return isBreakCoaster;
+}
+
+bool GetIsCoasterBroken(void) {
     return isBreakCoaster;
 }
 
