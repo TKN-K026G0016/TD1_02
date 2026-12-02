@@ -561,7 +561,9 @@ void UpdateImpl() {
 			if (CheckInputAction(InputAction::Confirm)) {
 				chosen = selected;
 				difficulty = (chosen == 0) ? Difficulty::Normal : Difficulty::Hard;
-				PlaySe(SeType::Sample); //効果音（仮）
+
+				//PlaySe(SeType::Sample); //効果音（仮）
+
 				phase = Phase::Pick;
 				pickT = 0;
 			}

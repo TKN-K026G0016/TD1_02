@@ -19,6 +19,7 @@ using PortalMath::Approach;
 #include "PortalDraw.h"
 #include "PortalConfig.h"
 #include "Effect.h"
+#include "Play_Ui.h"
 #include "Se.h"
 #include <cmath>
 #include <cstring>
@@ -453,18 +454,7 @@ bool Boss::TakeDamage(int amount, bool isGrappleHit, bool isSpinHit, bool fromWi
 
 #pragma endregion
 
-/// <summary>
-/// タコ殴りラッシュ移行処理
-/// </summary>
-void Boss::StartFinishRush() {
-	if (state_ != BossState::ArmorStun) return;
 
-	ExactPlayerBattle::SetIsFinishRush(true);
-	ChangeState(BossState::BeHittedFinsihRush);
-
-	//Effect開始
-	TriggerFinishRushScreenEffect(true);
-}
 
 /// <summary>
 /// プレス攻撃の処理(ステージごとに分割)
@@ -881,6 +871,7 @@ void Boss::Update() {
 
 			//Effect開始
 			TriggerFinishRushScreenEffect(false);
+			TriggerBossHpGaugeFocus(false);
 
 			//削り切ったらクリア処理へ
 			if (hp_ <= 0) {
@@ -1222,6 +1213,9 @@ void Boss::ChangeState(BossState next) {
 		ShakeCamera(dataBlowAway.shakeCameraPow, dataBlowAway.shakeCameraTime);
 		PunchCamera(0.3f, 15);
 
+		//HpGaugeを戻す
+		TriggerBossHpGaugeFocus(false);
+
 		break;
 	}
 	case BossState::Return: {
@@ -1326,6 +1320,21 @@ void Boss::ChangeState(BossState next) {
 }
 
 // 現在の状態を画面に表示する。基本的にゲームの座標やHPは変えない。
+
+/// <summary>
+/// タコ殴りラッシュ移行処理
+/// </summary>
+void Boss::StartFinishRush() {
+	if (state_ != BossState::ArmorStun) return;
+
+	ExactPlayerBattle::SetIsFinishRush(true);
+	ChangeState(BossState::BeHittedFinsihRush);
+
+	//Effect開始
+	TriggerFinishRushScreenEffect(true);
+
+	TriggerBossHpGaugeFocus(true);
+}
 
 /// <summary>
 /// タコ殴りラッシュでのダメージ処理
