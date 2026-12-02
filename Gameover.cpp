@@ -3,6 +3,8 @@
 #include "Scene_Manager.h"
 #include "Se.h"
 #include "ExactPlayerBattle.h"
+#include "StageBattle.h"
+#include "RenderCameraDraw.h"
 
 #include <Novice.h>
 #include <cmath>
@@ -12,61 +14,61 @@
 
 namespace {
 
-// 設定
-const char kTexDir[] = "./resources/texture/gameover/";
+	// 設定
+	const char kTexDir[] = "./resources/texture/gameover/";
 
-const int kFreezeLen = 60;         // 固めてプレイヤーを揺らす時間
-const float kShakeAmp = 7.0f;      // 揺れの大きさ(px)
-const int kShakeFade = 20;         // 揺れが静かに止まるまでの最後の時間
+	const int kFreezeLen = 60;         // 固めてプレイヤーを揺らす時間
+	const float kShakeAmp = 7.0f;      // 揺れの大きさ(px)
+	const int kShakeFade = 20;         // 揺れが静かに止まるまでの最後の時間
 
-const int kRedStart = 60;          // 赤くなり始める(固め終わった後)
-const int kRedLen = 60;           // 完全な赤になるまで
-const int kBlackLen = 20;          // プレイヤーが真っ黒になるまで
+	const int kRedStart = 60;          // 赤くなり始める(固め終わった後)
+	const int kRedLen = 60;           // 完全な赤になるまで
+	const int kBlackLen = 20;          // プレイヤーが真っ黒になるまで
 
-const int kDimStart = 120;         // 暗くなり始める
-const int kDimLen = 30;            // 暗くなりきるまで
-const float kDimAlpha = 90.0f;     // 暗さ(0〜255。大きいほど暗い)
+	const int kDimStart = 120;         // 暗くなり始める
+	const int kDimLen = 30;            // 暗くなりきるまで
+	const float kDimAlpha = 90.0f;     // 暗さ(0〜255。大きいほど暗い)
 
-const int kScatterStart = 145;     // プレイヤーが赤い光の弾になって散る
-const int kOrbCount = 40;          // 光の弾の数
-const int kOrbLife = 160;          // 光の弾が消えるまで
-const float kOrbDist = 360.0f;     // 光の弾が散る距離(px)
-const float kOrbRise = 70.0f;      // 散りながら上へ浮かぶ量(px)
-const float kOrbSize = 11.0f;      // 光の弾の大きさ(画像はこの約5倍の幅で描く)
-const int kOrbTexSize = 64;        // orb.png の大きさ(正方形)
-const float kOrbOffsetY = 32.0f;   // 弾が出る位置を、プレイヤー画像の中心に合わせる量(px)
+	const int kScatterStart = 145;     // プレイヤーが赤い光の弾になって散る
+	const int kOrbCount = 40;          // 光の弾の数
+	const int kOrbLife = 160;          // 光の弾が消えるまで
+	const float kOrbDist = 360.0f;     // 光の弾が散る距離(px)
+	const float kOrbRise = 70.0f;      // 散りながら上へ浮かぶ量(px)
+	const float kOrbSize = 11.0f;      // 光の弾の大きさ(画像はこの約5倍の幅で描く)
+	const int kOrbTexSize = 64;        // orb.png の大きさ(正方形)
+	const float kOrbOffsetY = 32.0f;   // 弾が出る位置を、プレイヤー画像の中心に合わせる量(px)
 
-const int kTitleStart = 135;       // GAME OVER が落ち始める
-const int kTitleDropLen = 40;      // 落ちきるまで
-const float kTitleDropHeight = 520.0f;  // 落ちてくる高さ(px)
-const int kMenuStart = 200;        // 選択肢が出始める
-const int kMenuFadeLen = 20;       // 選択肢が出きるまで
-const int kMenuReady = 230;        // 選べるようになる
+	const int kTitleStart = 135;       // GAME OVER が落ち始める
+	const int kTitleDropLen = 40;      // 落ちきるまで
+	const float kTitleDropHeight = 520.0f;  // 落ちてくる高さ(px)
+	const int kMenuStart = 200;        // 選択肢が出始める
+	const int kMenuFadeLen = 20;       // 選択肢が出きるまで
+	const int kMenuReady = 230;        // 選べるようになる
 
-const float kTitleW = 640.0f;      // game_overの大きさ
-const float kTitleH = 120.0f;
-const float kTitleY = 210.0f;      // GAME OVER の中心y
-const float kMenuW = 360.0f;       // menuの大きさ
-const float kMenuH = 64.0f;
-const float kMenuY[3] = { 400.0f, 465.0f, 530.0f };   // 選択肢の中心y
-const float kMenuScale = 0.5f;     // 選んでいない選択肢の大きさ
-const float kMenuScaleSelected = 1.08f;   // 選んでいる選択肢の大きさ
+	const float kTitleW = 640.0f;      // game_overの大きさ
+	const float kTitleH = 120.0f;
+	const float kTitleY = 210.0f;      // GAME OVER の中心y
+	const float kMenuW = 360.0f;       // menuの大きさ
+	const float kMenuH = 64.0f;
+	const float kMenuY[3] = { 400.0f, 465.0f, 530.0f };   // 選択肢の中心y
+	const float kMenuScale = 0.5f;     // 選んでいない選択肢の大きさ
+	const float kMenuScaleSelected = 1.08f;   // 選んでいる選択肢の大きさ
 
-// 状態
-int handles[4] = { -1, -1, -1, -1 };   // 0=GAME OVER 1=CONTINUE 2=RESTART 3=TITLE
-int orbHandle = -1;                    // 光の弾のスプライト
-bool loaded = false;
-int frame = 0;            // ゲームオーバーに入ってからの経過
-float redRate = 0.0f;     // 画面の赤さ(0〜1)
-float blackRate = 0.0f;   // プレイヤーの黒さ(0〜1)
-float shakeX = 0.0f;      // プレイヤーの揺れ(px)
-float shakeY = 0.0f;
-bool playerHidden = false;   // 光の弾に変わった後はtrue
-float originX = 640.0f;   // 光の弾が散り始める位置(画面座標)
-float originY = 360.0f;
-float flash = 0.0f;       // 最初の白い閃光(0〜1)
-int selected = 0;         // 選んでいる選択肢(0=CONTINUE 1=RESTART 2=TITLE)
-bool decided = false;     // 決定済み(フェード中は操作を受けない)
+	// 状態
+	int handles[4] = { -1, -1, -1, -1 };   // 0=GAME OVER 1=CONTINUE 2=RESTART 3=TITLE
+	int orbHandle = -1;                    // 光の弾のスプライト
+	bool loaded = false;
+	int frame = 0;            // ゲームオーバーに入ってからの経過
+	float redRate = 0.0f;     // 画面の赤さ(0〜1)
+	float blackRate = 0.0f;   // プレイヤーの黒さ(0〜1)
+	float shakeX = 0.0f;      // プレイヤーの揺れ(px)
+	float shakeY = 0.0f;
+	bool playerHidden = false;   // 光の弾に変わった後はtrue
+	float originX = 640.0f;   // 光の弾が散り始める位置(画面座標)
+	float originY = 360.0f;
+	float flash = 0.0f;       // 最初の白い閃光(0〜1)
+	int selected = 0;         // 選んでいる選択肢(0=CONTINUE 1=RESTART 2=TITLE)
+	bool decided = false;     // 決定済み(フェード中は操作を受けない)
 
 }
 
@@ -99,9 +101,22 @@ void UpdateGameOver(void) {
 	if (frame == 0) {
 		StartVibration(1.0f, 55);
 		const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
+
+		// ステージ4ではワールド座標をカメラで画面座標へ変換する。
+		const bool largeArena = GetStageId() == StageId::Form4;
+		const int height = largeArena ? 1080 : 720;
+		RenderCamera::Scope camera(RenderCamera::Player);
+		const auto origin = RenderCameraDraw::Point(
+			static_cast<int>(snap.position.x),
+			static_cast<int>(height - snap.position.y + kOrbOffsetY),
+			height, largeArena);
+		originX = static_cast<float>(origin.x);
+		originY = static_cast<float>(origin.y);
+
 		const Vector2i screen = PortalDraw::ToScreen(snap.position);
 		originX = static_cast<float>(screen.x);
 		originY = static_cast<float>(screen.y) + kOrbOffsetY * GetCameraZoom();
+
 	}
 
 	// 固めている間だけプレイヤーを揺らす(最後は静かに止まる)

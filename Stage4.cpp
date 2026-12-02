@@ -10,6 +10,7 @@
 #include "GameHudEditor.h"
 #include "PlayerTuning.h"
 #include "Scene_Manager.h"
+#include "GameOver.h"
 #include <Novice.h>
 #include <dinput.h>
 #include <cmath>
@@ -149,6 +150,7 @@ static void SyncTargets() {
 }
 void Stage4::Init() {
     InitEffect();
+    InitGameOver();
     s = State{}; PeelEditor::Apply(3); partPos = defaultPartPos; for (int i = 0;i < 4;++i) { const auto& screw = PeelEditor::runtime[3].screws[i]; s.parts[i] = PeelEditor::Enabled(3, i + 1) ? 1 : 0; if (screw.customPosition) partPos[i] = { body.x + screw.x,body.y + screw.y }; } for (int id = 5;id <= PeelEditor::RuntimeCount(3);++id)if (PeelEditor::Enabled(3, id))s.custom[PeelEditor::TargetId(3, id) - PeelEditor::kCustomFirst] = true;
     s.maxParts = remaining();arena.Initialize();arena.ConfigureForm4(gpPos.data());SyncTargets();
     BossPartsEditor::selectedBoss = 3; BossPartsEditor::ResetAnimation();GameHudEditor::SelectAndReset(4);
@@ -319,6 +321,7 @@ void Stage4::Draw() {
     camera.Set(RenderCamera::None);
     PrepareGameOverStagePlayerDraw();
     DrawEffectAsObj();
+    PrepareGameOverStagePlayerDraw();
     arena.DrawPlayer();
     DrawEffectAsUI();
     GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, 100, remaining(), s.maxParts, false);
