@@ -127,6 +127,10 @@ enum class TextureType {
 	PlayerHpGaugeMeter,
 	PlayerHpGaugeDelayMeter,
 
+	BossHpGaugeFrame,
+	BossHpGaugeMeter,
+	BossHpGaugeDelayMeter,
+
 	//===============
 	//Gameover
 	//===============
