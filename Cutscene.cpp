@@ -1,0 +1,526 @@
+#include "Cutscene.h"
+#include "TextureLoad.h"
+#include <Novice.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <map>
+
+namespace Cutscene {
+
+Anchors anchors;
+
+namespace {
+const char kLineDir[] = "./resources/texture/cutscene/line/";
+const char kLineTable[] = "./resources/cutscene/lines.tsv";
+const char kDir[] = "./resources/texture/cutscene/";
+const char kPlayerDir[] = "./resources/texture/player/video_sample/";
+
+float Clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
+float ClampF(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+// 入力
+bool prevDown = false, needRelease = false, pressed = false, held = false;
+bool skipping = false;
+int heldFrames = 0;
+constexpr int kFastHold = 18;   // この長さ押し続けると高速モード
+
+bool ReadDown() {
+    char keys[256] = {};
+    Novice::GetHitKeyStateAll(keys);
+    return keys[DIK_SPACE] || keys[DIK_RETURN] || keys[DIK_J] || keys[DIK_Z] ||
+        Novice::IsPressButton(0, kPadButton10);
+}
+
+// セリフ表
+std::map<std::string, LineMeta> table;
+bool tableLoaded = false;
+
+// 共通テクスチャ
+int texCurtainL = -1, texCurtainR = -1, texTentacle = -1;
+
+// 会話ウィンドウ
+enum class BState { Off, Opening, Showing, Closing };
+struct Bubble {
+    BState st = BState::Off;
+    int tex = -1;
+    std::string key;
+    LineMeta meta;
+    bool over = false;
+    Vector2 ov = {};
+    int t = 0, age = 0, doneWait = 0;
+    float reveal = 0.0f;
+} b;
+constexpr int kOpenT = 8, kCloseT = 5;
+
+struct BoxStyle { unsigned int border, fill; };
+BoxStyle StyleOf(Speaker s) {
+    switch (s) {
+    case Speaker::Player: return { 0xFF78BCu, 0x2A0F22u };
+    case Speaker::Black:  return { 0xB8B0D8u, 0x000000u };
+    default:              return { 0xA8A8A8u, 0x181818u };
+    }
+}
+unsigned int Col(unsigned int rgb, unsigned int a) { return (rgb << 8) | a; }
+
+Vector2 AnchorNow() {
+    if (b.over) return b.ov;
+    switch (b.meta.who) {
+    case Speaker::Player: return anchors.player;
+    case Speaker::Black:  return anchors.black;
+    default:              return anchors.voice;
+    }
+}
+} // namespace
+
+float Apply(Ease e, float t) {
+    t = Clamp01(t);
+    switch (e) {
+    case Ease::In: return t * t * t;
+    case Ease::Out: { const float u = 1.0f - t; return 1.0f - u * u * u; }
+    case Ease::InOut: return t < 0.5f ? 4.0f * t * t * t : 1.0f - std::pow(-2.0f * t + 2.0f, 3.0f) * 0.5f;
+    case Ease::OutBack: { const float c1 = 1.70158f, c3 = c1 + 1.0f; const float u = t - 1.0f; return 1.0f + c3 * u * u * u + c1 * u * u; }
+    default: return t;
+    }
+}
+
+// 入力
+void ResetInput() {
+    pressed = held = false;
+    heldFrames = 0;
+    prevDown = true;
+    needRelease = ReadDown();
+}
+void PollInput() {
+    bool down = ReadDown();
+    if (needRelease) {
+        if (!down) needRelease = false;
+        down = false;
+    }
+    pressed = down && !prevDown;
+    held = down;
+    heldFrames = down ? heldFrames + 1 : 0;
+    prevDown = down;
+}
+bool ConsumePress() { const bool p = pressed; pressed = false; return p; }
+bool Held() { return held; }
+bool Fast() { return held && heldFrames >= kFastHold; }
+
+void SetSkipping(bool on) { skipping = on; }
+bool IsSkipping() { return skipping; }
+
+bool GetPngSize(const char* path, int& w, int& h) {
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "rb") != 0 || !f) return false;
+    unsigned char hd[24] = {};
+    const size_t n = fread(hd, 1, sizeof(hd), f);
+    fclose(f);
+    static const unsigned char sig[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
+    if (n < 24 || std::memcmp(hd, sig, 8) != 0) return false;
+    w = (hd[16] << 24) | (hd[17] << 16) | (hd[18] << 8) | hd[19];
+    h = (hd[20] << 24) | (hd[21] << 16) | (hd[22] << 8) | hd[23];
+    return w > 0 && h > 0;
+}
+
+// セリフ表
+void LoadLineTable(const char* path) {
+    table.clear();
+    tableLoaded = true;
+    std::ifstream f(path);
+    std::string line;
+    bool first = true;
+    while (std::getline(f, line)) {
+        if (first) {
+            first = false;
+            if (line.size() >= 3 && (unsigned char)line[0] == 0xEF && (unsigned char)line[1] == 0xBB && (unsigned char)line[2] == 0xBF)
+                line = line.substr(3);
+        }
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        std::string col[4];
+        size_t pos = 0;
+        int n = 0;
+        while (n < 4) {
+            const size_t tab = line.find('\t', pos);
+            if (tab == std::string::npos) { col[n++] = line.substr(pos); break; }
+            col[n++] = line.substr(pos, tab - pos);
+            pos = tab + 1;
+        }
+        if (n < 4) continue;   // key speaker w h まで必要
+        LineMeta m;
+        m.who = col[1] == "black" ? Speaker::Black : (col[1] == "voice" ? Speaker::Voice : Speaker::Player);
+        m.w = (std::max)(16, std::atoi(col[2].c_str()));
+        m.h = (std::max)(16, std::atoi(col[3].c_str()));
+        table[col[0]] = m;
+    }
+}
+const LineMeta& GetLineMeta(const std::string& key) {
+    static const LineMeta fallback;
+    if (!tableLoaded) LoadLineTable(kLineTable);
+    const auto it = table.find(key);
+    return it == table.end() ? fallback : it->second;
+}
+
+// 会話ウィンドウ
+void BubbleReset() { b = Bubble{}; }
+bool BubbleActive() { return b.st != BState::Off; }
+
+void BubbleOpen(int tex, const std::string& key, const LineMeta& meta, bool useOverride, Vector2 overrideAnchor) {
+    b = Bubble{};
+    b.st = BState::Opening;
+    b.tex = tex;
+    b.key = key;
+    b.meta = meta;
+    b.over = useOverride;
+    b.ov = overrideAnchor;
+}
+
+bool BubbleUpdate() {
+    if (skipping) { b.st = BState::Off; return true; }   // スキップ中は会話を待たない
+    ++b.age;
+    switch (b.st) {
+    case BState::Off: return true;
+    case BState::Opening:
+        if (++b.t >= kOpenT) { b.st = BState::Showing; b.t = 0; }
+        return false;
+    case BState::Showing: {
+        const bool fast = Fast();
+        const bool fullBefore = b.reveal >= (float)b.meta.w;
+        const bool press = ConsumePress();
+        if (!fullBefore) {
+            b.reveal += fast ? 20.0f : 7.0f;
+            if (press || b.reveal >= (float)b.meta.w) b.reveal = (float)b.meta.w;   // 押すと一気に表示
+            return false;
+        }
+        ++b.doneWait;
+        if (press || (fast && b.doneWait >= 4)) { b.st = BState::Closing; b.t = 0; }
+        return false;
+    }
+    case BState::Closing:
+        if (++b.t >= kCloseT) { b.st = BState::Off; return true; }
+        return false;
+    }
+    return true;
+}
+
+void BubbleDraw() {
+    if (b.st == BState::Off) return;
+    const Vector2 a = AnchorNow();
+    const BoxStyle st = StyleOf(b.meta.who);
+    const float bw = (float)b.meta.w + 28.0f, bh = (float)b.meta.h + 22.0f;
+    const bool tail = b.meta.who != Speaker::Voice;
+    float l, t;
+    if (!tail) { l = a.x - bw * 0.5f; t = a.y - bh * 0.5f; }
+    else { l = a.x + 22.0f; t = a.y - 46.0f - bh; }   // 話者の右上
+    l = ClampF(l, 8.0f, 1280.0f - 8.0f - bw);
+    t = ClampF(t, 8.0f, 720.0f - 8.0f - bh);
+    const float r = l + bw, bt = t + bh;
+
+    float open = 1.0f;
+    if (b.st == BState::Opening) open = Apply(Ease::Out, (float)b.t / kOpenT);
+    else if (b.st == BState::Closing) open = 1.0f - (float)b.t / kCloseT;
+
+    // しっぽ(話者へ向かう三角)
+    if (tail && open > 0.99f && a.y - 30.0f > bt) {
+        const float bx = ClampF(a.x + 8.0f, l + 14.0f, r - 40.0f);
+        const float tx = a.x + 4.0f, ty = a.y - 30.0f;
+        Novice::DrawTriangle((int)bx, (int)bt - 1, (int)bx + 24, (int)bt - 1, (int)tx, (int)ty, Col(st.border, 0xFF), kFillModeSolid);
+        const float ix = tx + (bx + 12.0f - tx) * 0.12f;
+        Novice::DrawTriangle((int)bx + 4, (int)bt - 3, (int)bx + 20, (int)bt - 3, (int)ix, (int)ty - 5, Col(st.fill, 0xF0), kFillModeSolid);
+    }
+
+    const float cx = (l + r) * 0.5f, cy = (t + bt) * 0.5f;
+    const float hw = bw * 0.5f * open, hh = bh * 0.5f * open;
+    Novice::DrawBox((int)(cx - hw - 3), (int)(cy - hh - 3), (int)(hw * 2 + 6), (int)(hh * 2 + 6), 0.0f, Col(st.border, 0xFF), kFillModeSolid);
+    Novice::DrawBox((int)(cx - hw), (int)(cy - hh), (int)(hw * 2), (int)(hh * 2), 0.0f, Col(st.fill, 0xF0), kFillModeSolid);
+
+    if (b.st != BState::Showing) return;
+    const int rw = (int)b.reveal;
+    if (b.tex >= 0) {
+        if (rw > 0) {
+            const int x0 = (int)l + 14, y0 = (int)t + 11;
+            Novice::DrawQuad(x0, y0, x0 + rw, y0, x0, y0 + b.meta.h, x0 + rw, y0 + b.meta.h,
+                0, 0, rw, b.meta.h, b.tex, 0xFFFFFFFF);   // 画像の実寸で切り出す
+        }
+    }
+    else {
+        Novice::ScreenPrintf((int)l + 14, (int)t + 11, "[%s.png missing]", b.key.c_str());
+    }
+    if (b.reveal >= (float)b.meta.w && (b.age / 20) % 2 == 0)   // 「次へ」の点滅
+        Novice::DrawTriangle((int)r - 24, (int)bt - 16, (int)r - 10, (int)bt - 16, (int)r - 17, (int)bt - 7, Col(st.border, 0xFF), kFillModeSolid);
+}
+
+//共通描画
+void LoadCommon() {
+    texCurtainL = TextureLoad::Optional((std::string(kDir) + "curtain_left.png").c_str());
+    texCurtainR = TextureLoad::Optional((std::string(kDir) + "curtain_right.png").c_str());
+    texTentacle = TextureLoad::Optional((std::string(kPlayerDir) + "tentacle.png").c_str());
+}
+
+void DrawTex(int tex, Vector2 c, float w, float h, float rot,
+    int sx, int sy, int sw, int sh, unsigned int color, bool flipX, unsigned int fallback) {
+    if (w < 0.5f || h < 0.5f) return;
+    if (tex < 0) {
+        if ((fallback & 0xFF) != 0)
+            Novice::DrawBox((int)(c.x - w * 0.5f), (int)(c.y - h * 0.5f), (int)w, (int)h, rot, fallback, kFillModeSolid);
+        return;
+    }
+    const float hx = w * 0.5f, hy = h * 0.5f;
+    const float cs = std::cos(rot), sn = std::sin(rot);
+    auto P = [&](float lx, float ly) { return Vector2{ c.x + lx * cs - ly * sn, c.y + lx * sn + ly * cs }; };
+    Vector2 lt = P(-hx, -hy), rt = P(hx, -hy), lb = P(-hx, hy), rb = P(hx, hy);
+    if (flipX) { std::swap(lt, rt); std::swap(lb, rb); }
+    auto R = [](float v) { return (int)std::floor(v + 0.5f); };   // 切り捨てだと移動・回転中に頂点ごとにずれて揺れる
+    Novice::DrawQuad(R(lt.x), R(lt.y), R(rt.x), R(rt.y), R(lb.x), R(lb.y), R(rb.x), R(rb.y),
+        sx, sy, sw, sh, tex, color);
+}
+
+void DrawCurtain(float amount) {
+    amount = Clamp01(amount);
+    if (amount <= 0.001f) return;
+    const float off = 640.0f * amount;
+    if (texCurtainL >= 0 && texCurtainR >= 0) {
+        DrawTex(texCurtainL, { -640.0f + off + 320.0f, 360.0f }, 640, 720, 0, 0, 0, 640, 720, 0xFFFFFFFF, false, 0);
+        DrawTex(texCurtainR, { 1280.0f - off + 320.0f, 360.0f }, 640, 720, 0, 0, 0, 640, 720, 0xFFFFFFFF, false, 0);
+    }
+    else {   // 画像が無い時は赤い板
+        Novice::DrawBox((int)(off - 640.0f), 0, 640, 720, 0.0f, 0x9A1A2EFF, kFillModeSolid);
+        Novice::DrawBox((int)(1280.0f - off), 0, 640, 720, 0.0f, 0x9A1A2EFF, kFillModeSolid);
+    }
+}
+
+void DrawBlinds(float amount) {
+    amount = Clamp01(amount);
+    if (amount <= 0.001f) return;
+    for (int i = 0; i < 16; ++i) {
+        const float p = Clamp01(amount * 1.7f - i * 0.045f);
+        const int h = (int)(720.0f * p);
+        if (h <= 0) continue;
+        if (i % 2 == 0) Novice::DrawBox(i * 80, 0, 81, h, 0.0f, 0x000000FF, kFillModeSolid);
+        else Novice::DrawBox(i * 80, 720 - h, 81, h, 0.0f, 0x000000FF, kFillModeSolid);
+    }
+}
+
+void DrawFade(unsigned int rgb, float alpha) {
+    alpha = Clamp01(alpha);
+    if (alpha <= 0.002f) return;
+    Novice::DrawBox(0, 0, 1280, 720, 0.0f, Col(rgb, (unsigned int)(255.0f * alpha)), kFillModeSolid);
+}
+
+void DrawTentacle(Vector2 a, Vector2 bb, unsigned int tint, float time, float widthRate, bool coil) {
+    const float dx = bb.x - a.x, dy = bb.y - a.y;
+    const float len = std::sqrt(dx * dx + dy * dy);
+    if (len < 2.0f) return;
+    const float ux = dx / len, uy = dy / len;
+    const float nx = -uy, ny = ux;
+    if (texTentacle < 0) {
+        for (int k = -2; k <= 2; ++k)
+            Novice::DrawLine((int)(a.x + nx * k), (int)(a.y + ny * k), (int)(bb.x + nx * k), (int)(bb.y + ny * k), tint);
+        return;
+    }
+
+    float px[300];
+    float py[300];
+    float cum[300];       // 根元からの長さ
+    float perpX[300];
+    float perpY[300];
+    float halfDots[300];
+    int count = 0;
+
+    float endX = bb.x, endY = bb.y;
+    const float coilR0 = 18.0f, coilR1 = 6.0f;
+    if (coil && len > coilR0 * 3.0f) {
+        endX = bb.x + nx * coilR0;    // 巻き付く円に接線で入る点
+        endY = bb.y + ny * coilR0;
+    }
+    else {
+        coil = false;
+    }
+    const float lineDx = endX - a.x, lineDy = endY - a.y;
+    const float lineLen = std::sqrt(lineDx * lineDx + lineDy * lineDy);
+    const float lnx = -lineDy / lineLen, lny = lineDx / lineLen;
+    int lineCount = (int)(lineLen / 8.0f) + 1;
+    if (lineCount > 240) lineCount = 240;
+    for (int i = 0; i <= lineCount; ++i) {
+        const float s = i / (float)lineCount;
+        const float wave = std::sin(s * 6.28318f + time * 0.11f) * std::sin(s * 3.14159f) * 9.0f;
+        px[count] = a.x + lineDx * s + lnx * wave;
+        py[count] = a.y + lineDy * s + lny * wave;
+        ++count;
+    }
+
+    if (coil) {
+        const float angle0 = std::atan2(ny, nx);
+        const int coilSteps = 18;
+        for (int j = 1; j <= coilSteps; ++j) {
+            const float f = j / (float)coilSteps;
+            const float ang = angle0 - 1.4f * 6.28318f * f;
+            const float r = coilR0 * (1.0f - f) + coilR1 * f;
+            px[count] = bb.x + std::cos(ang) * r;
+            py[count] = bb.y + std::sin(ang) * r;
+            ++count;
+        }
+    }
+
+    cum[0] = 0.0f;
+    for (int i = 1; i < count; ++i) {
+        const float sx = px[i] - px[i - 1], sy = py[i] - py[i - 1];
+        cum[i] = cum[i - 1] + std::sqrt(sx * sx + sy * sy);
+    }
+    const float total = cum[count - 1];
+    if (total < 1.0f) return;
+    for (int i = 0; i < count; ++i) {
+        int prev = i - 1;
+        int next = i + 1;
+        if (prev < 0) prev = 0;
+        if (next > count - 1) next = count - 1;
+        float vx = px[next] - px[prev];
+        float vy = py[next] - py[prev];
+        float vl = std::sqrt(vx * vx + vy * vy);
+        if (vl < 0.001f) { vx = 1.0f; vy = 0.0f; vl = 1.0f; }
+        perpX[i] = -vy / vl;
+        perpY[i] = vx / vl;
+        const float t = cum[i] / total;
+        halfDots[i] = 8.0f * (1.0f - t) + 1.0f * t;
+    }
+
+    for (int i = 0; i + 1 < count; ++i) {
+        const float segLen = cum[i + 1] - cum[i];
+        int srcRows = (int)(segLen + 0.5f);
+        if (srcRows < 1) srcRows = 1;
+        if (srcRows > 8) srcRows = 8;
+        const int srcY = (i * 8) % 64;
+        int srcHalfDots = (int)((halfDots[i] + halfDots[i + 1]) * 0.5f + 0.5f);
+        if (srcHalfDots < 1) srcHalfDots = 1;
+        const int srcHalfW = srcHalfDots * 2;
+        const float wTop = halfDots[i] * 2.0f * widthRate;
+        const float wBot = halfDots[i + 1] * 2.0f * widthRate;
+
+  
+        Novice::DrawQuad((int)std::floor(px[i] - perpX[i] * wTop + 0.5f), (int)std::floor(py[i] - perpY[i] * wTop + 0.5f),
+            (int)std::floor(px[i] + 0.5f), (int)std::floor(py[i] + 0.5f),
+            (int)std::floor(px[i + 1] - perpX[i + 1] * wBot + 0.5f), (int)std::floor(py[i + 1] - perpY[i + 1] * wBot + 0.5f),
+            (int)std::floor(px[i + 1] + 0.5f), (int)std::floor(py[i + 1] + 0.5f),
+            0, srcY, srcHalfW, srcRows, texTentacle, tint);
+  
+        Novice::DrawQuad((int)std::floor(px[i] + 0.5f), (int)std::floor(py[i] + 0.5f),
+            (int)std::floor(px[i] + perpX[i] * wTop + 0.5f), (int)std::floor(py[i] + perpY[i] * wTop + 0.5f),
+            (int)std::floor(px[i + 1] + 0.5f), (int)std::floor(py[i + 1] + 0.5f),
+            (int)std::floor(px[i + 1] + perpX[i + 1] * wBot + 0.5f), (int)std::floor(py[i + 1] + perpY[i + 1] * wBot + 0.5f),
+            32 - srcHalfW, srcY, srcHalfW, srcRows, texTentacle, tint);
+    }
+}
+
+// シーケンス
+Sequence& Sequence::Do(std::function<void()> fn) {
+    Step s;
+    s.begin = [fn](Step&) { if (fn) fn(); };
+    s.update = [](Step&) { return true; };
+    steps_.push_back(std::move(s));
+    return *this;
+}
+Sequence& Sequence::Wait(int frames) {
+    Step s;
+    s.update = [frames](Step& st) { return ++st.t >= frames; };
+    steps_.push_back(std::move(s));
+    return *this;
+}
+Sequence& Sequence::WaitFor(std::function<bool()> cond) {
+    Step s;
+    s.update = [cond](Step&) { return cond(); };
+    steps_.push_back(std::move(s));
+    return *this;
+}
+Sequence& Sequence::Frames(int frames, std::function<void(float)> fn, Ease e) {
+    Step s;
+    s.update = [frames, fn, e](Step& st) {
+        ++st.t;
+        const float k = frames <= 0 ? 1.0f : Clamp01((float)st.t / (float)frames);
+        fn(Apply(e, k));
+        return st.t >= frames;
+    };
+    steps_.push_back(std::move(s));
+    return *this;
+}
+Sequence& Sequence::Tween(float* value, float to, int frames, Ease e) {
+    Step s;
+    s.begin = [value](Step& st) { st.f0 = *value; };
+    s.update = [value, to, frames, e](Step& st) {
+        ++st.t;
+        const float k = frames <= 0 ? 1.0f : Clamp01((float)st.t / (float)frames);
+        *value = st.f0 + (to - st.f0) * Apply(e, k);
+        return st.t >= frames;
+    };
+    steps_.push_back(std::move(s));
+    return *this;
+}
+int Sequence::LineIndex(const char* key) {
+    for (size_t i = 0; i < lines_.size(); ++i) if (lines_[i].key == key) return (int)i;
+    Line l;
+    l.key = key;
+    lines_.push_back(l);
+    return (int)lines_.size() - 1;
+}
+Sequence& Sequence::SayImpl(const char* key, bool over, Vector2 anchor) {
+    const int idx = LineIndex(key);
+    Step s;
+    s.begin = [this, idx, over, anchor](Step&) {
+        LineMeta m = GetLineMeta(lines_[idx].key);
+        if (lines_[idx].w > 0 && lines_[idx].h > 0) { m.w = lines_[idx].w; m.h = lines_[idx].h; }   // 枠はPNGの実寸に合わせる
+        BubbleOpen(lines_[idx].tex, lines_[idx].key, m, over, anchor);
+    };
+    s.update = [](Step&) { return BubbleUpdate(); };
+    steps_.push_back(std::move(s));
+    return *this;
+}
+Sequence& Sequence::Say(const char* key) { return SayImpl(key, false, {}); }
+Sequence& Sequence::SayAt(const char* key, Vector2 anchor) { return SayImpl(key, true, anchor); }
+Sequence& Sequence::OnFinish(std::function<void()> fn) { onFinish_ = std::move(fn); return *this; }
+
+void Sequence::Clear() {
+    steps_.clear();
+    lines_.clear();
+    onFinish_ = nullptr;
+    index_ = 0;
+    started_ = running_ = finished_ = false;
+}
+void Sequence::LoadTextures() {
+    if (!tableLoaded) LoadLineTable(kLineTable);
+    for (Line& l : lines_) {
+        const std::string path = std::string(kLineDir) + l.key + ".png";
+        l.tex = TextureLoad::Optional(path.c_str());
+        if (l.tex >= 0) GetPngSize(path.c_str(), l.w, l.h);
+    }
+}
+void Sequence::Start() {
+    index_ = 0;
+    started_ = false;
+    running_ = !steps_.empty();
+    finished_ = false;
+}
+void Sequence::Tick() {
+    if (!running_) return;
+    for (int guard = 0; guard < 256 && index_ < steps_.size(); ++guard) {
+        Step& s = steps_[index_];
+        if (!started_) {
+            s.t = 0;
+            if (s.begin) s.begin(s);
+            started_ = true;
+        }
+        if (!s.update(s)) return;
+        ++index_;
+        started_ = false;
+    }
+    if (index_ >= steps_.size()) {
+        running_ = false;
+        finished_ = true;
+        std::function<void()> f = std::move(onFinish_);
+        onFinish_ = nullptr;
+        if (f) f();   // この中でシーン切替されても安全なよう最後に呼ぶ
+    }
+}
+
+} // namespace Cutscene

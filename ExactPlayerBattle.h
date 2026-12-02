@@ -20,11 +20,15 @@ namespace ExactPlayerBattle {
         bool fellInPit = false;
     };
     void SetBossAnchorStart(int index);
+    void SetGripPriorityTarget(int index);
+    int GripPriorityTarget();
     // 第2ステージでスクロールする背景GPの個数（0なら通常ステージ）。
     void SetMovingAnchorCount(int count);
     void RequestReleaseBossGrips();
     int BossAnchorStart();
     void Reset();
+    void SetStartX(float x);
+    float GetStartX();
     void SetLargeArena(bool enabled);
     void SetAlternate(bool alternate);
     bool IsAlternate();
@@ -40,4 +44,14 @@ namespace ExactPlayerBattle {
     // 直前に描いたプレイヤー本体の絵だけをもう一度描く(位置・揺れ・色は直前のまま)。
     // 画面を赤く塗りつぶした後、プレイヤーだけを赤の上に出したい時に使う。
     void DrawPlayerBodyLast();
+
+    // ---- 雲ステージ(空中ステージ)用 ----
+    // 床と天井をなくす。SetLargeArena()の後で呼ぶ。ステージ切替で自動的に解除される。
+    void SetSkyMode(bool enabled);
+    // 位置・速度を次の更新で強制変更する(ワールド座標・Y上向き)。風や登場演出に使う。
+    void SetPlayerPose(Vector2 worldPos, Vector2 worldVelocity, bool restoreJump = false);
+    // trueの間は実入力を無視し、左触手を押しているかどうかだけ外部指定する(エンディング演出用)。
+    void SetScriptedInput(bool locked, bool holdLeftTentacle);
+    // 指定番号の杭の耐久・外れ状態を初期化する(落ちてきた杭の使い回し用)。
+    void RequestResetStake(int index);
 }

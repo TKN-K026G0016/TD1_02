@@ -4,14 +4,15 @@
 #include "Camera.h"
 #include "Stage.h"
 #include "RoundIntro.h"
+#include "Story.h"
 #include "Effect.h"
 #include "Play_Ui.h"
 #include <Novice.h>
 
-static void Pause(void) {
-    if (CheckInputAction(InputAction::Pause)) {
-        ChangeScene(Scene::Pause);
-    }
+static bool Pause(void) {
+    if (!CheckInputAction(InputAction::Pause)) return false;
+    ChangeScene(Scene::Pause);
+    return true;
 }
 
 void InitPlay(void) {
@@ -23,10 +24,11 @@ void InitPlay(void) {
 }
 
 void UpdatePlay(void) {
-    Pause();
+    if (Pause()) return;
+    const bool projectActors = Story::NeedsActorProjection();
+    if (projectActors) UpdateCamera();
     UpdateStage();
-    UpdateCamera(); 
-
+    if (!projectActors) UpdateCamera();
     UpdatePlayUi();
 }
 

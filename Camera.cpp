@@ -39,6 +39,10 @@ struct Camera {
 };
 Camera camera;
 static bool largeArenaCamera = false;
+static float zoomOverride = 0.0f;         // 0より大きい間は、この倍率へ寄る/引く(1未満=引き。演出用)
+static Vector2 extraScreenOffset = {};    // 画面上のずらし量(px・Y下向き)。ボスだけを動かす演出用
+void SetCameraZoomOverride(float zoom) { zoomOverride = zoom; }
+void SetExtraScreenOffset(float x, float y) { extraScreenOffset = { x,y }; }
 static Vector2 largeTarget{};
 void SetLargeArenaCamera(bool enabled, float x, float y) {
     if (enabled && !largeArenaCamera) camera.zoom = (std::max)(1.0f, CameraBackgroundTuning::Current().zoom);
@@ -68,6 +72,9 @@ static void UpdateWorldToScreenMatrix(void) {
 
 void InitCamera(void) {
     camera = {};
+    zoomOverride = 0.0f;
+    extraScreenOffset = {};
+    UpdateWorldToScreenMatrix();   // ゼロ行列のままToScreenが呼ばれると w==0 でassertする
 }
 
 void SetBossMashCamera(bool enabled, float bossX, float bossY) {
@@ -105,8 +112,9 @@ void UpdateCamera(void) {
         UpdateWorldToScreenMatrix(); return;
     }
     auto& t = CameraBackgroundTuning::Current();
-    const float goalZoom = camera.bossMashCamera ? 1.28f
+    float goalZoom = camera.bossMashCamera ? 1.28f
         : (std::max)(1.0f, t.zoom); // ステージより広い範囲を見せない
+    if (zoomOverride > 0.0f) goalZoom = zoomOverride;   // 演出で引く時だけ、1未満(ステージの外が映る)を許す
     camera.zoom += (goalZoom - camera.zoom) * 0.12f;
     if (std::fabs(camera.zoom - goalZoom) < 0.001f) camera.zoom = goalZoom;
     const float wantedX = (t.follow ? CameraBackgroundTuning::targetX : 640.0f) + t.offsetX;
@@ -183,7 +191,7 @@ float GetCameraZoom(void) {
 /// 画面変換行列の取得
 /// </summary>
 /// <returns>camera.worldToScreenMatrix</returns>
-Matrix3x3 GetWorldToScreenMatrix(void) {
+static Matrix3x3 WorldToScreenBase(void) {
     const auto* s = RenderCamera::Current();
     if (!s || s->mode == RenderCamera::Legacy) return camera.worldToScreenMatrix;
     const bool linked = s->mode == RenderCamera::Linked;
@@ -194,6 +202,16 @@ Matrix3x3 GetWorldToScreenMatrix(void) {
     const float shy = linked && s->shake ? camera.shakeOffset.y : 0.0f;
     Matrix3x3 m = { {{z,0,0},{0,-z,0},{640.0f - (cx + shx) * z + s->offsetX,360.0f + (cy + shy) * z + s->offsetY,1}} };
     return m;
+}
+
+/// <summary>
+/// 画面変換行列の取得(SetExtraScreenOffsetのずらしを含む)
+/// </summary>
+Matrix3x3 GetWorldToScreenMatrix(void) {
+    const Matrix3x3 base = WorldToScreenBase();
+    if (extraScreenOffset.x == 0.0f && extraScreenOffset.y == 0.0f) return base;
+    const Matrix3x3 shift = MakeWorldMatrix({ 1.0f, 1.0f }, 0.0f, extraScreenOffset);   // 画面座標で(x,y)pxずらす
+    return Multiply(base, shift);
 }
 
 #pragma endregion

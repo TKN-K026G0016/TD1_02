@@ -576,7 +576,7 @@ void UpdateImpl() {
 		if (pickT >= kPickEnd) {                             // 画面が落ちきったら、既存のフェードで次のシーンへ
 			phase = Phase::Done;
 			ChangeModeFade(ModeFade::FadeOut);
-			ChangeFadeTarget(FadeTarget::Play);
+			ChangeFadeTarget(FadeTarget::Story);   // タイトル → OP演出(Story) → Play
 		}
 		break;
 	}

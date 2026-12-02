@@ -140,6 +140,10 @@ public:
     float Loosen(int index) const {
         return index >= 0 && index < kMaxParts ? loosen_[index] : 0.0f;
     }
+    void SetLoosen(int index, float amount) {
+        if (index >= 0 && index < kMaxParts)
+            loosen_[index] = Clamp01(amount);
+    }
     float RequiredTension(int index) const {
         return (BossCombatEditor::values.requiredTensionFull -
             (BossCombatEditor::values.requiredTensionFull - BossCombatEditor::values.requiredTensionLoose) * Loosen(index)) * PeelEditor::Resistance(form_, index);
