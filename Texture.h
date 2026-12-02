@@ -123,7 +123,9 @@ enum class TextureType {
 	PartsPieceS,
 
 	//UI
-
+	PlayerHpGaugeFrame,
+	PlayerHpGaugeMeter,
+	PlayerHpGaugeDelayMeter,
 
 	//===============
 	//Gameover

@@ -71,6 +71,9 @@
     <Filter Include="Scene\Title">
       <UniqueIdentifier>{130a00a2-709c-483d-b7ee-60423b7c294f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Play_Ui">
+      <UniqueIdentifier>{e117d7d7-f333-438d-a57b-ea53d5b08037}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -205,6 +208,9 @@
     </ClCompile>
     <ClCompile Include="ScoreSystem.cpp">
       <Filter>KamataEngine</Filter>
+    </ClCompile>
+    <ClCompile Include="Play_Ui.cpp">
+      <Filter>Play_Ui</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -470,6 +476,9 @@
     </ClInclude>
     <ClInclude Include="Result.h" />
     <ClInclude Include="ScoreSystem.h" />
+    <ClInclude Include="Play_Ui.h">
+      <Filter>Play_Ui</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="TD1_02.rc" />

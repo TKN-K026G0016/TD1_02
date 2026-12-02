@@ -208,6 +208,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="MovingPlatform.cpp" />
     <ClCompile Include="Pause.cpp" />
     <ClCompile Include="Play.cpp" />
+    <ClCompile Include="Play_Ui.cpp" />
     <ClCompile Include="PortalArenaDraw.cpp" />
     <ClCompile Include="PortalInput.cpp" />
     <ClCompile Include="PortalPlayer.cpp" />
@@ -297,6 +298,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="PeelEditorSettings.h" />
     <ClInclude Include="Play.h" />
     <ClInclude Include="PlayerTuning.h" />
+    <ClInclude Include="Play_Ui.h" />
     <ClInclude Include="PortalConfig.h" />
     <ClInclude Include="PortalDraw.h" />
     <ClInclude Include="PortalInput.h" />

@@ -139,8 +139,9 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/effect/parts_piece_s.png"), { 16, 16 }, {0}, 0, 0, WHITE },
 
 		//UI
-
-
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge.png"), { 512, 256 }, {7}, 5, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge_meter.png"), { 512, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge_delay_meter.png"), { 512, 256 }, {0}, 0, 0, WHITE },
 
 		//===============
 		//Gameover
