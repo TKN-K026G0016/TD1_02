@@ -43,7 +43,7 @@ static constexpr void (*UpdateFuncs[])(void) = {
 	UpdatePause,
 	UpdateGameOver,
 
-	UpdateResult, 作業場所1
+	UpdateResult,
 };
 
 // 描画関数の配列
