@@ -21,6 +21,21 @@ void InitSe(void) {
 	SE temp[ToInt(SeType::Count)] = {
 		//Sample
 		{Novice::LoadAudio("./resources/common/fanfare.wav"), 1.0f},
+
+		//Menu
+
+		//Player
+
+		{Novice::LoadAudio("./resources/audio/se/player/wind_screw.wav"), 0.4f},
+		{Novice::LoadAudio("./resources/audio/se/player/break_by_wing.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/player/break_by_peel_off.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/player/hit_finish_rush.wav"), 1.0f},
+
+		//Boss
+
+		//Enemy
+
 	};
 
 	memcpy(ses, temp, sizeof(ses));

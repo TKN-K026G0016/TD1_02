@@ -19,6 +19,7 @@ using PortalMath::Approach;
 #include "PortalDraw.h"
 #include "PortalConfig.h"
 #include "Effect.h"
+#include "Se.h"
 #include <cmath>
 #include <cstring>
 #include <Novice.h>
@@ -1336,11 +1337,17 @@ void Boss::DamageByFinishRash(void) {
 	dataFinishRush.totalDamage += dataFinishRush.damage;
 
 	//Effectの生成
-	CreateFinishRushHitEffect(position_, TypeDrawEffect::Obj);
+	{
+		Vector2 effectPos = position_;
+		effectPos.x += ToFloat(GetRand(-60, 60));
+		effectPos.y += ToFloat(GetRand(-60, 60));
+		CreateFinishRushHitEffect(effectPos, TypeDrawEffect::Obj);
+	}
 	CreatePieceEffect(position_, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
 	for (int i = 0; i < 2; i++) {
 		CreatePieceEffect(position_, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 	}
+	PlaySe(SeType::HitFinishRush);
 
 	if (hp_ - dataFinishRush.damage >= 0) {
 		hp_ -= dataFinishRush.damage;

@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "Effect.h"
+#include "Se.h"
 
 // Boss-side armor mechanics. The sample player remains responsible for
 // physics, two-arm grappling and its 96-segment tentacle rendering.
@@ -73,6 +74,9 @@ public:
                 Vector2 screwPosition = gripPoints[grip];
                 CreateWindScrewEffect(screwPosition, TypeDrawEffect::UI);
 
+                //Se
+                PlaySe(SeType::WingScrew);
+
                 //===================
                 //ゆるませでの破壊処理
                 //===================
@@ -85,9 +89,12 @@ public:
                     success_ = true;
                     resultFrames_ = 60;
 
+                    //Effect
                     for (int i = 0; i < 2; i++) {
                         CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
                     }
+                    //Se
+                    PlaySe(SeType::BreakPartsByWing);
 
                     return part;
                 }
@@ -122,6 +129,8 @@ public:
                 for (int i = 0; i < 3; i++) {
                     CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
                 }
+                //Se
+                PlaySe(SeType::BreakPartsByPeelOff);
 
                 return target;
             }

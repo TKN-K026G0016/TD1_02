@@ -2,6 +2,7 @@
 #include "Effect.h"
 
 #include "Texture.h"
+#include "Se.h"
 
 #include <vector>
 #include <algorithm>

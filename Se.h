@@ -14,6 +14,20 @@
 enum class SeType {
 	Sample,
 
+	//Menu
+
+	//Player
+
+	WingScrew,
+	BreakPartsByWing,
+	BreakPartsByPeelOff,
+
+	HitFinishRush,
+
+	//Boss
+
+	//Enemy
+
 	Count
 };
 
