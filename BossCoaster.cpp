@@ -27,7 +27,10 @@ static bool isBreakCoaster = false;
 //足場の高さ
 static constexpr float kCoasterPosY = 50.0f;
 //穴の肩幅
-static constexpr float kPitHalfWidth = 250.0f;
+static constexpr float kPitHalfWidth = 235.0f;
+
+//コースター破壊時のエフェクトの位置
+static constexpr Vector2i kExplosionCreateRange = { 120, 30 };
 
 #pragma endregion
 
@@ -448,6 +451,18 @@ void Boss::BreakCoaster(void) {
     //足場破壊処理
     if (!isBreakCoaster && position_.y <= kCoasterPosY) {
         isBreakCoaster = true;
+
+        //Effect生成
+        for (int i = 0; i < 7; i++) {
+            Vector2 pos = position_;
+            pos.x += ToFloat(GetRand(-kExplosionCreateRange.x, kExplosionCreateRange.x));
+            pos.y += ToFloat(GetRand(-kExplosionCreateRange.y, kExplosionCreateRange.y));
+
+            CreateExplosionEffect(pos, TypeDrawEffect::Obj);
+            CreatePieceEffect(pos, BLUE, TypePieceEffect::L, TypeDrawEffect::Obj);
+            CreatePieceEffect(pos, BLUE, TypePieceEffect::M, TypeDrawEffect::Obj);
+            CreatePieceEffect(pos, BLUE, TypePieceEffect::S, TypeDrawEffect::Obj);
+        }
 
         //穴を生成
         ExactPlayerBattle::SetCenterPit(true, kPitHalfWidth);
