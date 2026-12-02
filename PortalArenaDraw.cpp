@@ -95,6 +95,7 @@ namespace {
             dataCoaster.onceLoad = true;
         }
 
+        UpdateAnimation(dataCoaster.texture);
         for (int i = 0; i < dataCoaster.limit; i++) {
             if (GetIsCoasterBroken() && (i == 2 || i == 3)) continue;
 

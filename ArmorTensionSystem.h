@@ -107,6 +107,9 @@ public:
 				//エフェクト生成
 				Vector2 screwPosition = gripPoints[grip];
 				CreateWindScrewEffect(screwPosition, TypeDrawEffect::UI);
+				for (int i = 0; i < 2; i++) {
+					CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+				}
 
 				//Se
 				PlaySe(SeType::WingScrew);
@@ -124,9 +127,9 @@ public:
 					resultFrames_ = 60;
 
 					//Effect
-					for (int i = 0; i < 2; i++) {
+					//for (int i = 0; i < 2; i++) {
 						CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
-					}
+					//}
 					//Se
 					PlaySe(SeType::BreakPartsByWing);
 
@@ -187,6 +190,11 @@ public:
 							const float damage = (kPeelOffShockDamage * falloff) / PeelEditor::Resistance(form_, i);
 
 							loosen_[i] = Clamp01(loosen_[i] + damage);
+
+							//Effect
+							//for (int i = 0; i < 2; i++) {
+								CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+							//}
 
 							// 緩み切ったら連鎖破壊を予約（閾値は 1.0f または loosenAutoPeelThreshold）
 							const float threshold = BossCombatEditor::values.loosenAutoPeelThreshold;

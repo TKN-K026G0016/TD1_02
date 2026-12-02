@@ -31,6 +31,7 @@ static constexpr float kPitHalfWidth = 235.0f;
 
 //コースター破壊時のエフェクトの位置
 static constexpr Vector2i kExplosionCreateRange = { 120, 30 };
+static constexpr unsigned int kPieceColor = 0x323255FF;
 
 #pragma endregion
 
@@ -459,9 +460,9 @@ void Boss::BreakCoaster(void) {
             pos.y += ToFloat(GetRand(-kExplosionCreateRange.y, kExplosionCreateRange.y));
 
             CreateExplosionEffect(pos, TypeDrawEffect::Obj);
-            CreatePieceEffect(pos, BLUE, TypePieceEffect::L, TypeDrawEffect::Obj);
-            CreatePieceEffect(pos, BLUE, TypePieceEffect::M, TypeDrawEffect::Obj);
-            CreatePieceEffect(pos, BLUE, TypePieceEffect::S, TypeDrawEffect::Obj);
+            CreatePieceEffect(pos, kPieceColor, TypePieceEffect::L, TypeDrawEffect::Obj);
+            CreatePieceEffect(pos, kPieceColor, TypePieceEffect::M, TypeDrawEffect::Obj);
+            CreatePieceEffect(pos, kPieceColor, TypePieceEffect::S, TypeDrawEffect::Obj);
         }
 
         //穴を生成
