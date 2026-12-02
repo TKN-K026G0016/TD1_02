@@ -27,7 +27,7 @@ static bool isBreakCoaster = false;
 //足場の高さ
 static constexpr float kCoasterPosY = 50.0f;
 //穴の肩幅
-static constexpr float kPitHalfWidth = 235.0f;
+static constexpr float kPitHalfWidth = 200.0f;
 
 //コースター破壊時のエフェクトの位置
 static constexpr Vector2i kExplosionCreateRange = { 120, 30 };
@@ -81,9 +81,9 @@ struct TackleManager {
         //Down
         {1500, 200},
         //Left
-        {400, 1200},
+        {220, 1200},
         //Right
-        {880, 1200},
+        {1050, 1200},
         //Center
         {640, 1200}
     };
