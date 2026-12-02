@@ -101,6 +101,8 @@ enum class TextureType {
 	Background2Form2,
 	Background3Form2,
 
+	Coaster,
+
 	Background1Form3,
 	Background2Form3,
 	Background3Form3,

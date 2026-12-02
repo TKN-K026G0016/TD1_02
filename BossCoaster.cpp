@@ -610,4 +610,8 @@ bool Boss::GetIsCoasterBroken(void) const {
     return isBreakCoaster;
 }
 
+bool GetIsCoasterBroken(void) {
+    return isBreakCoaster;
+}
+
 #pragma endregion

@@ -54,10 +54,15 @@ private:
     int ActiveAnchorCount() const;
     Vector2 AnchorPosition(int index) const;
     int CollectSceneGrips(Vector2* grips, int capacity) const;
+
+#pragma region テクスチャ
     Texture bgForm1Texture;
     Texture bg1Form2Texture;
     Texture bg2Form2Texture;
     Texture bg3Form2Texture;
+
+#pragma endregion
+
     // 【混雑解消】4個→3個。両端＋中央上で、それぞれ離れた回避ルートを作る。
     static constexpr int kMaxAnchors = BossBattleSettings::kMaxAnchors;
     int anchorCount_ = 6;

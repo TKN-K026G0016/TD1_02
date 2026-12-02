@@ -417,3 +417,5 @@ private:
 #pragma endregion
 
 };
+
+bool GetIsCoasterBroken(void);
