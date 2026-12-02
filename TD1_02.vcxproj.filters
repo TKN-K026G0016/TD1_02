@@ -74,6 +74,12 @@
     <Filter Include="Play_Ui">
       <UniqueIdentifier>{e117d7d7-f333-438d-a57b-ea53d5b08037}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scene\cut">
+      <UniqueIdentifier>{8c63b476-322b-4856-9b2c-43af264726ca}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\tutorial">
+      <UniqueIdentifier>{6fcf4232-2b5b-4798-845a-582e59c76cdb}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -211,6 +217,15 @@
     </ClCompile>
     <ClCompile Include="Play_Ui.cpp">
       <Filter>Play_Ui</Filter>
+    </ClCompile>
+    <ClCompile Include="Cutscene.cpp">
+      <Filter>Scene\cut</Filter>
+    </ClCompile>
+    <ClCompile Include="Story.cpp">
+      <Filter>Scene\cut</Filter>
+    </ClCompile>
+    <ClCompile Include="Tutorial.cpp">
+      <Filter>Scene\tutorial</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -478,6 +493,15 @@
     <ClInclude Include="ScoreSystem.h" />
     <ClInclude Include="Play_Ui.h">
       <Filter>Play_Ui</Filter>
+    </ClInclude>
+    <ClInclude Include="Cutscene.h">
+      <Filter>Scene\cut</Filter>
+    </ClInclude>
+    <ClInclude Include="Story.h">
+      <Filter>Scene\cut</Filter>
+    </ClInclude>
+    <ClInclude Include="Tutorial.h">
+      <Filter>Scene\tutorial</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

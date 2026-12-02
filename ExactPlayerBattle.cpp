@@ -16,7 +16,6 @@
 #include "PlayerTuning.h"
 #include "Vector2.h"
 #include "BossCombatEditorSettings.h"
-#include "Effect.h"
 
 // ボスが画面外へ退場したフレームに、ボスGPとの接続だけを解除する。
 // 通常の背景GPと、プレイヤーの移動・ジャンプ計算には触れない。
@@ -87,6 +86,15 @@ namespace ExactPlayerBattle {
 #pragma endregion
 
 	static int movingAnchorCount = 0;
+	static int gripPriorityTarget = -1;
+	//雲ステージ(空中ステージ)用の追加機能。他のステージでは常に無効
+	static bool skyMode = false;                 // true: 床と天井をなくす(画面外まで落ちる/飛び出せる)
+	static bool posePending = false;             // 位置・速度の強制変更要求(次の更新で1回だけ反映)
+	static float poseX = 0.0f, poseY = 0.0f, poseVX = 0.0f, poseVY = 0.0f; // ワールド座標(Y上向き)
+	static bool poseRestoreJump = false;
+	static bool scriptedInput = false;           // true: キー/パッド入力を無視して演出用の入力を使う
+	static bool scriptedHoldL = false;
+	static bool stakeResetRequest[PeelEditor::kGripCapacity] = {}; // 杭の耐久・外れ状態の初期化要求
 	static unsigned int playerTint = 0xFFFFFFFF; // プレイヤー本体の描画色
 	static float playerShakeX = 0.0f; // プレイヤー本体の絵だけずらす量(ゲームオーバーの揺れ)
 	static float playerShakeY = 0.0f;
@@ -609,7 +617,7 @@ namespace ExactSampleNonAlternateBattle {
 						return true;
 					}
 				}
-				if (player.pos.y - kPlayerHalfH < 0.0f) {
+				if (!ExactPlayerBattle::skyMode && player.pos.y - kPlayerHalfH < 0.0f) {
 					player.pos.y = kPlayerHalfH;
 					return true;
 				}
@@ -667,7 +675,7 @@ namespace ExactSampleNonAlternateBattle {
 
 
 		if (!initialized || reset) {
-			player = { {420.0f, kFloorY - kPlayerHalfH}, {0.0f,0.0f}, true };
+			player = { {ExactPlayerBattle::GetStartX(), kFloorY - kPlayerHalfH}, {0.0f,0.0f}, true };
 			jumpReady = true;
 			memset(sets, 0, sizeof(sets));
 			memset(pts, 0, sizeof(pts));
@@ -679,6 +687,27 @@ namespace ExactSampleNonAlternateBattle {
 			reelGrace[0] = reelGrace[1] = 0;
 			ResetStakes();
 			initialized = true;
+		}
+		// 【雲ステージ用】位置・速度の強制変更と、杭の状態初期化。通常ステージでは何も起きない。
+		if (update) {
+			if (ExactPlayerBattle::posePending) {
+				player.pos = { ExactPlayerBattle::poseX, static_cast<float>(kWindowHeight) - ExactPlayerBattle::poseY };
+				player.Velocity = { ExactPlayerBattle::poseVX, -ExactPlayerBattle::poseVY };
+				knockX = 0.0f;
+				knockTimer = 0;
+				if (ExactPlayerBattle::poseRestoreJump) { jumpReady = true; }
+				ExactPlayerBattle::posePending = false;
+				ExactPlayerBattle::poseRestoreJump = false;
+			}
+			for (int i = 0; i < kStakeNum && i < PeelEditor::kGripCapacity; ++i) {
+				if (ExactPlayerBattle::stakeResetRequest[i]) {
+					stakes[i].hp = kStakeHpMax;
+					stakes[i].goneFrames = 0;
+					stakes[i].popFrames = 0;
+					stakes[i].shakeUntil = 0;
+					ExactPlayerBattle::stakeResetRequest[i] = false;
+				}
+			}
 		}
 		// 画面外へ出たボスに接続中の触手だけ解除する。
 		if (update && (ExactPlayerBattle::releaseBossGripsRequested || ExactPlayerBattle::releaseAllGripsRequested)) {
@@ -808,6 +837,15 @@ namespace ExactSampleNonAlternateBattle {
 						inX /= inLen;
 						inY /= inLen;
 					}
+				}
+				// 【雲ステージ用】エンディング演出などで入力を固定する。通常は無効。
+				if (ExactPlayerBattle::scriptedInput) {
+					tentHold[0] = ExactPlayerBattle::scriptedHoldL;
+					tentHold[1] = false;
+					jumpHold = false;
+					releaseHold = false;
+					inX = 0.0f;
+					inY = 0.0f;
 				}
 				if (keys[DIK_F1] != 0 && preKeys[DIK_F1] == 0) {
 					isPadDebug = !isPadDebug;
@@ -952,9 +990,10 @@ namespace ExactSampleNonAlternateBattle {
 							float cosA = (vx * adx + vy * ady) / dist;
 							const float targetCos = bossGp && hasAimDir ? BossCombatEditor::values.bossGripAimCos : lockCos;
 							if (cosA >= targetCos) {
-								// 近いほど、向きが合うほど優先
+								// 近いほど、向きが合うほど優先。指定ターゲットは通常候補より常に優先する。
 								float score = dist + (1.0f - cosA) * 400.0f;
 								if (bossGp) score -= BossCombatEditor::values.bossGripPriorityBonus;
+								if (i == ExactPlayerBattle::GripPriorityTarget()) score -= 1000000.0f;
 								if (score < bestScore) {
 									bestScore = score;
 									isLock = true;
@@ -1757,7 +1796,8 @@ namespace ExactSampleNonAlternateBattle {
 				for (int si = 0; si < kStakeNum; si++) {
 					Stake& stk = stakes[si];
 					if (si >= ExactPlayerBattle::BossAnchorStart()) continue;
-					if (/*ExactPlayerBattle::largeArena &&*/ stk.goneFrames >= 900000) continue;
+					if (ExactPlayerBattle::largeArena && stk.goneFrames >= 900000) continue;
+					if (ExactPlayerBattle::skyMode && stk.goneFrames > 0) continue;
 					int px = RoundPx(stk.pos.x) - kTileSize / 2;
 					int py = RoundPx(stk.pos.y) - kTileSize / 2;
 					// 外れた杭の跡:薄い杭の影 + 点線の輪 + リポップまでの残り秒数を、元の場所に重ねて出す
@@ -3031,9 +3071,10 @@ namespace ExactSampleAlternateBattle {
 								float cosA = (vx * adx + vy * ady) / dist;
 								const float targetCos = bossGp && hasAimDir ? BossCombatEditor::values.bossGripAimCos : lockCos;
 								if (cosA >= targetCos) {
-									// 近いほど、向きが合うほど優先
+									// 近いほど、向きが合うほど優先。指定ターゲットは通常候補より常に優先する。
 									float score = dist + (1.0f - cosA) * 400.0f;
 									if (bossGp) score -= BossCombatEditor::values.bossGripPriorityBonus;
+									if (i == ExactPlayerBattle::GripPriorityTarget()) score -= 1000000.0f;
 									if (score < bestScore) {
 										bestScore = score;
 										isLock = true;
@@ -4305,6 +4346,7 @@ namespace ExactSampleAlternateBattle {
 namespace ExactPlayerBattle {
 	static bool alternate = false;
 	static bool pendingReset = true;
+	static float startX = 420.0f;
 	static Snapshot current = {};
 	static int bossAnchorStart = 24;
 	void RequestReleaseBossGrips() { releaseBossGripsRequested = true; }
@@ -4351,22 +4393,56 @@ namespace ExactPlayerBattle {
 		}
 	}
 	void SetBossAnchorStart(int index) { bossAnchorStart = index; }
+	void SetGripPriorityTarget(int index) { gripPriorityTarget = index; }
+	int GripPriorityTarget() { return gripPriorityTarget; }
 	void SetMovingAnchorCount(int count) { movingAnchorCount = count > 0 ? count : 0; }
 	int BossAnchorStart() { return bossAnchorStart; }
+	void SetStartX(float x) { startX = x; }
+	float GetStartX() { return startX; }
 	void SetLargeArena(bool enabled) {
 		largeArena = enabled;
 		ExactSampleNonAlternateBattle::kWindowWidth = enabled ? 2500 : 1280;
 		ExactSampleNonAlternateBattle::kWindowHeight = enabled ? 1080 : 720;
 		ExactSampleNonAlternateBattle::kFloorY = enabled ? 1016.0f : 656.0f;
+		skyMode = false; // ステージを切り替えるたびに空中モードは解除される
+		gripPriorityTarget = -1;
+		scriptedInput = false;
 	}
-	void Reset() { 
-		pendingReset = true; 
-		current = {}; 
-		SetIsFinishRush(false); 
-		dataFinishRush = {}; 
+	// 床と天井をなくす(雲ステージ用)。SetLargeArenaの後に呼ぶこと。
+	void SetSkyMode(bool enabled) {
+		skyMode = enabled;
+		ExactSampleNonAlternateBattle::kFloorY = enabled ? 100000.0f : (largeArena ? 1016.0f : 656.0f);
+	}
+	// プレイヤーの位置・速度を次の更新で強制変更(ワールド座標・Y上向き)。
+	void SetPlayerPose(Vector2 worldPos, Vector2 worldVelocity, bool restoreJump) {
+		posePending = true; poseX = worldPos.x; poseY = worldPos.y;
+		poseVX = worldVelocity.x; poseVY = worldVelocity.y; poseRestoreJump = restoreJump;
+	}
+	// trueの間、実入力を無視して「左触手を押している/いない」だけを外部から指定する。
+	void SetScriptedInput(bool locked, bool holdLeftTentacle) {
+		scriptedInput = locked; scriptedHoldL = holdLeftTentacle;
+	}
+	// 指定の杭の耐久・外れ状態を初期化する(落ちてきた杭を使い回す時に使う)。
+	void RequestResetStake(int index) {
+		if (index >= 0 && index < PeelEditor::kGripCapacity) stakeResetRequest[index] = true;
+	}
+	void Reset() {
+		pendingReset = true;
+		current = {};
+		posePending = false;
+		poseX = poseY = poseVX = poseVY = 0.0f;
+		poseRestoreJump = false;
+		skyMode = false;
+		movingAnchorCount = 0;
+		gripPriorityTarget = -1;
+		scriptedInput = false;
+		scriptedHoldL = false;
+		drawHidden = false;
+		SetIsFinishRush(false);
+		dataFinishRush = {};
 		dataFallInPit.centerPitEnabled = false;
-		releaseAllGripsRequested = false; 
-		releaseBossGripsRequested = false; 
+		releaseAllGripsRequested = false;
+		releaseBossGripsRequested = false;
 	}
 
 

@@ -32,6 +32,7 @@
 #include "GameOver.h"
 #include "Scene_Manager.h"
 #include "ScoreSystem.h"
+#include "Story.h"
 
 #include "Effect.h"
 
@@ -256,6 +257,10 @@ void StageBattle::Update(const char* liveKeys) {
     }
     if (battleContext.stageCleared) return;
     if (battleContext.boss.IsDefeated()) {
+        if (battleContext.clearDelayFrames == 0) {
+            
+            Story::SetActors(player.GetPosition(), battleContext.boss.GetPosition());
+        }
         battleContext.boss.Update(); // コプターの撃破時落下は最後まで見せる
         if (++battleContext.clearDelayFrames >= 45) {
             battleContext.stageCleared = true;

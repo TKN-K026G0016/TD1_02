@@ -97,6 +97,8 @@ namespace CloudRuntime {
 		CloudBoss();
 		void Update();
 		void Draw();
+		// ボス撃破後、画面が真っ暗になりきったらtrue(Stage.cppが第四ステージへ移る合図)
+		bool IsEnded() const { return endT >= kEndFadeFrames; }
 	private:
 
 		// 画像の読み込み(Resourcesフォルダに入れる。サイズは元画像のピクセル数)
@@ -175,6 +177,8 @@ namespace CloudRuntime {
 		// 5:太陽
 		Bullet bullets[100] = {};
 		float sunR = 0.0f;
+		float sunLoosen = 0.0f;   // 太陽に巻き付いて巻き取った量(共通プレイヤーの「巻いた量」の合計。kSunLoosenToBreak で壊れる)
+		bool flyHoldPrev = false; // エンディングで、前のフレームに左触手を押していたか
 		bool sunBroken = false;   // 太陽が壊された(耐久が0・引きはがし)。縮んで消えて、攻撃が終わる
 		const float kSunX = 640.0f;
 		const float kSunY = 240.0f;
@@ -197,73 +201,30 @@ namespace CloudRuntime {
 
 #pragma endregion
 
-		// 主人公(触手攻撃・ひっかけ)
-		int playerIdleTex = CloudTexture("./resources/cloud/player_idle.png");
-		int playerWalkTex = CloudTexture("./resources/cloud/player_walk.png");
-		int playerJumpTex = CloudTexture("./resources/cloud/player_jump.png");
-		int playerFallTex = CloudTexture("./resources/cloud/player_fall.png");
-		int tentacleTex = CloudTexture("./resources/cloud/tentacle.png");
-		int gateTex = CloudTexture("./resources/cloud/gate.png");
 
-		// 自動照準のマーク(ファイルが無ければ -1 のまま。仮の丸で描く)
-		int gripMarkTex = CloudOptionalTexture("./resources/cloud/grip_mark.png");
 
-		// 入力方向の矢印(ファイルが無ければ -1 のまま。仮の三角で描く)
-		int aimArrowTex = CloudOptionalTexture("./resources/cloud/aim_arrow.png");
 
-		// L/R の表示(ファイルが無ければ -1 のまま。仮の丸と文字で描く)
-		int lrTex = CloudOptionalTexture("./resources/cloud/ui_lr.png");
 
-		// L/R のまわりを回る、半円形の矢印2本(ファイルが無ければ -1 のまま。仮の三角で描く)
-		int cycleTex = CloudOptionalTexture("./resources/cloud/ui_cycle.png");
 
-		Player player = { { 640.0f, 790.0f }, { 0.0f, 0.0f }, true };
+		int playerHp = kPlayerMaxHp;          // プレイヤーのHP
+		int hurtFrames = 0;                   // 被弾後の無敵の残りフレーム
 		bool playerOn = false;                // 雲が上に着いたら、下から出てくる
 		bool windOn = false;                  // 風で吹き上げられている最中か
 		float windFade = 0.0f;                // 風の演出の濃さ(0〜1)。風が吹くとすぐ濃くなり、止むとゆっくり薄れる
-		bool jumpReady = true;                // 空中ジャンプが1回使えるか(ひっかけ・風で戻る)
-		int animationFrame = 0;
-		int animationTimer = 0;
-		int playerTex = playerIdleTex;
 
-		TentacleSet sets[2]{};                  // 0=左の触手(L2) 1=右の触手(R2)
-		float knockX = 0.0f;                  // 触手を離した時などの、横への反動
-		int knockTimer = 0;                   // 反動が減り始めるまでの残りフレーム
-		Vector2 reelPos[2] = { { 0.0f, 0.0f }, { 0.0f, 0.0f } };   // 各触手が最後に巻いた先(杭・雲)の位置(引きはがしの距離判定用)
-		int reelGrace[2] = { 0, 0 };          // 各触手が巻いた直後の残りフレーム(もう片方のロープが引っかからず、外れる猶予)
-		bool preTentHold[2] = { false, false };   // 1フレーム前の、触手L/Rのボタン
-		bool preJumpHold = false;
-		bool preReleaseHold = false;
-		bool isPadDebug = false;              // TABキーで、押したコントローラーのボタン番号を表示
 
 		CloudPart parts[kCloudPartNum] = {};  // 雲のかたまり
 
 		PeelPiece peels[kCloudPartNum] = {};  // 剥がれて飛んでいくかたまり
-		PeelPiece stakePeels[kStakePeelMax] = {};   // 抜けて飛んでいく杭
-		int stakePeelNext = 0;                // 次に使う、抜けた杭の番号
-		int gripMarkSet = -1;                 // 狙いのマークを出している触手(0:L / 1:R / -1:なし)
 
-		int gripCandIdx[kMaxGripCand] = {};        // 自動照準の候補(-1:雲 / 0以上:杭の番号)
-		int gripCandCount = 0;
-		bool isGripLock = false;              // いま狙っているものがあるか
-		int gripLockIdx = 0;                  // 狙っているもの(-1:雲 / 0以上:杭の番号)
 
-		float aimArrowAng = 0.0f;
-		float aimArrowAlpha = 0.0f;
 
-		// L/R の表示:触手がひっかけポイントに着いている間、まわりを回る矢印
-		float lrRingAng[2] = { 0.0f, 0.0f };  // 矢印の回転角
-		float lrRingFade[2] = { 0.0f, 0.0f }; // 矢印の出ている度合い(0〜1)
 
-		// 触手の形(パーツの座標)。更新で計算して、描画で使う
-		Vector2 pts[2][kTentacleSeg + 1]{};
 
 		// 杭(上から落ちてきて、下へスクロールする)
 		// (最後の番号 kSunSlot は太陽。ループは kStakeMax までなので、太陽は杭の動き・描画には巻き込まれない)
 		float stakeX[kStakeMax + 1] = {};
 		float stakeY[kStakeMax + 1] = {};
-		float stakeHp[kStakeMax + 1] = {};        // 杭の耐久度。引き伸ばされると減って、0になると抜ける
-		int stakeShakeUntil[kStakeMax + 1] = {};  // 杭が震えるのは、frame がこの値に届くまで
 		bool stakeOn[kStakeMax + 1] = {};
 		int stakeTimer = 0;
 
@@ -285,6 +246,8 @@ namespace CloudRuntime {
 		float eyeScale = 1.0f;                // 目玉の奥行きによる大きさ(1.0倍が基準)
 		int eyeT = 0;                         // 目玉が登り始めてからのフレーム
 		int flyStake = -1;                    // プレイヤーを引っ張り上げる杭の番号(-1:まだ出していない)
+		int flyOutT = 0;                      // 引っ張り上げが始まってからのフレーム(進まなくなった時の保険)
+		bool flyEscaped = false;              // プレイヤーが一度でも画面の上へ出たらtrue(以後はフェードアウトを進める)
 		int eyeGoneT = 0;                     // 目玉が画面の上へ出ていってからのフレーム
 		int endT = 0;                         // 目玉が画面の外へ出てからのフレーム(フェードアウト)
 		int restTimer = kRestFrames;          // 次の攻撃までの休憩
@@ -292,7 +255,7 @@ namespace CloudRuntime {
 		bool attackRunning = false;           // 攻撃が始まって、まだ終わっていないか
 
 
-		float padX = 0, padY = 0, stretchSX = 1, stretchSY = 1;
+		float stretchSX = 1, stretchSY = 1;
 		bool showCloudEditor = false;
 	};
 }

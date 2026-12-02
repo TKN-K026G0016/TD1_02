@@ -26,6 +26,7 @@ namespace CloudStageSettings {
 	inline const float kWaterMax = 150.0f;    // 水が溜まる高さ(画面の下から。小さいほど低い)
 
 	// 雲のボス戦用の設定
+	inline constexpr int kPlayerMaxHp = 100;
 	inline const int kWindowWidth = 1280;
 	inline const int kWindowHeight = 720;
 	inline const int kPixelScale = 2;                       // 何倍書き出しか
@@ -85,6 +86,8 @@ namespace CloudStageSettings {
 	inline const float kCloudShedAt = 0.5f;                 // 巻きで削れた体力がこの値を超えるたび、周りの雲のかたまりが1つ自動で外れる(0.5=体力の割合を四捨五入した数だけ雲が残る。1.0なら削れ分が丸ごと1個たまってから)
 	inline const int kCloudChipShakeFrames = 3;             // 巻いて雲が削れている間の、雲の揺れフレーム数
 	inline const int kSunSlot = kStakeMax;                  // 太陽は、杭と同じ配列の最後の番号を使う(杭と同じように掴んで・巻いて・引きはがせる)
+	inline const float kExactFullReelLoosen = 0.25f;        // 共通プレイヤー(ラウンド1・2と同じ)が、遠くから巻き切る1回で通知する「巻いた量」
+	inline float kSunLoosenToBreak = 0.5f;                   // 太陽がこれだけ巻かれると壊れる(0.25=巻き切る1回分。0.5なら2回)
 	inline const float kSunHpMax = 240.0f;                  // 太陽の耐久度(巻き切る1回で kStakeHpMax 減る。240 なら2回巻き切ると消える)
 	inline const float kSunGripMinR = 30.0f;                // 太陽がこの大きさ(半径)以上の間だけ掴める(育つ前・縮んだあとは掴めない)
 	inline const float kSunBreakShrink = 4.0f;              // 太陽が壊された時に縮む速さ(半径px/フレーム)
@@ -149,8 +152,10 @@ namespace CloudStageSettings {
 	inline const float kEyeAccel = 0.04f;                   // 目玉が登る時の加速(1フレームごと)
 	inline const int kFlyOutDelayFrames = 20;               // 目玉が画面の上へ出ていってから、プレイヤーが杭を狙い始めるまでのフレーム数
 	inline const float kFlyOutShootVy = 5.0f;               // 上への勢いがこれ以下になったら、また杭へ触手を撃つ(px/フレーム)
-	inline const float kFlyStakeY = 30.0f;                  // プレイヤーを引っ張り上げる杭の高さ(画面の上のほう。プレイヤーの真上に出る)
+	inline const float kFlyStakeY = 30.0f;                  // プレイヤーを引っ張り上げる杭の高さ(画面の上のほう)
 	inline const float kFlyOutStopY = -300.0f;              // 画面の上へ出て、ここまで来たら止まる(画面の外なので見えない)
+	inline const float kFlyOutReachY = 250.0f;              // 触手で杭を掴めるよう、プレイヤーの最大250px上に杭を出す
+	inline const int kFlyOutTimeout = 600;                  // 引っ張り上げがこのフレーム数を超えたら、強制的にフェードアウトへ(保険)
 	inline const int kEndFadeFrames = 90;                   // 目玉が画面の外へ出てから、真っ暗になるまでのフレーム数
 	inline const float kEyeMaxVy = 4.5f;                    // 目玉の上への速さの最大(登場時の雲の最大は kClimbSpeed)
 
