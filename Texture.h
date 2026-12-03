@@ -133,6 +133,11 @@ enum class TextureType {
 	BossHpGaugeMeter,
 	BossHpGaugeDelayMeter,
 
+	TentacleGuideL,
+	TentacleGuideR,
+	TentacleGuideJ,
+	TentacleGuideK,
+
 	//===============
 	//Gameover
 	//===============

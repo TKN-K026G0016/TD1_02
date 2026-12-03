@@ -149,6 +149,11 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge_meter.png"), { 512, 60 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge_delay_meter.png"), { 512, 60 }, {0}, 0, 0, WHITE },
 
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_l.png"), { 64, 64 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_r.png"), { 64, 64 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_j.png"), { 64, 64 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_k.png"), { 64, 64 }, {0}, 0, 0, WHITE },
+
 		//===============
 		//Gameover
 		//===============
@@ -451,8 +456,7 @@ void UpdateAnimation(Texture& texture) {
 
 		if (texture.animNum < texture.animLimit) {
 			texture.animNum++;
-		}
-		else {
+		} else {
 			texture.animNum = 0;
 		}
 

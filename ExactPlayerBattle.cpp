@@ -17,6 +17,8 @@
 #include "PlayerTuning.h"
 #include "Vector2.h"
 #include "BossCombatEditorSettings.h"
+#include "Texture.h"
+#include "Input.h"
 
 // ボスが画面外へ退場したフレームに、ボスGPとの接続だけを解除する。
 // 通常の背景GPと、プレイヤーの移動・ジャンプ計算には触れない。
@@ -26,6 +28,15 @@ namespace ExactPlayerBattle {
 	static bool worldDraw = true;
 	static bool releaseBossGripsRequested = false;
 	static bool releaseAllGripsRequested = false;
+
+#pragma region データ: TentacleGuide
+
+	//触手ガイド(左)
+	Texture tentacleGuideLTexture[2] = {};
+	//触手ガイド(右)
+	Texture tentacleGuideRTexture[2] = {};
+
+#pragma endregion
 
 #pragma region タコ殴りラッシュ関連
 	struct DataFinishRush {
@@ -256,7 +267,7 @@ namespace ExactSampleNonAlternateBattle {
 	const int kCycleSpriteSize = 64;                 // ui_cycle.png のサイズ
 	const float kLRUiOffsetX = 58.0f;                // プレイヤー中心からL/Rまでの横距離
 	const float kLRUiOffsetY = 40.0f;                // プレイヤー中心からL/Rまでの縦距離(下)
-	const float kLRUiSize = 36.0f;                   // L/Rのサイズ
+	const float kLRUiSize = 64.0f;                   // L/Rのサイズ
 	const float kLRRingSize = 72.0f;                 // 回る矢印のサイズ
 	const float kLRRingSpeed = 0.12f;                // 矢印の回転速度
 	const float kLRRingPullSpeed = 0.28f;            // 引っ張り中の回転速度
@@ -1854,13 +1865,28 @@ namespace ExactSampleNonAlternateBattle {
 				// 触手の色で色分け。
 				auto DrawLRBadge = [&](int setIdx, float cx, float cy, float size, unsigned int col)
 					{
-						if (lrTex >= 0) {
-							DrawRotSprite(lrTex, cx, cy, size, 0.0f, setIdx * kLRSpriteSize, 0, kLRSpriteSize, kLRSpriteSize, col);
+						col = 0;
+
+						//左
+						if (setIdx == 0) {
+							
+
+							int index = (GetIsConnectGamePad()) ? 0 : 1;
+							DrawTextureAsObj(ExactPlayerBattle::tentacleGuideLTexture[index], Vector2{ cx, cy }, { size, size }, 0.0f, false);
 						}
+						//右
 						else {
-							int rad = static_cast<int>(size * 0.5f);
-							WorldEllipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
+							int index = (GetIsConnectGamePad()) ? 0 : 1;
+							DrawTextureAsObj(ExactPlayerBattle::tentacleGuideRTexture[index], Vector2{ cx, cy }, { size, size }, 0.0f, false);
 						}
+
+						//if (lrTex >= 0) {
+						//	DrawRotSprite(lrTex, cx, cy, size, 0.0f, setIdx * kLRSpriteSize, 0, kLRSpriteSize, kLRSpriteSize, col);
+						//}
+						//else {
+						//	int rad = static_cast<int>(size * 0.5f);
+						//	WorldEllipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
+						//}
 					};
 
 				// L/Rの周りを回る半円矢印2本(ang:回転角)。絵が無ければ丸枠
@@ -2278,6 +2304,7 @@ namespace ExactSampleNonAlternateBattle {
 						//unsigned int ringCol = (drawCol[s] & 0xFFFFFF00u) | ringAlpha;
 						//DrawCycleRing(lrX, lrY, kLRRingSize * ringScale, lrRingAng[s], ringCol);
 					}
+
 					DrawLRBadge(s, lrX, lrY, kLRUiSize, drawCol[s]);
 				}
 
@@ -4578,6 +4605,16 @@ namespace ExactPlayerBattle {
 		dataFallInPit.centerPitEnabled = false;
 		releaseAllGripsRequested = false;
 		releaseBossGripsRequested = false;
+
+#pragma region テクスチャ取得
+
+		tentacleGuideLTexture[0] = GetTexture(TextureType::TentacleGuideL);
+		tentacleGuideLTexture[1] = GetTexture(TextureType::TentacleGuideJ);
+		tentacleGuideRTexture[0] = GetTexture(TextureType::TentacleGuideR);
+		tentacleGuideRTexture[1] = GetTexture(TextureType::TentacleGuideK);
+
+#pragma endregion
+
 	}
 
 
@@ -4599,16 +4636,7 @@ namespace ExactPlayerBattle {
 		if (drawHidden) { return; }
 		if (alternate) ExactSampleAlternateBattle::ExactBattleCommon::Frame<true>(false, true, false, nullptr, 0, current);
 		else ExactSampleNonAlternateBattle::Frame(false, true, false, nullptr, 0, current);
-		//if (finishRush && rushBoss) {
-		//	// 仮のラッシュ演出：左右交互に触手の打撃線を描画。
-		//	const float side = (rushFrame / 5 % 2 == 0) ? -1.0f : 1.0f;
-		//	const float reach = static_cast<float>(rushFrame % 5 + 1) / 5.0f;
-		//	const ::Vector2 start = { current.position.x + side * 20.0f, current.position.y };
-		//	const ::Vector2 end = { start.x + (rushTarget.x - start.x) * reach, start.y + (rushTarget.y - start.y) * reach };
-		//	const auto a = ConvertVector2(Transform(start, GetWorldToScreenMatrix()));
-		//	const auto b = ConvertVector2(Transform(end, GetWorldToScreenMatrix()));
-		//	Novice::DrawLine(a.x, a.y, b.x, b.y, 0xDDAAFFffu);
-		//}
+
 	}
 	Snapshot GetSnapshot() { return current; }
 	void SetPlayerTint(unsigned int color) { playerTint = color; }
