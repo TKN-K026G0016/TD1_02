@@ -145,9 +145,9 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge_meter.png"), { 512, 256 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge_delay_meter.png"), { 512, 256 }, {0}, 0, 0, WHITE },
 
-		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge.png"), { 512, 64 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge.png"), { 512, 64 }, {0}, 0, 0, BLUE },
-		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge.png"), { 512, 64 }, {0}, 0, 0, RED },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge_frame.png"), { 512, 60 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge_meter.png"), { 512, 60 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge_delay_meter.png"), { 512, 60 }, {0}, 0, 0, WHITE },
 
 		//===============
 		//Gameover
