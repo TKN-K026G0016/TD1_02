@@ -2206,11 +2206,11 @@ namespace ExactSampleNonAlternateBattle {
 
 #pragma region 穴
 
-				if (ExactPlayerBattle::dataFallInPit.centerPitEnabled) {
-					Vector2 vertex[kVertexNum] = {};
-					SetVertex({ ExactPlayerBattle::dataFallInPit.centerPitPos, 30 }, { ExactPlayerBattle::dataFallInPit.centerPitHalfWidth * 2 ,30 }, 0.0f, vertex);
-					DrawHitBox(vertex, RED);
-				}
+				//if (ExactPlayerBattle::dataFallInPit.centerPitEnabled) {
+				//	Vector2 vertex[kVertexNum] = {};
+				//	SetVertex({ ExactPlayerBattle::dataFallInPit.centerPitPos, 30 }, { ExactPlayerBattle::dataFallInPit.centerPitHalfWidth * 2 ,30 }, 0.0f, vertex);
+				//	DrawHitBox(vertex, RED);
+				//}
 
 #pragma endregion
 
@@ -2248,6 +2248,7 @@ namespace ExactSampleNonAlternateBattle {
 					}
 				}
 
+#pragma region 触手ガイド
 				camera.Set(RenderCamera::Aim);
 				// L/R表示:プレイヤーの左下にL、右下にR(触手の色で色分け)。
 				// 杭に着いてる間はそのL/Rの周りを半円矢印2本が回る
@@ -2256,13 +2257,15 @@ namespace ExactSampleNonAlternateBattle {
 					float lrX = player.pos.x + sideSign * kLRUiOffsetX;
 					float lrY = player.pos.y + kLRUiOffsetY;
 					if (lrRingFade[s] > 0.0f) {
-						float ringScale = 0.6f + 0.4f * lrRingFade[s];   // 出る時に大きくなる
-						unsigned int ringAlpha = static_cast<unsigned int>(255.0f * lrRingFade[s]);
-						unsigned int ringCol = (drawCol[s] & 0xFFFFFF00u) | ringAlpha;
-						DrawCycleRing(lrX, lrY, kLRRingSize * ringScale, lrRingAng[s], ringCol);
+						//float ringScale = 0.6f + 0.4f * lrRingFade[s];   // 出る時に大きくなる
+						//unsigned int ringAlpha = static_cast<unsigned int>(255.0f * lrRingFade[s]);
+						//unsigned int ringCol = (drawCol[s] & 0xFFFFFF00u) | ringAlpha;
+						//DrawCycleRing(lrX, lrY, kLRRingSize * ringScale, lrRingAng[s], ringCol);
 					}
 					DrawLRBadge(s, lrX, lrY, kLRUiSize, drawCol[s]);
 				}
+
+#pragma endregion
 
 				// 入力方向の矢印:プレイヤーの周りに入力方向を指して出る(狙ってる杭があれば黄色)
 				if (aimArrowAlpha > 0.0f) {
