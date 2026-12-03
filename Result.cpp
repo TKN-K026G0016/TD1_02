@@ -129,7 +129,7 @@ void UpdateResult(void) {
     if (canInput && openT >= 1.0f && CheckInputAction(InputAction::Confirm)) {
         if (phase == 5) {
             decided = true;
-            PlaySe(SeType::Sample);
+          //  PlaySe(SeType::Sample);
             ChangeModeFade(ModeFade::FadeOut);
             ChangeFadeTarget(FadeTarget::Title);
         } else if (phase >= 1) {
