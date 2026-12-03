@@ -1193,6 +1193,8 @@ void Boss::ChangeState(BossState next) {
 		armOpen_ = false;
 		armEasingT_ = 0.0f;
 
+		TriggerFinishRushGuide(position_);
+
 		break;
 
 	case BossState::BeHittedFinsihRush: {
@@ -1353,6 +1355,8 @@ void Boss::StartFinishRush() {
 	TriggerFinishRushScreenEffect(true);
 
 	TriggerBossHpGaugeFocus(true);
+
+	BreakFinishRushGuide();
 }
 
 /// <summary>

@@ -154,6 +154,8 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_j.png"), { 64, 64 }, {0}, 1, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_k.png"), { 64, 64 }, {0}, 1, 0, WHITE },
 
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/finish_rush_guide.png"), { 512, 512 }, {7}, 3, 0, WHITE },
+
 		//===============
 		//Gameover
 		//===============

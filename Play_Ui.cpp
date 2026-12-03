@@ -5,7 +5,6 @@
 #include "StageBattleContext.h"
 #include "BossBase.h"
 
-#include "Vector2.h"
 #include "Tool.h"
 
 #pragma region データ: PlayerHpGauge
@@ -99,18 +98,42 @@ static BossHpGauge bossHpGauge;
 
 #pragma endregion
 
+#pragma region データ: FinishRushGuide
+
+class FinishRushGuide {
+public:
+	void Init(void);
+	void Update(void);
+	void Draw(void);
+
+	void Trigger(Vector2 pos, bool enable);
+
+private:
+	bool isShoot_ = false;
+
+	Vector2 pos_ = {};
+	Vector2 size_ = { 256, 256 };
+
+	Texture texture_ = {};
+};
+static FinishRushGuide finishRushGuide;
+
+#pragma endregion
+
 void InitPlayUi(void) {
 	playerHpGauge.Init();
 	bossHpGauge.Init();
-	
+	finishRushGuide.Init();
 }
 
 void UpdatePlayUi(void) {
 	playerHpGauge.Update();
 	bossHpGauge.Update();
+	finishRushGuide.Update();
 }
 
 void DrawPlayUi(void) {
+	finishRushGuide.Draw();
 	playerHpGauge.Draw();
 	bossHpGauge.Draw();
 }
@@ -290,5 +313,49 @@ void BossHpGauge::TriggerFocus(bool enable) {
 void TriggerBossHpGaugeFocus(bool enable) {
 	bossHpGauge.TriggerFocus(enable);
 }
+
+#pragma endregion
+
+#pragma region 関数: FinishRushGuide
+
+void FinishRushGuide::Init(void) {
+	isShoot_ = false;
+
+	texture_ = GetTexture(TextureType::FinishRushGuide);
+}
+
+void FinishRushGuide::Update(void) {
+	if (!isShoot_) return;
+
+	UpdateAnimation(texture_);
+}
+
+void FinishRushGuide::Draw(void) {
+	if (!isShoot_) return;
+
+	DrawTextureAsObj(texture_, pos_, size_, 0.0f, false);
+}
+
+void FinishRushGuide::Trigger(Vector2 pos, bool enable) {
+	isShoot_ = enable;
+	pos_ = pos;
+}
+
+/// <summary>
+/// RushGuideの出現処理
+/// </summary>
+/// <param name="pos"></param>
+void TriggerFinishRushGuide(Vector2 pos) {
+	finishRushGuide.Trigger({ pos.x, pos.y + 100 }, true);
+}
+
+/// <summary>
+/// RushGuideの消滅処理
+/// </summary>
+/// <param name=""></param>
+void BreakFinishRushGuide(void) {
+	finishRushGuide.Trigger({0, 0}, false);
+}
+
 
 #pragma endregion

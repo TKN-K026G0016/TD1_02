@@ -138,6 +138,8 @@ enum class TextureType {
 	TentacleGuideJ,
 	TentacleGuideK,
 
+		FinishRushGuide,
+
 	//===============
 	//Gameover
 	//===============
