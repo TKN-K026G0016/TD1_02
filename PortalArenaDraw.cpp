@@ -9,6 +9,7 @@
 #include "PortalDraw.h"
 #include "PortalMath.h"
 #include "BossBase.h"
+
 #include "Texture.h"
 #include "Effect.h"
 
@@ -173,12 +174,7 @@ void PortalArena::DrawPlayer() const {
     // ボスの描画後に呼ぶと、プレイヤーと触手がボスより手前に描かれる。
     if (coasterStage_) { RenderCamera::Scope camera(RenderCamera::Attack); stage2_.Draw(); }
     ExactPlayerBattle::Draw();
-    if (PortalDraw::showPlayerHitbox && !player_.IsDefeated()) {
-        RenderCamera::Scope camera(RenderCamera::Player);
-        const bool active = player_.CanTakeDamage() && GameHudEditor::UsesHp();
-        PortalDraw::Circle(player_.GetPosition(), PortalPlayer::DamageRadius(),
-            active ? 0x6CFF93FF : 0xB4B4B4FF, false);
-    }
+    player_.DrawDamageHitboxes(GameHudEditor::UsesHp());
 }
 
 // ------------------------------------------------------------------------

@@ -19,6 +19,7 @@
 
 #include "Stage.h"
 #include "Camera.h"
+#include "StageBattleContext.h"
 
 #include "Result.h"
 #include "Stage.h"
@@ -160,7 +161,7 @@ static void MoveFadePanel(void) {
 					// InitPlay() はステージ1に戻すため、現在のステージだけを再初期化する。
 					RetryStage();
 					UpdateCamera();
-				
+
 					ChangeSceneImmediate(Scene::Play);
 					break;
 				}
@@ -239,6 +240,7 @@ void UpdateScene(void) {
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void DrawScene(void) {
+	AssetEditor::opened = false;
 
 	if (nowScene == Scene::Pause || nowScene == Scene::GameOver || nowScene == Scene::Result) {
 		DrawPlay();
@@ -246,6 +248,7 @@ void DrawScene(void) {
 	}
 	else {
 		DrawFuncs[ToInt(nowScene)]();
+		if (nowScene == Scene::Play) StageBattleEditor::Draw();
 	}
 
 	//フェード

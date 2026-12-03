@@ -199,14 +199,16 @@ void StageBattle::Update(const char* liveKeys) {
     CameraBackgroundTuning::SetTarget(player.GetPosition().x, player.GetPosition().y);
     // シーン編集で配置した敵・危険領域との接触をゲームへ反映。
     // 既存のプレイヤー物理・ジャンプ・触手処理は一切変更しない。
-    if (GameHudEditor::UsesHp() && player.HasDamageHitbox() && battleContext.tutorialFrame % 30 == 0 && !player.IsDefeated()) {
+    if (GameHudEditor::UsesHp() && player.CanTakeDamage()) {
         int damage = 0;
         Vector2 source{};
-        if (MiniUnityEditor::CheckPlayerHit(int(GetStageId()), player.GetPosition(),
-            PortalPlayer::DamageRadius(), &damage, &source)) player.TakeDamage(damage, source);
+        for (Vector2 center : player.DamageCenters()) {
+            if (MiniUnityEditor::CheckPlayerHit(int(GetStageId()), center,
+                PortalPlayer::DamageRadius(), &damage, &source) && player.TakeDamage(damage, source)) break;
+        }
     }
     // ボス編集パーツの接触ダメージ（画像の有効/破壊状態と連動）。
-    if (GameHudEditor::UsesHp() && player.HasDamageHitbox() && battleContext.tutorialFrame % 30 == 0 && !player.IsDefeated()) {
+    if (GameHudEditor::UsesHp() && player.CanTakeDamage()) {
         StageCollision::Rect partRects[BossPartsEditor::kMaxParts]{};
         const int bossForm = GetStageId() == StageId::Copter ? 0 : 1;
         const int n = BossPartsEditor::CollectColliders(bossForm, battleContext.boss.GetPosition(), partRects,
@@ -216,18 +218,24 @@ void StageBattle::Update(const char* liveKeys) {
                 if (link >= 10 && link < 10 + Boss::kAccessoryGripCount) return battleContext.boss.IsAccessoryGripEnabled(link - 10);
                 return true;
             });
-        const Vector2 pos = player.GetPosition();
-        for (int i = 0;i < n;++i) {
+        const float radius = PortalPlayer::DamageRadius();
+        for (int i = 0; i < n && player.CanTakeDamage(); ++i) {
             const auto& r = partRects[i];
-            if (r.type != StageCollision::Type::Damage || r.damage <= 0) continue;
-            if (StageCollision::Intersect(pos.x - 18.f, pos.x + 18.f, r.left, r.right) &&
-                StageCollision::Intersect(pos.y - 30.f, pos.y + 30.f, r.bottom, r.top)) {
-                player.TakeDamage(r.damage, battleContext.boss.GetPosition()); break;
+            if (r.type != StageCollision::Type::Damage || r.damage <= 0 || !StageCollision::Valid(r)) continue;
+            for (Vector2 center : player.DamageCenters()) {
+                const float dx = center.x - (std::clamp)(center.x, r.left, r.right);
+                const float dy = center.y - (std::clamp)(center.y, r.bottom, r.top);
+                if (dx * dx + dy * dy <= radius * radius &&
+                    player.TakeDamage(r.damage, battleContext.boss.GetPosition())) break;
             }
         }
     }
-    if (GameHudEditor::UsesHp() && player.HasDamageHitbox() && battleContext.creatorRuntime.showCollision && battleContext.creatorRuntime.PlayerInHazard(player.GetPosition()) && (battleContext.tutorialFrame % 45 == 0))
-        player.TakeDamage(6, player.GetPosition());
+    if (GameHudEditor::UsesHp() && player.CanTakeDamage()) {
+        for (Vector2 center : player.DamageCenters()) {
+            if (battleContext.creatorRuntime.PlayerInHazard(center, PortalPlayer::DamageRadius()) &&
+                player.TakeDamage(6, center)) break;
+        }
+    }
     // 【連打】攻撃が届かない距離でもスタン中は右スティック弾き直しでコアを殴れる。
     const bool mashPulse = battleContext.arena.ConsumeMashPulse();
     if (battleContext.boss.IsMashActive() && mashPulse) battleContext.boss.RegisterMashHit();
@@ -361,10 +369,15 @@ void StageBattle::Update(const char* liveKeys) {
 
 
         // 突進・プレス・ガラクタ・コマ・ヨーヨーにもそれぞれ被弾判定がある。
-        if (GameHudEditor::UsesHp() && player.HasDamageHitbox() && !battleContext.boss.IsDefeated()) {
+        if (GameHudEditor::UsesHp() && player.CanTakeDamage() && !battleContext.boss.IsDefeated()) {
             Vector2 source = {};
-            int hit = battleContext.boss.TryHitPlayer(player.GetPosition(), PortalPlayer::DamageRadius(), &source);
-            if (hit <= 0 && battleContext.boss.IsCoasterStage()) hit = Stage2::HitPlayer(battleContext.arena, player.GetPosition(), &source);
+            int hit = battleContext.boss.TryHitPlayer(player.DamageCenters(), PortalPlayer::DamageRadius(), &source);
+            if (hit <= 0 && battleContext.boss.IsCoasterStage()) {
+                for (Vector2 center : player.DamageCenters()) {
+                    hit = Stage2::HitPlayer(battleContext.arena, center, &source);
+                    if (hit > 0) break;
+                }
+            }
             if (hit > 0) {
                 const int adjustedDamage = (hit * battleContext.liveBattleConfig.incomingDamagePercent + 50) / 100;
                 if (adjustedDamage > 0) player.TakeDamage(adjustedDamage, source);

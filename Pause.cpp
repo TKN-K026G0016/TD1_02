@@ -10,88 +10,88 @@
 
 namespace {
 
-const float kPi = 3.14159265f;
-const float kOpenTime = 0.34f;     // 開く(秒)
-const float kCloseTime = 0.14f;    // 閉じる(秒)
-const char kTexDir[] = "./resources/texture/pause/";
+	const float kPi = 3.14159265f;
+	const float kOpenTime = 0.34f;     // 開く(秒)
+	const float kCloseTime = 0.14f;    // 閉じる(秒)
+	const char kTexDir[] = "./resources/texture/pause/";
 
-enum class PauseMode { Opening, Paused, Closing };
+	enum class PauseMode { Opening, Paused, Closing };
 
-//イージング
-float Clamp01(float t) {
-	if (t < 0.0f) {
-		t = 0.0f;
+	//イージング
+	float Clamp01(float t) {
+		if (t < 0.0f) {
+			t = 0.0f;
+		}
+		if (t > 1.0f) {
+			t = 1.0f;
+		}
+		return t;
 	}
-	if (t > 1.0f) {
-		t = 1.0f;
+	float Lerp(float a, float b, float t) { return a + (b - a) * t; }
+	float EaseOut(float t) {
+		float u = 1.0f - Clamp01(t);
+		return 1.0f - u * u * u;
 	}
-	return t;
-}
-float Lerp(float a, float b, float t) { return a + (b - a) * t; }
-float EaseOut(float t) {
-	float u = 1.0f - Clamp01(t);
-	return 1.0f - u * u * u;
-}
-float EaseIn(float t) {
-	t = Clamp01(t);
-	return t * t * t;
-}
-float EaseOutBack(float t) {
-	t = Clamp01(t);
-	const float c1 = 1.70158f, c3 = c1 + 1.0f;
-	float u = t - 1.0f;
-	return 1.0f + c3 * u * u * u + c1 * u * u;
-}
-
-// 画像を中心基準で、拡大・回転して描く
-void DrawSpriteCenter(float cx, float cy, int w, int h, float scale, float angle, int tex, unsigned int color) {
-	float hw = w * 0.5f * scale;
-	float hh = h * 0.5f * scale;
-	float c = cosf(angle), s = sinf(angle);
-	float px[4] = { -hw, hw, -hw, hw };
-	float py[4] = { -hh, -hh, hh, hh };
-	float x[4], y[4];
-	for (int i = 0; i < 4; i++) {
-		x[i] = cx + px[i] * c - py[i] * s;
-		y[i] = cy + px[i] * s + py[i] * c;
+	float EaseIn(float t) {
+		t = Clamp01(t);
+		return t * t * t;
 	}
-	Novice::DrawQuad(static_cast<int>(x[0]), static_cast<int>(y[0]), static_cast<int>(x[1]), static_cast<int>(y[1]),
-		static_cast<int>(x[2]), static_cast<int>(y[2]), static_cast<int>(x[3]), static_cast<int>(y[3]),
-		0, 0, w, h, tex, color);
-}
+	float EaseOutBack(float t) {
+		t = Clamp01(t);
+		const float c1 = 1.70158f, c3 = c1 + 1.0f;
+		float u = t - 1.0f;
+		return 1.0f + c3 * u * u * u + c1 * u * u;
+	}
 
-// 画像(最初の1回だけ読む)
-bool loaded = false;
-bool imagesOk = false;     // 全部の画像が見つかったか
-int texPanelRed = -1;
-int texPanelWhite = -1;
-int texPanelBlack = -1;
-int texTitleBack = -1;
-int texLetter[5] = { -1, -1, -1, -1, -1 };
-int texItemBg = -1;
-int texItemSel = -1;
-int texTextW[3] = { -1, -1, -1 };
-int texTextB[3] = { -1, -1, -1 };
-int texCursorArrow = -1;
-int texHint = -1;
+	// 画像を中心基準で、拡大・回転して描く
+	void DrawSpriteCenter(float cx, float cy, int w, int h, float scale, float angle, int tex, unsigned int color) {
+		float hw = w * 0.5f * scale;
+		float hh = h * 0.5f * scale;
+		float c = cosf(angle), s = sinf(angle);
+		float px[4] = { -hw, hw, -hw, hw };
+		float py[4] = { -hh, -hh, hh, hh };
+		float x[4], y[4];
+		for (int i = 0; i < 4; i++) {
+			x[i] = cx + px[i] * c - py[i] * s;
+			y[i] = cy + px[i] * s + py[i] * c;
+		}
+		Novice::DrawQuad(static_cast<int>(x[0]), static_cast<int>(y[0]), static_cast<int>(x[1]), static_cast<int>(y[1]),
+			static_cast<int>(x[2]), static_cast<int>(y[2]), static_cast<int>(x[3]), static_cast<int>(y[3]),
+			0, 0, w, h, tex, color);
+	}
 
-const int letterW[5] = { 128, 133, 127, 128, 118 };
-const int letterH[5] = { 193, 193, 194, 195, 193 };
-const float letterAngle[5] = { 4.0f, -3.0f, 3.0f, -4.0f, 2.0f }; // 度
-const int textH[3] = { 45, 42, 42 };
-const float menuX[3] = { 860, 880, 900 };
-const float menuY[3] = { 440, 532, 624 };
+	// 画像(最初の1回だけ読む)
+	bool loaded = false;
+	bool imagesOk = false;     // 全部の画像が見つかったか
+	int texPanelRed = -1;
+	int texPanelWhite = -1;
+	int texPanelBlack = -1;
+	int texTitleBack = -1;
+	int texLetter[5] = { -1, -1, -1, -1, -1 };
+	int texItemBg = -1;
+	int texItemSel = -1;
+	int texTextW[3] = { -1, -1, -1 };
+	int texTextB[3] = { -1, -1, -1 };
+	int texCursorArrow = -1;
+	int texHint = -1;
 
-// 状態
-PauseMode state = PauseMode::Opening;
-float stateTime = 0.0f;
-float clock = 0.0f;
-int selected = 0;
-bool decided = false;          // 決定後は操作を受けない
-float selAnim[3] = { 1.0f, 0.0f, 0.0f };
-float cursorX = 0.0f;
-float cursorY = 0.0f;
-float selPunch = 0.0f;         // 選択を切り替えた瞬間のポンッという動き
+	const int letterW[5] = { 128, 133, 127, 128, 118 };
+	const int letterH[5] = { 193, 193, 194, 195, 193 };
+	const float letterAngle[5] = { 4.0f, -3.0f, 3.0f, -4.0f, 2.0f }; // 度
+	const int textH[3] = { 45, 42, 42 };
+	const float menuX[3] = { 860, 880, 900 };
+	const float menuY[3] = { 440, 532, 624 };
+
+	// 状態
+	PauseMode state = PauseMode::Opening;
+	float stateTime = 0.0f;
+	float pauseAnimationTime = 0.0f;
+	int selected = 0;
+	bool decided = false;          // 決定後は操作を受けない
+	float selAnim[3] = { 1.0f, 0.0f, 0.0f };
+	float cursorX = 0.0f;
+	float cursorY = 0.0f;
+	float selPunch = 0.0f;         // 選択を切り替えた瞬間のポンッという動き
 
 }
 
@@ -149,7 +149,7 @@ void InitPause(void) {
 //  開く→選ぶ→閉じる の状態を進め、入力を受ける。ゲーム本体(Stage)は更新されないので止まったまま。
 void UpdatePause(void) {
 	const float dt = 1.0f / 60.0f;
-	clock += dt;
+	pauseAnimationTime += dt;
 	stateTime += dt;
 
 	// ポーズボタンでも閉じられる。閉じ始めたあとやタイトルへ決定した後は受けない
@@ -261,7 +261,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	p = EaseOutBack(t);
-	Novice::DrawSprite(560 + static_cast<int>((1.0f - p) * 760) + static_cast<int>((sinf(clock * 1.3f) - 1.0f) * 6.0f), 0, texPanelRed, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+	Novice::DrawSprite(560 + static_cast<int>((1.0f - p) * 760) + static_cast<int>((sinf(pauseAnimationTime * 1.3f) - 1.0f) * 6.0f), 0, texPanelRed, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
 	// 白
 	t = (openT - 0.04f) / 0.18f;
@@ -269,7 +269,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	p = EaseOutBack(t);
-	Novice::DrawSprite(560 + static_cast<int>((1.0f - p) * 760) + static_cast<int>((sinf(clock * 1.3f - 0.6f) - 1.0f) * 3.0f), 0, texPanelWhite, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+	Novice::DrawSprite(560 + static_cast<int>((1.0f - p) * 760) + static_cast<int>((sinf(pauseAnimationTime * 1.3f - 0.6f) - 1.0f) * 3.0f), 0, texPanelWhite, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
 	// 黒
 	t = (openT - 0.08f) / 0.20f;
@@ -285,7 +285,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	p = EaseOutBack(t);
-	Novice::DrawSprite(20 - static_cast<int>((1.0f - p) * 700) + static_cast<int>(sinf(clock * 1.5f) * 6.0f), 50 + static_cast<int>(sinf(clock * 2.0f) * 3.0f), texTitleBack, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+	Novice::DrawSprite(20 - static_cast<int>((1.0f - p) * 700) + static_cast<int>(sinf(pauseAnimationTime * 1.5f) * 6.0f), 50 + static_cast<int>(sinf(pauseAnimationTime * 2.0f) * 3.0f), texTitleBack, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
 	// 1文字ずつ位置と角度がゆらゆら動く
 	x = 70.0f; // 文字の左端(回転前)
@@ -308,8 +308,8 @@ void DrawPause(void) {
 		}
 		col = 0xFFFFFF00 | static_cast<unsigned int>(a * 255.0f);
 
-		y = letterAngle[i] * kPi / 180.0f + (1.0f - t) * 0.5f + sinf(clock * 2.5f + i * 0.9f) * 0.05f; // 角度
-		DrawSpriteCenter(x + letterW[i] * 0.5f, 74.0f + letterH[i] * 0.5f + sinf(clock * 3.0f + i * 1.1f) * 5.0f * t, letterW[i], letterH[i], p, y, texLetter[i], col);
+		y = letterAngle[i] * kPi / 180.0f + (1.0f - t) * 0.5f + sinf(pauseAnimationTime * 2.5f + i * 0.9f) * 0.05f; // 角度
+		DrawSpriteCenter(x + letterW[i] * 0.5f, 74.0f + letterH[i] * 0.5f + sinf(pauseAnimationTime * 3.0f + i * 1.1f) * 5.0f * t, letterW[i], letterH[i], p, y, texLetter[i], col);
 		x += letterW[i] - 22.0f;
 	}
 
@@ -322,8 +322,8 @@ void DrawPause(void) {
 		p = EaseOutBack(t);
 
 		// 帯のx(選択中は呼吸するように前後 + 切り替え時にポンッと出る)
-		x = menuX[i] + (1.0f - p) * 640.0f + sinf(clock * 3.0f) * 6.0f * selAnim[i] + selPunch * 24.0f * selAnim[i];
-		y = sinf(clock * 5.0f) * 1.5f * selAnim[i]; // ゆらぎ
+		x = menuX[i] + (1.0f - p) * 640.0f + sinf(pauseAnimationTime * 3.0f) * 6.0f * selAnim[i] + selPunch * 24.0f * selAnim[i];
+		y = sinf(pauseAnimationTime * 5.0f) * 1.5f * selAnim[i]; // ゆらぎ
 
 		// 黒い帯(薄くなる)
 		a = 1.0f - selAnim[i];
@@ -352,7 +352,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	p = EaseOutBack(t);
-	Novice::DrawSprite(30 - static_cast<int>((1.0f - p) * 300), 650 + static_cast<int>(sinf(clock * 3.0f) * 3.0f), texHint, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+	Novice::DrawSprite(30 - static_cast<int>((1.0f - p) * 300), 650 + static_cast<int>(sinf(pauseAnimationTime * 3.0f) * 3.0f), texHint, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
 	// カーソル: 画像の矢印を2つ並べて、波打つように動かす
 	t = (openT - 0.30f) / 0.15f;
@@ -362,7 +362,7 @@ void DrawPause(void) {
 	p = EaseOut(t);
 	col = 0xFFFFFF00 | static_cast<unsigned int>(p * 255.0f);
 	for (int k = 0; k < 2; k++) {
-		x = cursorX + (1.0f - p) * 640.0f + k * 24.0f + sinf(clock * 9.0f - k * 1.2f) * 5.0f;
+		x = cursorX + (1.0f - p) * 640.0f + k * 24.0f + sinf(pauseAnimationTime * 9.0f - k * 1.2f) * 5.0f;
 		y = cursorY;
 		Novice::DrawSprite(static_cast<int>(x - 32.0f), static_cast<int>(y - 32.0f), texCursorArrow, 1.0f, 1.0f, 0.0f, col);
 	}

@@ -4,6 +4,7 @@
 
 #pragma once
 #include "Vector2.h"
+#include <span>
 #include "BossVisualEffect.h"
 #include "BossStage1Tuning.h"
 #include "BossBattleSettings.h"
@@ -128,7 +129,7 @@ public:
 	// 射出直後は攻撃の威力も少し上がる。互換性のため既存の引数も維持。
 	bool TakeDamage(int amount, bool isGrappleHit = false,
 		bool isSpinHit = false, bool fromWireLaunch = false);
-	int TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitSource);
+	int TryHitPlayer(std::span<const Vector2> playerPositions, float playerRadius, Vector2* hitSource);
 	void SetCurrentHpForEditor(int value) {
 		if (IsDefeated()) return; // 撃破済み状態を数値変更だけで復活させない
 		hp_ = value < 1 ? 1 : (value > GetMaxHp() ? GetMaxHp() : value);
@@ -244,7 +245,7 @@ public:
 	bool IsCoasterStage() const { return coasterStage_; }
 	void StartCoasterStage();
 	bool GetIsCoasterBroken(void) const;
-	
+
 	// ステージ2専用: 1=大型ミサイル、2=8の字カッター。予兆→攻撃→離脱を共有。
 	int GetStage2SpecialMode() const { return state_ == BossState::Stage2Special ? stage2SpecialMode_ : 0; }
 	int GetStage2SpecialFrame() const { return stateFrame_; }

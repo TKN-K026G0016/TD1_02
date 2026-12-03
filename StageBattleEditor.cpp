@@ -168,7 +168,7 @@ static void DrawBossBattleEditorContents() {
         if (ImGui::SliderFloat(label, value, min, max, "%.2f")) changed = true;
         };
     auto valueI = [&](const char* label, int* value, int min, int max) {
-        if (ImGui::SliderInt(label, value, min, max)) changed = true;
+        if (ImGui::SliderInt(label, value, min, max, "%d", ImGuiSliderFlags_AlwaysClamp)) changed = true;
         };
     if (ImGui::CollapsingHeader("ボスHPテスト")) {
         int bossHpEditor = battleContext.boss.GetHp();
@@ -185,10 +185,22 @@ static void DrawBossBattleEditorContents() {
         if (ImGui::DragFloat2("出現位置 X/Y", &battleContext.liveBattleConfig.bossSpawn.x, 1.0f, 30.0f, 1250.0f)) changed = true;
     }
     if (GetStageId() == StageId::Copter && ImGui::CollapsingHeader("背景GP配置")) {
-        valueI("背景GP数", &battleContext.liveBattleConfig.anchorCount, 1, BossBattleSettings::kMaxAnchors);
-        for (int i = 0; i < battleContext.liveBattleConfig.anchorCount; ++i) {
+        int& count = battleContext.liveBattleConfig.anchorCount;
+        const int previousCount = count;
+        valueI("背景GP数", &count, 1, BossBattleSettings::kMaxAnchors);
+        for (int i = previousCount; i < count; ++i) {
+            auto& point = battleContext.liveBattleConfig.anchors[i];
+            if (point.x == 0.0f && point.y == 0.0f)
+                point = { 100.0f + 190.0f * static_cast<float>(i % 6), 250.0f + 85.0f * static_cast<float>(i / 6) };
+        }
+        for (int i = 0; i < count; ++i) {
             ImGui::PushID(i);
-            if (ImGui::DragFloat2("GP X/Y", &battleContext.liveBattleConfig.anchors[i].x, 1.0f, 30.0f, 1250.0f)) changed = true;
+            if (ImGui::DragFloat2("GP X/Y", &battleContext.liveBattleConfig.anchors[i].x, 1.0f)) {
+                auto& point = battleContext.liveBattleConfig.anchors[i];
+                point.x = (std::clamp)(point.x, 30.0f, 1250.0f);
+                point.y = (std::clamp)(point.y, 70.0f, 680.0f);
+                changed = true;
+            }
             ImGui::PopID();
         }
     }
@@ -240,8 +252,7 @@ static void ReloadEditorSettings() {
 // 既存のゲーム設定と画像設定を一つの画面から扱う。
 // 操作はF5:ステージ配置 / F6:画像 / F9:ボス / F8:バランス再読込。
 void StageBattleEditor::Draw() {
-    AssetEditor::opened = false; // プレビューは画像タブを開いている時だけ描画する
-    if (!showGameEditor) return;
+    if (!showGameEditor || !ImGui::GetCurrentContext()) return;
     // 画面いっぱいを初期サイズにする（Noviceのウィンドウ外には広げない）。
     // ウィンドウIDを更新し、古いimgui.iniの小さな位置・サイズ設定を引き継がない。
     const ImVec2 editorDisplay = ImGui::GetIO().DisplaySize;
@@ -268,7 +279,7 @@ void StageBattleEditor::Draw() {
     const bool cloud = stage == StageId::Cloud;
     const bool form4 = stage == StageId::Form4;
     const bool hasStageLayout = !cloud && !form4;
-    auto& player = form4 ? Stage4::GetPlayer() : battleContext.arena.GetPlayer();
+    auto& player = form4 ? Stage4::GetPlayer() : cloud ? GetCloudPlayer() : battleContext.arena.GetPlayer();
     int stageIndex = static_cast<int>(stage) - 1;
     const char* stageNames[] = { "1 コプター", "2 飛行機", "3 雲", "4 最終ボス" };
     ImGui::SetNextItemWidth(165.0f);
@@ -292,10 +303,8 @@ void StageBattleEditor::Draw() {
     const int bossHp = cloud ? CloudBossHp() : form4 ? Stage4::GetBossHp() : battleContext.boss.GetHp();
     const int maxBossHp = cloud ? CloudBossMaxHp() : form4 ? Stage4::GetBossMaxHp() : battleContext.boss.GetMaxHp();
     ImGui::Text("ボスHP %d / %d", bossHp, maxBossHp);
-    if (!cloud) {
-        ImGui::SameLine();
-        ImGui::Text("プレイヤーHP %d / %d", player.GetHp(), player.GetMaxHp());
-    }
+    ImGui::SameLine();
+    ImGui::Text("プレイヤーHP %d / %d", player.GetHp(), player.GetMaxHp());
 
     // 「まとめて保存」は画像・アニメとボス設定の両方を記録する。
     // 失敗時は失敗を明示し、保存できたと偽らない。
@@ -371,19 +380,20 @@ void StageBattleEditor::Draw() {
                 const char* states[] = { "収納中", "伸ばし中", "GP接続中", "戻り中" };
                 ImGui::Text("左：%s   右：%s", states[static_cast<int>(snapshot.handState[0])],
                     states[static_cast<int>(snapshot.handState[1])]);
-                if (cloud) {
-                    ImGui::TextDisabled("ステージ3の戦闘ではプレイヤーへのダメージを処理していません。");
+                ImGui::Checkbox("ゲーム画面に被弾の円を表示", &PortalDraw::showPlayerHitbox);
+                if (player.UsesTentacleDamageHitboxes()) {
+                    ImGui::Text("判定位置：触手の先端（%d本）", static_cast<int>(player.DamageCenters().size()));
                 }
                 else {
-                    ImGui::Checkbox("ゲーム画面に被弾の円を表示", &PortalDraw::showPlayerHitbox);
-                    ImGui::SliderFloat("被弾判定の半径", &tuning.damageRadius, 1.0f, 96.0f, "%.1f px", ImGuiSliderFlags_AlwaysClamp);
-                    if (ImGui::SmallButton("半径を24pxに戻す")) tuning.damageRadius = 24.0f;
-                    if (!GameHudEditor::UsesHp()) ImGui::TextUnformatted("被弾なし（時間制）");
-                    else if (player.IsDefeated()) ImGui::TextUnformatted("被弾なし（撃破済み）");
-                    else if (!player.HasDamageHitbox()) ImGui::TextUnformatted("被弾なし（GP接続中）");
-                    else if (player.HurtFramesLeft() > 0) ImGui::Text("被弾なし（無敵 残り%dF）", player.HurtFramesLeft());
-                    else ImGui::TextUnformatted("被弾あり");
+                    ImGui::TextUnformatted("判定位置：プレイヤー本体");
                 }
+                ImGui::TextDisabled("緑：被弾あり  灰：被弾なし");
+                ImGui::SliderFloat("被弾判定の半径", &tuning.damageRadius, 1.0f, 96.0f, "%.1f px", ImGuiSliderFlags_AlwaysClamp);
+                if (ImGui::SmallButton("半径を24pxに戻す")) tuning.damageRadius = 24.0f;
+                if (!cloud && !GameHudEditor::UsesHp()) ImGui::TextUnformatted("被弾なし（時間制）");
+                else if (player.IsDefeated()) ImGui::TextUnformatted("被弾なし（撃破済み）");
+                else if (player.HurtFramesLeft() > 0) ImGui::Text("被弾なし（無敵 残り%dF）", player.HurtFramesLeft());
+                else ImGui::TextUnformatted("被弾あり（戦闘中）");
             }
             if (!cloud && ImGui::CollapsingHeader("HP・耐久力", ImGuiTreeNodeFlags_DefaultOpen)) {
                 int& maxHp = form4 ? Stage4::PlayerMaxHpSetting() : battleContext.liveBattleConfig.playerMaxHp;
@@ -607,5 +617,7 @@ void StageBattle::UpdateShortcuts(const char* liveKeys) {
     const bool f8Now = liveKeys[DIK_F8] != 0;
     if (f8Now && !battleContext.f8Prev) ReloadEditorSettings();
     battleContext.f8Prev = f8Now;
+#else
+    (void)liveKeys;
 #endif
 }

@@ -133,7 +133,7 @@ void InitTexture(void) {
 		{ LoadEffectTexture("./resources/texture/effect/peel_off_effect.png", 256, 256, 5), { 256, 256 }, {3}, 5, 0, WHITE },
 		{ LoadEffectTexture("./resources/texture/effect/peel_off_background.png", 1280, 720, 0), { 1280, 720 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form2/arms/boss_shadow.png"), { 128, 128 }, {5}, 5, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/effect/player_damage_effect.png"), { 256, 256 }, {3}, 5, 0, WHITE },
+		{ LoadEffectTexture("./resources/texture/effect/player_damage_effect.png", 256, 256, 5), { 256, 256 }, {3}, 5, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/finish_rush_hit_effect.png"), { 512, 512 }, {1}, 5, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/action_line.png"), { 1280, 720 }, {5}, 3, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/effect/parts_piece_l.png"), { 64, 64 }, {0}, 0, 0, WHITE },
@@ -272,6 +272,7 @@ void DrawGaugeAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate
 	rate = std::clamp(rate, 0.0f, 1.0f);
 	float gaugeWidth = size.x * rate;
 	int gaugeRefWidth = ToInt(texture.refSize.x * rate);
+	if (gaugeRefWidth <= 0) return;
 
 	//ワールド行列作成
 	Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f,1.0f }, 0.0f, centerPos);
@@ -318,6 +319,7 @@ void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rat
 	rate = std::clamp(rate, 0.0f, 1.0f);
 	float gaugeHeight = size.y * rate;
 	int gaugeRefHeight = ToInt(texture.refSize.y * rate);
+	if (gaugeRefHeight <= 0) return;
 
 	//ワールド行列作成
 	Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f,1.0f }, 0.0f, centerPos);
@@ -366,6 +368,7 @@ void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate)
 	rate = std::clamp(rate, 0.0f, 1.0f);
 	float gaugeWidth = size.x * rate;
 	int gaugeRefWidth = ToInt(texture.refSize.x * rate);
+	if (gaugeRefWidth <= 0) return;
 
 	//ワールド行列作成
 	Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f,1.0f }, 0.0f, centerPos);
@@ -409,6 +412,7 @@ void DrawGaugeYAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate
 	rate = std::clamp(rate, 0.0f, 1.0f);
 	float gaugeHeight = size.y * rate;
 	int gaugeRefHeight = ToInt(texture.refSize.y * rate);
+	if (gaugeRefHeight <= 0) return;
 
 	Vector2 vertexW[kVertexNum] = {};
 	Vector2i vertexS[kVertexNum] = {};

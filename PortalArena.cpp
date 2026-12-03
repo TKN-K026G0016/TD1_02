@@ -159,8 +159,7 @@ bool PortalArena::Update() {
             }
         }
 
-        player_.SyncSamplePose(snap.position, snap.velocity, snap.gripping, snap.pulling,
-            snap.handAttached[0] || snap.handAttached[1]);
+        player_.SyncSamplePose(snap);
         if (holdToGrip) {
             int peeled[2]{};
             const int count = armorTension_.UpdateWhileHeld(snap, fixedCount, points, totalCount, peeled);

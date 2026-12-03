@@ -5,6 +5,7 @@
 #include "Common.h"
 #include "BossStage1Tuning.h"
 #include <Novice.h>
+#include "TextureLoad.h"
 #include <cmath>
 
 namespace {
@@ -82,7 +83,7 @@ void BossVisualEffect::DrawBehind(Vector2 pos) const {
 void BossVisualEffect::DrawBody(Vector2 pos, float bodyLean) const {
     if (!RenderCamera::Visible())return;
 
-    static const int bodyHandle = Novice::LoadTexture("./resources/texture/boss/form1/boss_body");
+    static const int bodyHandle = TextureLoad::Optional("./resources/texture/boss/form1/boss_body.png");
     Vector2 draw = pos;
     // 見た目の位置を実際の当たり判定からずらさない（4ネジ照準と一致させる）。
     if (bodyHandle >= 0) {

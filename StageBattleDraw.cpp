@@ -153,7 +153,4 @@ void StageBattle::Draw() {
 #endif
     camera.Set(RenderCamera::None);
     DrawGameOverStageOverlay();
-#ifdef USE_IMGUI
-    StageBattleEditor::Draw();
-#endif
 }

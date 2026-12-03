@@ -3,6 +3,9 @@
 #include "PortalTentacle.h"
 #include "PortalConfig.h"
 #include "StageCollision.h"
+#include <array>
+#include <span>
+namespace ExactPlayerBattle { struct Snapshot; }
 
 // 衝突した攻撃の種類。Stage.cppがダメージ計算に使う。
 enum class PortalAttackKind { None, Normal, Spin, Grapple };
@@ -29,12 +32,17 @@ public:
     // エディターで配置した床・壁との衝突だけ補正。既存移動・触手物理は変更しない。
     void ResolveStageColliders(Vector2 previousPosition, const StageCollision::Rect* rects, int count);
     const Vector2& GetPosition() const { return position_; }
-    void SyncSamplePose(Vector2 pos, Vector2 vel, bool gripping, bool pulling, bool attached);
+    void SyncSamplePose(const ExactPlayerBattle::Snapshot& sample);
     void QueueSampleArmorPeel(int armorIndex);
     static float DamageRadius();
     int HurtFramesLeft() const { return hurtFrames_; }
-    bool HasDamageHitbox() const { return !sampleGripAttached_; }
-    bool CanTakeDamage() const { return HasDamageHitbox() && hurtFrames_ <= 0 && hp_ > 0; }
+    bool CanTakeDamage() const { return hurtFrames_ <= 0 && hp_ > 0; }
+    bool UsesTentacleDamageHitboxes() const { return damageTipCount_ > 0; }
+    std::span<const Vector2> DamageCenters() const {
+        if (UsesTentacleDamageHitboxes()) return { damageTips_.data(),damageTipCount_ };
+        return { &damageBodyCenter_,1 };
+    }
+    void DrawDamageHitboxes(bool enabled) const;
     Vector2 GetVelocity() const { return velocity_; }
     int GetSelectedAnchor() const { return selectedAnchor_; }
     bool IsGripping() const;
@@ -68,7 +76,9 @@ public:
 private:
     bool sampleGripping_ = false;
     bool samplePulling_ = false;
-    bool sampleGripAttached_ = false;
+    Vector2 damageBodyCenter_{};
+    std::array<Vector2, 2> damageTips_{};
+    std::size_t damageTipCount_ = 0;
     int maxHp_ = kMaxHp;
     int grappleMode_ = 0;
     int requestedTentacleSlot_ = 0;

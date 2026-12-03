@@ -19,9 +19,12 @@ namespace ExactPlayerBattle {
         int loosenTarget[2] = { -1,-1 }; float loosenDelta[2] = { 0.0f,0.0f };
         int yankTarget = -1; float yankGap = 0.0f;
 
+        Vector2 bodyDamageCenter = position; // 足元を基準に置いたプレイヤー画像の中心（ワールド座標）
         bool fellInPit = false;
         bool handAttached[2] = { false,false };
         HandState handState[2]{};
+        bool handTipActive[2]{};
+        Vector2 handTip[2]{};
         int releasedGrip[2] = { -1,-1 }; // ボタンを離した手の接続先
         int peeledBackground[2] = { -1,-1 };
     };
@@ -41,6 +44,7 @@ namespace ExactPlayerBattle {
     bool IsAlternate();
     void Update(const Vector2* anchors, int count);
     void Draw();
+    void DrawPlayerHitbox(Vector2 center, float radius, unsigned int color, bool tentacle = false);
     Snapshot GetSnapshot();
     // プレイヤー本体の絵に掛ける色(0xRRGGBBAA)。通常は0xFFFFFFFF。ゲームオーバーで黒くする時に使う。
     void SetPlayerTint(unsigned int color);

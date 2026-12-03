@@ -16,6 +16,7 @@ void DrawCloudStage() { if (cloudBoss) cloudBoss->Draw(); }
 bool IsCloudStageEnded() { return cloudBoss && cloudBoss->IsEnded(); }
 int CloudBossHp() { return cloudBoss ? cloudBoss->GetHp() : 0; }
 int CloudBossMaxHp() { return CloudStageSettings::kBossHpMax; }
+PortalPlayer& GetCloudPlayer() { return cloudBoss->GetPlayer(); }
 
 bool SaveCloudTuning() {
     using namespace CloudStageSettings;

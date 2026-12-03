@@ -3,6 +3,7 @@
 #include "scene_manager.h"
 #include "Camera.h"
 #include "Stage.h"
+#include "StageBattle.h"
 #include "RoundIntro.h"
 #include "Story.h"
 #include "Effect.h"
@@ -18,7 +19,7 @@ static bool Pause(void) {
 void InitPlay(void) {
     InitCamera();
     InitStage();
-    UpdateCamera(); 
+    UpdateCamera();
 
     InitPlayUi();
 }
@@ -29,14 +30,15 @@ void UpdatePlay(void) {
     if (projectActors) UpdateCamera();
     UpdateStage();
     if (!projectActors) UpdateCamera();
-    UpdatePlayUi();
+    if (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster) UpdatePlayUi();
 }
 
 void DrawPlay(void) {
 
     DrawStage();
 
-    DrawPlayUi();
+    // 雲・最終ボスは各ステージのHP表示を使う。
+    if (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster) DrawPlayUi();
 
     RoundIntro::Draw();
 }

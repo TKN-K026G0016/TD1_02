@@ -3,6 +3,7 @@
 #include "GripPathMath.h"
 
 #include "Texture.h"
+#include "PortalPlayer.h"
 
 // 雲ステージ専用の状態。更新と描画で同じメンバー変数を使う。
 namespace CloudRuntime {
@@ -98,12 +99,16 @@ namespace CloudRuntime {
 		void Update();
 		void Draw();
 		int GetHp() const { return bossHp; }
+		PortalPlayer& GetPlayer() { return playerCombat; }
 		int CurrentAttack() const { return attack; }
 		bool QueueAttackTest(int number);
 
 		// ボス撃破後、画面が真っ暗になりきったらtrue(Stage.cppが第四ステージへ移る合図)
 		bool IsEnded() const { return endT >= kEndFadeFrames; }
 	private:
+		Vector2 SunOrbPosition(int index) const;
+		void CheckPlayerDamage();
+		PortalPlayer playerCombat;
 
 		// 画像の読み込み(Resourcesフォルダに入れる。サイズは元画像のピクセル数)
 		Sprite sprBg = LoadSprite("./resources/cloud/bg.png", 1280.0f, 720.0f);
