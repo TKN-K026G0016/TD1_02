@@ -21,17 +21,17 @@ public:
 	//引き剝がしによる連鎖スイッチ
 	static constexpr bool kPeelOffShockSwitch = true;
 	//引き剝がしによる周囲のネジへのダメージ量
-	static constexpr float kPeelOffShockDamage = 0.3f;
+	static constexpr float kPeelOffShockDamage = 0.5f;
 	//引き剝がしによる衝撃の効果範囲
-	static constexpr float kPeelOffShockRadius = 250.0f;
+	static constexpr float kPeelOffShockRadius = 300.0f;
 
 
 	void SetForm(int form) { form_ = form; }
 
 
 	void Reset() {
-		for (int i = 0;i < kMaxParts;++i) { 
-			loosen_[i] = 0.0f; 
+		for (int i = 0;i < kMaxParts;++i) {
+			loosen_[i] = 0.0f;
 			hitCooldown_[i] = 0;
 			pendingChainBreak_[i] = false;
 		}
@@ -128,7 +128,7 @@ public:
 
 					//Effect
 					//for (int i = 0; i < 2; i++) {
-						CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+					CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 					//}
 					//Se
 					PlaySe(SeType::BreakPartsByWing);
@@ -166,6 +166,9 @@ public:
 				for (int i = 0; i < 3; i++) {
 					CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 				}
+
+				CreateCircleEffect(screwPosition, kPeelOffShockRadius, 0.05f, RED, TypeDrawEffect::Obj);
+
 				//Se
 				PlaySe(SeType::BreakPartsByPeelOff);
 
@@ -192,9 +195,8 @@ public:
 							loosen_[i] = Clamp01(loosen_[i] + damage);
 
 							//Effect
-							//for (int i = 0; i < 2; i++) {
-								CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
-							//}
+							CreatePieceEffect(gripPoints[gripIdx], WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+							CreateCircleEffect(gripPoints[gripIdx], kPeelOffShockRadius, 0.05f, RED, TypeDrawEffect::Obj);
 
 							// 緩み切ったら連鎖破壊を予約（閾値は 1.0f または loosenAutoPeelThreshold）
 							const float threshold = BossCombatEditor::values.loosenAutoPeelThreshold;
