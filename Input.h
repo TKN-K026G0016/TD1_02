@@ -31,7 +31,13 @@ enum class InputAction {
 	MoveDown,
 
 	Jump,
-	Attack,
+
+	TentaclePressL,
+	TentacleReleaseL,
+	TentaclePressR,
+	TentacleReleaseR,
+
+	TentacleReset,
 
 	Count,
 };

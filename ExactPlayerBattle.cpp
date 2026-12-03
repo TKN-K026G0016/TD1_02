@@ -1866,16 +1866,29 @@ namespace ExactSampleNonAlternateBattle {
 				auto DrawLRBadge = [&](int setIdx, float cx, float cy, float size, unsigned int col)
 					{
 						col = 0;
-
 						//左
 						if (setIdx == 0) {
-							
+							if (CheckInputAction(InputAction::TentaclePressL)) {
+								ExactPlayerBattle::tentacleGuideLTexture[0].animNum = 1;
+								ExactPlayerBattle::tentacleGuideLTexture[1].animNum = 1;
+							} else {
+								ExactPlayerBattle::tentacleGuideLTexture[0].animNum = 0;
+								ExactPlayerBattle::tentacleGuideLTexture[1].animNum = 0;
+							}
 
 							int index = (GetIsConnectGamePad()) ? 0 : 1;
 							DrawTextureAsObj(ExactPlayerBattle::tentacleGuideLTexture[index], Vector2{ cx, cy }, { size, size }, 0.0f, false);
 						}
 						//右
 						else {
+							if (CheckInputAction(InputAction::TentaclePressR)) {
+								ExactPlayerBattle::tentacleGuideRTexture[0].animNum = 1;
+								ExactPlayerBattle::tentacleGuideRTexture[1].animNum = 1;
+							} else {
+								ExactPlayerBattle::tentacleGuideRTexture[0].animNum = 0;
+								ExactPlayerBattle::tentacleGuideRTexture[1].animNum = 0;
+							}
+
 							int index = (GetIsConnectGamePad()) ? 0 : 1;
 							DrawTextureAsObj(ExactPlayerBattle::tentacleGuideRTexture[index], Vector2{ cx, cy }, { size, size }, 0.0f, false);
 						}
