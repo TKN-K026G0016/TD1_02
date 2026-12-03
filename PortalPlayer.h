@@ -29,8 +29,12 @@ public:
     // エディターで配置した床・壁との衝突だけ補正。既存移動・触手物理は変更しない。
     void ResolveStageColliders(Vector2 previousPosition, const StageCollision::Rect* rects, int count);
     const Vector2& GetPosition() const { return position_; }
-    void SyncSamplePose(Vector2 pos, Vector2 vel, bool gripping, bool pulling);
-    void QueueSampleArmorPeel(int armorIndex) { if (armorIndex >= 0)armorPeelRequest_ = armorIndex; }
+    void SyncSamplePose(Vector2 pos, Vector2 vel, bool gripping, bool pulling, bool attached);
+    void QueueSampleArmorPeel(int armorIndex);
+    static float DamageRadius();
+    int HurtFramesLeft() const { return hurtFrames_; }
+    bool HasDamageHitbox() const { return !sampleGripAttached_; }
+    bool CanTakeDamage() const { return HasDamageHitbox() && hurtFrames_ <= 0 && hp_ > 0; }
     Vector2 GetVelocity() const { return velocity_; }
     int GetSelectedAnchor() const { return selectedAnchor_; }
     bool IsGripping() const;
@@ -64,6 +68,7 @@ public:
 private:
     bool sampleGripping_ = false;
     bool samplePulling_ = false;
+    bool sampleGripAttached_ = false;
     int maxHp_ = kMaxHp;
     int grappleMode_ = 0;
     int requestedTentacleSlot_ = 0;
@@ -99,6 +104,7 @@ private:
     int armorPeelFrames_ = 0; // フックを引っ張っている経過フレーム（0=未接続）
     int armorPullFailFrames_ = 0; // 失敗したときの視覚フィードバック
     int armorPeelTarget_ = -1; // ボス外装の添字0..2
+    int nextArmorPeelRequest_ = -1;
     int armorPeelRequest_ = -1;
     int armorTetherSlot_ = -1;
     int hitConfirmFrames_ = 0; // 既存BOXの色と傾きでヒットを強調する

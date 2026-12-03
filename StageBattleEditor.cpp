@@ -1,3 +1,6 @@
+#include "Stage4.h"
+#include "ExactPlayerBattle.h"
+#include "CloudStage.h"
 #include "ScrewManagementEditor.h"
 #include "RenderCamera.h"
 #include "StageBattle.h"
@@ -93,6 +96,8 @@ static void DrawBossCombatPanel() {
 }
 // 旧F5/F6/F9を1つのウィンドウへ統合する。
 static bool showGameEditor = false;
+static bool pauseBattle = true;
+static bool advanceFrame = false;
 // 第2形態の軌道を数値とプレビューで同時に調整。
 static void DrawStage2TrajectoryPanel() {
     using namespace Stage2Tuning;
@@ -146,12 +151,12 @@ static void DrawStage2TrajectoryPanel() {
     ImGui::TextWrapped("%s", Stage2Tuning::status);
 }
 
-static int editorRequestedTab = 5; // F5 の初期表示はマリオメーカー風ステージ配置
+static int editorRequestedTab = 4; // 初回は攻撃調整を開く
 static bool f5Prev = false;
 static bool f6Prev = false;
 static bool f9Prev = false;
 static bool f4Prev = false;
-static char gameEditorStatus[256] = "保存ボタンで画像とボス設定をまとめて記録できます。";
+static char gameEditorStatus[512] = "";
 
 
 // すべてワールド座標(+Yが上)。UIの入力値はBossBattleSettingsで検証してから反映。
@@ -202,6 +207,36 @@ static void DrawBossBattleEditorContents() {
     if (!battleContext.liveBattleConfig.Valid()) ImGui::TextColored(ImVec4(1, 0.35f, 0.35f, 1), "Invalid setting; change it back before saving");
     ImGui::TextDisabled("保存・再読込・戦闘再開始はウィンドウ上部から行えます。");
 }
+// 各設定は読込成功時に反映する。個別ネジなど再初期化が必要な項目も同時に適用する。
+static void ReloadEditorSettings() {
+    AssetEditor::Initialize();
+    const bool parts = BossPartsEditor::Load(), peel = PeelEditor::Load();
+    const bool trajectory = Stage2Tuning::Load(Stage2FilePath().c_str());
+    const bool cloud = LoadCloudTuning(), stage4 = Stage4::LoadTuning();
+    const bool scene = MiniUnityEditor::Load(), tiles = TileMapEditor::Load();
+    const bool combat = BossCombatEditor::Load(BossCombatFilePath().c_str());
+    const bool camera = CameraBackgroundTuning::Load(CameraBGFilePath().c_str());
+    const bool render = RenderCamera::Load(), hud = GameHudEditor::Load(GameHudFilePath().c_str());
+    const bool player = PlayerTuning::Load(PlayerTuningFilePath().c_str());
+    BossBattleSettings loaded;
+    const bool boss = loaded.Load(AssetEditor::BossSettingsPath().c_str());
+    if (boss) {
+        battleContext.liveBattleConfig = loaded;
+        battleEditorDirty = false;
+        FinalTuningEditor::dirty = false;
+    }
+    battleContext.creatorRuntime.Reload();
+    advanceFrame = false;
+    ResetStageBattle(GetStageId());
+    battleContext.reloadIndicatorFrames = boss ? 120 : -120;
+    std::snprintf(gameEditorStatus, sizeof(gameEditorStatus),
+        "再読込  ボス基本 %s / 攻撃 %s / 飛行 %s / 雲 %s / ボス4 %s / 触手 %s / ネジ %s / パーツ %s / HUD %s / カメラ %s / 配置 %s",
+        boss ? "OK" : "未読込", combat ? "OK" : "未読込", trajectory ? "OK" : "未読込",
+        cloud ? "OK" : "未読込", stage4 ? "OK" : "未読込", player ? "OK" : "未読込",
+        peel ? "OK" : "未読込", parts ? "OK" : "未読込", hud ? "OK" : "未読込",
+        camera && render ? "OK" : "未読込", scene && tiles ? "OK" : "未読込");
+}
+
 // 既存のゲーム設定と画像設定を一つの画面から扱う。
 // 操作はF5:ステージ配置 / F6:画像 / F9:ボス / F8:バランス再読込。
 void StageBattleEditor::Draw() {
@@ -228,10 +263,39 @@ void StageBattleEditor::Draw() {
         if (!full) { ImGui::SetWindowPos(ImVec2(2, 2)); ImGui::SetWindowSize(ImVec2(570, editorSize.y)); }
     }
     ImGui::SameLine();
-    ImGui::TextUnformatted("F5: 開閉 / F4: 配置 / F6: 画像 / F9: 攻撃");
-    ImGui::Text("ステージ%d  ボスHP %d / %d  プレイヤーHP %d / %d",
-        int(GetStageId()), battleContext.boss.GetHp(), battleContext.boss.GetMaxHp(),
-        battleContext.arena.GetPlayer().GetHp(), battleContext.arena.GetPlayer().GetMaxHp());
+    ImGui::TextUnformatted("F5 開閉  /  F8 再読込  /  F9 攻撃タブ");
+    const StageId stage = GetStageId();
+    const bool cloud = stage == StageId::Cloud;
+    const bool form4 = stage == StageId::Form4;
+    const bool hasStageLayout = !cloud && !form4;
+    auto& player = form4 ? Stage4::GetPlayer() : battleContext.arena.GetPlayer();
+    int stageIndex = static_cast<int>(stage) - 1;
+    const char* stageNames[] = { "1 コプター", "2 飛行機", "3 雲", "4 最終ボス" };
+    ImGui::SetNextItemWidth(165.0f);
+    if (ImGui::Combo("##AdjustStage", &stageIndex, stageNames, 4)) {
+        BossPartsEditor::selectedBoss = stageIndex;
+        editorRequestedTab = 4;
+        advanceFrame = false;
+        ImGui::End();
+        ResetStageBattle(static_cast<StageId>(stageIndex + 1));
+        return;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(pauseBattle ? "再生##BattleSimulation" : "一時停止##BattleSimulation")) {
+        pauseBattle = !pauseBattle;
+        advanceFrame = false;
+    }
+    if (pauseBattle) {
+        ImGui::SameLine();
+        if (ImGui::Button("1フレーム進む")) advanceFrame = true;
+    }
+    const int bossHp = cloud ? CloudBossHp() : form4 ? Stage4::GetBossHp() : battleContext.boss.GetHp();
+    const int maxBossHp = cloud ? CloudBossMaxHp() : form4 ? Stage4::GetBossMaxHp() : battleContext.boss.GetMaxHp();
+    ImGui::Text("ボスHP %d / %d", bossHp, maxBossHp);
+    if (!cloud) {
+        ImGui::SameLine();
+        ImGui::Text("プレイヤーHP %d / %d", player.GetHp(), player.GetMaxHp());
+    }
 
     // 「まとめて保存」は画像・アニメとボス設定の両方を記録する。
     // 失敗時は失敗を明示し、保存できたと偽らない。
@@ -241,56 +305,35 @@ void StageBattleEditor::Draw() {
         const bool peelOk = PeelEditor::Save();
         const bool bossOk = battleContext.liveBattleConfig.Valid() &&
             battleContext.liveBattleConfig.Save(AssetEditor::BossSettingsPath().c_str());
+        const bool cloudOk = SaveCloudTuning();
+        const bool stage4Ok = Stage4::SaveTuning();
         const bool trajectoryOk = Stage2Tuning::Save(Stage2FilePath().c_str());
         const bool sceneOk = MiniUnityEditor::Save();
         const bool tilesOk = TileMapEditor::Save();
         const bool combatOk = BossCombatEditor::Save(BossCombatFilePath().c_str());
         const bool cameraOk = CameraBackgroundTuning::Save(CameraBGFilePath().c_str());
         const bool renderOk = RenderCamera::Save();
-        if (!renderOk) ImGui::TextUnformatted("カメラ影響設定の保存に失敗しました");
         const bool hudOk = GameHudEditor::Save(GameHudFilePath().c_str());
         const bool playerOk = PlayerTuning::Save(PlayerTuningFilePath().c_str());
         std::snprintf(gameEditorStatus, sizeof(gameEditorStatus),
-            "保存: 画像=%s / ボス=%s / 軌道=%s / シーン=%s / カメラ=%s / 攻撃=%s",
-            assetOk ? "OK" : "失敗", bossOk ? "OK" : "失敗",
-            trajectoryOk ? "OK" : "失敗", sceneOk ? "OK" : "失敗", cameraOk ? "OK" : "失敗", combatOk ? "OK" : "失敗");
-        if (!playerOk) ImGui::TextUnformatted("プレイヤー設定の保存に失敗しました");
-        if (!hudOk) ImGui::TextUnformatted("HUD設定の保存に失敗しました");
-        if (!partsOk) ImGui::TextUnformatted("ボスパーツの保存に失敗しました");
-        if (!peelOk) ImGui::TextUnformatted("ネジ設定の保存に失敗しました");
-        if (!tilesOk) ImGui::TextUnformatted("マップチップの保存に失敗しました");
+            "保存  画像 %s / ボス基本 %s / 攻撃 %s / 飛行 %s / 雲 %s / ボス4 %s / 触手 %s / ネジ %s / パーツ %s / HUD %s / カメラ %s / 配置 %s",
+            assetOk ? "OK" : "失敗", bossOk ? "OK" : "失敗", combatOk ? "OK" : "失敗",
+            trajectoryOk ? "OK" : "失敗", cloudOk ? "OK" : "失敗", stage4Ok ? "OK" : "失敗",
+            playerOk ? "OK" : "失敗", peelOk ? "OK" : "失敗", partsOk ? "OK" : "失敗",
+            hudOk ? "OK" : "失敗", cameraOk && renderOk ? "OK" : "失敗",
+            sceneOk && tilesOk ? "OK" : "失敗");
         if (bossOk) { battleEditorDirty = false; FinalTuningEditor::dirty = false; }
     }
     ImGui::SameLine();
     if (ImGui::Button("保存設定を再読込")) {
-        AssetEditor::Initialize();
-        const bool partsOk = BossPartsEditor::Load();
-        const bool peelOk = PeelEditor::Load();
-        if (!peelOk) ImGui::TextUnformatted("ネジ設定なし／読込失敗（現在の設定を維持）");
-        if (!partsOk) ImGui::TextUnformatted("ボスパーツの設定を読み込めませんでした");
-        const bool trajectoryOk = Stage2Tuning::Load(Stage2FilePath().c_str());
-        const bool sceneOk = MiniUnityEditor::Load();
-        const bool tilesOk = TileMapEditor::Load();
-        if (!tilesOk) ImGui::TextUnformatted("マップチップの読込なし／失敗（現在の配置を維持）");
-        const bool combatOk = BossCombatEditor::Load(BossCombatFilePath().c_str());
-        const bool cameraOk = CameraBackgroundTuning::Load(CameraBGFilePath().c_str());
-        RenderCamera::Load();
-        const bool hudOk = GameHudEditor::Load(GameHudFilePath().c_str());
-        (void)hudOk;
-        const bool playerOk = PlayerTuning::Load(PlayerTuningFilePath().c_str());
-        BossBattleSettings loaded;
-        const bool bossOk = loaded.Load(AssetEditor::BossSettingsPath().c_str());
-        if (bossOk) { battleContext.liveBattleConfig = loaded; ResetStageBattle(GetStageId()); }
-        if (!playerOk) std::snprintf(gameEditorStatus, sizeof(gameEditorStatus), "プレイヤー設定ファイルなし／読込失敗（現在の値を維持）");
-        std::snprintf(gameEditorStatus, sizeof(gameEditorStatus),
-            "再読込: 画像 %s / ボス %s / 軌道 %s / シーン %s / カメラ %s / 攻撃 %s", AssetEditor::status,
-            bossOk ? "OK" : "なし／失敗", trajectoryOk ? "OK" : "初期値／失敗", sceneOk ? "OK" : "なし／失敗", cameraOk ? "OK" : "なし／失敗", combatOk ? "OK" : "初期値／失敗");
+        ReloadEditorSettings();
     }
     ImGui::SameLine();
     if (ImGui::Button("戦闘をやり直す")) {
-        if (battleContext.liveBattleConfig.Valid()) ResetStageBattle(GetStageId());
+        if (!hasStageLayout || battleContext.liveBattleConfig.Valid()) { advanceFrame = false; ResetStageBattle(stage); }
     }
-    ImGui::TextWrapped("%s", gameEditorStatus);
+    if (*gameEditorStatus) ImGui::TextWrapped("%s", gameEditorStatus);
+    if (battleEditorDirty || FinalTuningEditor::dirty) ImGui::TextDisabled("ボス基本設定に未保存の変更があります。");
     if (!battleContext.liveBattleConfig.Valid())
         ImGui::TextColored(ImVec4(1, .4f, .4f, 1), "ボスの設定値が無効です。保存前に修正してください。");
     ImGui::Separator();
@@ -310,7 +353,7 @@ void StageBattleEditor::Draw() {
         const ImGuiTabItemFlags tab9 = editorRequestedTab == 9 ? ImGuiTabItemFlags_SetSelected : 0;
         // フォーカスしたいタブは一回だけ要求する（次フレームのタブ戻りを防ぐ）。
         editorRequestedTab = -1;
-        if (ImGui::BeginTabItem("HUD・ルール", nullptr, tab9)) {
+        if (!cloud && ImGui::BeginTabItem("HUD・ルール", nullptr, tab9)) {
             ImGui::BeginChild("##HudRuleEditor", ImVec2(0, 0), false);
             GameHudEditor::DrawPanel();
             ImGui::EndChild();
@@ -318,32 +361,49 @@ void StageBattleEditor::Draw() {
         }
         if (ImGui::BeginTabItem("プレイヤー", nullptr, tab7)) {
             ImGui::BeginChild("##PlayerTuningArea", ImVec2(0, 0), false);
-            // HPだけは実際のPortalPlayerとボス戦設定へ直接反映する。
-            // 最大HPと被ダメージ倍率は「まとめて保存」で永続化される。
-            if (ImGui::CollapsingHeader("HP・耐久力", ImGuiTreeNodeFlags_DefaultOpen)) {
-                int maxHp = battleContext.liveBattleConfig.playerMaxHp;
-                if (ImGui::SliderInt("最大HP##PlayerTab", &maxHp, 1, 1000)) {
-                    battleContext.liveBattleConfig.playerMaxHp = maxHp;
-                    battleContext.arena.GetPlayer().SetMaxHp(maxHp);
-                    battleEditorDirty = true;
+            if (ImGui::CollapsingHeader("触手の操作・被弾判定", ImGuiTreeNodeFlags_DefaultOpen)) {
+                auto& tuning = PlayerTuning::values;
+                int mode = tuning.holdToGrip ? 0 : 1;
+                const char* modes[] = { "長押しで接続・離して解除", "ロープ・引き寄せで飛び出す" };
+                if (ImGui::Combo("全ステージ共通の操作方式", &mode, modes, 2)) tuning.holdToGrip = mode == 0;
+                ImGui::TextDisabled("方式を切り替えると、戦闘を進めたときに接続が解除されます。");
+                const auto snapshot = ExactPlayerBattle::GetSnapshot();
+                const char* states[] = { "収納中", "伸ばし中", "GP接続中", "戻り中" };
+                ImGui::Text("左：%s   右：%s", states[static_cast<int>(snapshot.handState[0])],
+                    states[static_cast<int>(snapshot.handState[1])]);
+                if (cloud) {
+                    ImGui::TextDisabled("ステージ3の戦闘ではプレイヤーへのダメージを処理していません。");
                 }
-                int currentHp = battleContext.arena.GetPlayer().GetHp();
-                ImGui::Text("現在のHP  %d / %d", currentHp, battleContext.arena.GetPlayer().GetMaxHp());
-                if (ImGui::SliderInt("現在HP##PlayerTab", &currentHp, 0, battleContext.arena.GetPlayer().GetMaxHp())) {
-                    battleContext.arena.GetPlayer().SetCurrentHpForEditor(currentHp);
+                else {
+                    ImGui::Checkbox("ゲーム画面に被弾の円を表示", &PortalDraw::showPlayerHitbox);
+                    ImGui::SliderFloat("被弾判定の半径", &tuning.damageRadius, 1.0f, 96.0f, "%.1f px", ImGuiSliderFlags_AlwaysClamp);
+                    if (ImGui::SmallButton("半径を24pxに戻す")) tuning.damageRadius = 24.0f;
+                    if (!GameHudEditor::UsesHp()) ImGui::TextUnformatted("被弾なし（時間制）");
+                    else if (player.IsDefeated()) ImGui::TextUnformatted("被弾なし（撃破済み）");
+                    else if (!player.HasDamageHitbox()) ImGui::TextUnformatted("被弾なし（GP接続中）");
+                    else if (player.HurtFramesLeft() > 0) ImGui::Text("被弾なし（無敵 残り%dF）", player.HurtFramesLeft());
+                    else ImGui::TextUnformatted("被弾あり");
                 }
-                if (ImGui::Button("全回復##PlayerTab"))
-                    battleContext.arena.GetPlayer().SetCurrentHpForEditor(battleContext.arena.GetPlayer().GetMaxHp());
+            }
+            if (!cloud && ImGui::CollapsingHeader("HP・耐久力", ImGuiTreeNodeFlags_DefaultOpen)) {
+                int& maxHp = form4 ? Stage4::PlayerMaxHpSetting() : battleContext.liveBattleConfig.playerMaxHp;
+                if (ImGui::SliderInt("最大HP", &maxHp, 1, 1000, "%d", ImGuiSliderFlags_AlwaysClamp)) {
+                    player.SetMaxHp(maxHp);
+                    if (!form4) battleEditorDirty = true;
+                }
+                int currentHp = player.GetHp();
+                ImGui::Text("現在のHP  %d / %d", currentHp, player.GetMaxHp());
+                if (ImGui::SliderInt("現在HP", &currentHp, 0, player.GetMaxHp()))
+                    player.SetCurrentHpForEditor(currentHp);
+                if (ImGui::Button("全回復")) player.SetCurrentHpForEditor(player.GetMaxHp());
                 ImGui::SameLine();
-                if (ImGui::Button("HPを1にする##PlayerTab"))
-                    battleContext.arena.GetPlayer().SetCurrentHpForEditor(1);
-                if (ImGui::SliderInt("受けるダメージ倍率 (%)##PlayerTab", &battleContext.liveBattleConfig.incomingDamagePercent, 0, 500)) {
-                    battleEditorDirty = true;
-                }
-                ImGui::TextDisabled("現在HPはテスト用。再起動時には最大HPで開始します。");
+                if (ImGui::Button("HPを1にする")) player.SetCurrentHpForEditor(1);
+                if (hasStageLayout && ImGui::SliderInt("受けるダメージ倍率 (%)##PlayerTab",
+                    &battleContext.liveBattleConfig.incomingDamagePercent, 0, 500)) battleEditorDirty = true;
+                ImGui::TextDisabled("現在HPはテスト用。戦闘をやり直すと最大HPで開始します。");
             }
             ImGui::Separator();
-            PlayerTuning::DrawPanel();
+            PlayerTuning::DrawPanel(!cloud);
             ImGui::TextUnformatted("反映後は画面上部の『まとめて保存』を押してください。");
             ImGui::EndChild();
             ImGui::EndTabItem();
@@ -352,91 +412,102 @@ void StageBattleEditor::Draw() {
             if (ImGui::BeginTabBar("BossManagementTabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
                 if (ImGui::BeginTabItem("基本・数値", nullptr, tab0)) {
                     ImGui::BeginChild("##TuningArea", ImVec2(0, 0), false);
-                    const FinalTuningEditor::Actions action = FinalTuningEditor::DrawContents(
-                        battleContext.liveBattleConfig, battleContext.boss.GetHp(), battleContext.arena.GetPlayer().GetHp(), GetStageId() == StageId::Coaster);
-                    if (action.reset) { battleContext.liveBattleConfig = BossBattleSettings{}; FinalTuningEditor::dirty = true; }
-                    if (action.reload) {
-                        BossBattleSettings loaded;
-                        if (loaded.Load(AssetEditor::BossSettingsPath().c_str())) {
-                            battleContext.liveBattleConfig = loaded; ResetStageBattle(GetStageId());
-                            FinalTuningEditor::dirty = false;
+                    if (form4) Stage4::DrawMovementPanel();
+                    else if (cloud) DrawCloudMovementPanel();
+                    else {
+                        const FinalTuningEditor::Actions action = FinalTuningEditor::DrawContents(
+                            battleContext.liveBattleConfig, battleContext.boss.GetHp(), battleContext.arena.GetPlayer().GetHp(), GetStageId() == StageId::Coaster);
+                        if (action.reset) { battleContext.liveBattleConfig = BossBattleSettings{}; FinalTuningEditor::dirty = true; }
+                        if (action.reload) {
+                            BossBattleSettings loaded;
+                            if (loaded.Load(AssetEditor::BossSettingsPath().c_str())) {
+                                battleContext.liveBattleConfig = loaded; ResetStageBattle(GetStageId());
+                                FinalTuningEditor::dirty = false;
+                            }
                         }
-                    }
-                    if (battleContext.liveBattleConfig.Valid()) {
-                        if (action.apply || action.save || action.restart) {
-                            battleContext.boss.SetBattleSettings(battleContext.liveBattleConfig);
-                            battleContext.arena.SetBattleSettings(battleContext.liveBattleConfig);
-                            battleContext.arena.GetPlayer().SetMaxHp(battleContext.liveBattleConfig.playerMaxHp);
-                        }
-                        if (action.save) {
-                            const bool ok = battleContext.liveBattleConfig.Save(AssetEditor::BossSettingsPath().c_str());
-                            if (ok) FinalTuningEditor::dirty = false;
-                            std::snprintf(gameEditorStatus, sizeof(gameEditorStatus), "ボス設定の保存: %s", ok ? "OK" : "失敗");
-                        }
-                        if (action.restart) ResetStageBattle(GetStageId());
-                        if (action.stage1) ResetStageBattle(StageId::Copter);
-                        if (action.stage2) ResetStageBattle(StageId::Coaster);
+                        if (battleContext.liveBattleConfig.Valid()) {
+                            if (action.apply || action.save || action.restart) {
+                                battleContext.boss.SetBattleSettings(battleContext.liveBattleConfig);
+                                battleContext.arena.SetBattleSettings(battleContext.liveBattleConfig);
+                                battleContext.arena.GetPlayer().SetMaxHp(battleContext.liveBattleConfig.playerMaxHp);
+                            }
+                            if (action.save) {
+                                const bool ok = battleContext.liveBattleConfig.Save(AssetEditor::BossSettingsPath().c_str());
+                                if (ok) FinalTuningEditor::dirty = false;
+                                std::snprintf(gameEditorStatus, sizeof(gameEditorStatus), "ボス設定の保存: %s", ok ? "OK" : "失敗");
+                            }
+                            if (action.restart) ResetStageBattle(GetStageId());
+                            if (action.stage1) ResetStageBattle(StageId::Copter);
+                            if (action.stage2) ResetStageBattle(StageId::Coaster);
 
+                        }
                     }
                     ImGui::EndChild();
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("攻撃・GP", nullptr, tab4)) {
                     ImGui::BeginChild("##AllBossAttacks", ImVec2(0, 0), false);
-                    if (ImGui::CollapsingHeader("攻撃ON/OFF・開始位置・単独テスト", ImGuiTreeNodeFlags_DefaultOpen))
-                        DrawBossCombatPanel();
-                    if (GetStageId() == StageId::Coaster && ImGui::CollapsingHeader("ステージ2：飛行・軌道", ImGuiTreeNodeFlags_DefaultOpen)) {
-                        DrawStage2TrajectoryPanel();
-                        ImGui::Separator();
-                        ImGui::Checkbox("4種類のフライバイを使う", &Stage2Tuning::values.flybyVariants);
-                        ImGui::SliderFloat("画面外へ抜ける距離", &Stage2Tuning::values.flybyOutsideMargin, 20.f, 300.f, "%.0f px");
-                        ImGui::SliderFloat("上昇・S字の高度差", &Stage2Tuning::values.flybyArcHeight, 0.f, 280.f, "%.0f px");
-                        ImGui::SliderFloat("高速通過の速度倍率", &Stage2Tuning::values.flybySpeed, 0.5f, 3.f, "%.2f");
-                        const char* styles[4] = { "低空フライバイ", "高高度フライバイ", "急上昇フライバイ", "S字フライバイ" };
-                        for (int i = 0;i < 4;++i) {
-                            ImGui::PushID(800 + i);
-                            if (ImGui::Button(styles[i])) {
-                                const bool ok = GetStageId() == StageId::Coaster && battleContext.boss.TriggerFlybyForEditor(i);
-                                std::snprintf(attackTestMessage, sizeof(attackTestMessage),
-                                    ok ? "飛行テストを開始しました" : "ステージ2で、ダウンしていない時に試してください");
+                    if (form4) Stage4::DrawAttackPanel();
+                    else if (cloud) DrawCloudAttackPanel();
+                    else {
+                        if (ImGui::CollapsingHeader("攻撃ON/OFF・開始位置・単独テスト", ImGuiTreeNodeFlags_DefaultOpen))
+                            DrawBossCombatPanel();
+                        if (GetStageId() == StageId::Coaster && ImGui::CollapsingHeader("ステージ2：飛行・軌道", ImGuiTreeNodeFlags_DefaultOpen)) {
+                            DrawStage2TrajectoryPanel();
+                            ImGui::Separator();
+                            ImGui::Checkbox("4種類のフライバイを使う", &Stage2Tuning::values.flybyVariants);
+                            ImGui::SliderFloat("画面外へ抜ける距離", &Stage2Tuning::values.flybyOutsideMargin, 20.f, 300.f, "%.0f px");
+                            ImGui::SliderFloat("上昇・S字の高度差", &Stage2Tuning::values.flybyArcHeight, 0.f, 280.f, "%.0f px");
+                            ImGui::SliderFloat("高速通過の速度倍率", &Stage2Tuning::values.flybySpeed, 0.5f, 3.f, "%.2f");
+                            const char* styles[4] = { "低空フライバイ", "高高度フライバイ", "急上昇フライバイ", "S字フライバイ" };
+                            for (int i = 0;i < 4;++i) {
+                                ImGui::PushID(800 + i);
+                                if (ImGui::Button(styles[i])) {
+                                    const bool ok = GetStageId() == StageId::Coaster && battleContext.boss.TriggerFlybyForEditor(i);
+                                    std::snprintf(attackTestMessage, sizeof(attackTestMessage),
+                                        ok ? "飛行テストを開始しました" : "ステージ2で、ダウンしていない時に試してください");
+                                }
+                                if (i != 3) ImGui::SameLine();
+                                ImGui::PopID();
                             }
-                            if (i != 3) ImGui::SameLine();
-                            ImGui::PopID();
+                            Stage2Tuning::ClampValues(Stage2Tuning::values);
                         }
-                        Stage2Tuning::ClampValues(Stage2Tuning::values);
-                    }
-                    if (GetStageId() == StageId::Coaster && ImGui::CollapsingHeader("背景GP：流れ・配置", ImGuiTreeNodeFlags_DefaultOpen)) {
-                        auto& v = Stage2Tuning::values;
-                        ImGui::SliderInt("ステージ2：流れるGP数", &v.gpCount, 0, 20);
-                        ImGui::SliderFloat("GPの流速", &v.gpScrollSpeed, 0.0f, 6.0f);
-                        ImGui::SliderFloat("GPの間隔", &v.gpSpacing, 260.0f, 1000.0f);
-                        ImGui::DragFloat("GP開始X", &v.gpStartX, 1.0f, 0.0f, 1280.0f);
-                        ImGui::DragFloat("GP 1 高さY", &v.gpLeftY, 1.0f, 50.0f, 650.0f);
-                        ImGui::DragFloat("GP 2 高さY", &v.gpRightY, 1.0f, 50.0f, 650.0f);
+                        if (GetStageId() == StageId::Coaster && ImGui::CollapsingHeader("背景GP：流れ・配置", ImGuiTreeNodeFlags_DefaultOpen)) {
+                            auto& v = Stage2Tuning::values;
+                            ImGui::SliderInt("ステージ2：流れるGP数", &v.gpCount, 0, 20);
+                            ImGui::SliderFloat("GPの流速", &v.gpScrollSpeed, 0.0f, 6.0f);
+                            ImGui::SliderFloat("GPの間隔", &v.gpSpacing, 260.0f, 1000.0f);
+                            ImGui::DragFloat("GP開始X", &v.gpStartX, 1.0f, 0.0f, 1280.0f);
+                            ImGui::DragFloat("GP 1 高さY", &v.gpLeftY, 1.0f, 50.0f, 650.0f);
+                            ImGui::DragFloat("GP 2 高さY", &v.gpRightY, 1.0f, 50.0f, 650.0f);
 
-                        Stage2Tuning::ClampValues(v);
-                    }
-                    if (ImGui::CollapsingHeader("詳細（出現位置・背景GP・コア・HPテスト）")) {
-                        DrawBossBattleEditorContents();
+                            Stage2Tuning::ClampValues(v);
+                        }
+                        if (ImGui::CollapsingHeader("詳細（出現位置・背景GP・コア・HPテスト）")) {
+                            DrawBossBattleEditorContents();
+                        }
                     }
                     ImGui::EndChild();
                     ImGui::EndTabItem();
                 }
-                if (ImGui::BeginTabItem("パーツ", nullptr, tab8)) {
+                if (!cloud && ImGui::BeginTabItem("パーツ", nullptr, tab8)) {
                     ImGui::BeginChild("##BossPartsArea", ImVec2(0, 0), false);
                     BossPartsEditor::DrawPanel();
                     ImGui::EndChild();
                     ImGui::EndTabItem();
                 }
-                if (ImGui::BeginTabItem("ネジ管理")) {
+                if (!cloud && ImGui::BeginTabItem("ネジ管理")) {
                     ImGui::BeginChild("##ScrewManagement", ImVec2(0, 0), false);
-                    float loosen = 0.f;battleContext.arena.MostLooseScrew(&loosen);
-                    const int repair = battleContext.boss.IsRepairingScrew() ? battleContext.boss.RepairScrewIndex() : -1;
-                    if (ScrewManagementEditor::Draw(GetStageId() == StageId::Coaster ? 1 : 0, &battleContext.liveBattleConfig, nullptr, loosen, repair)) {
-                        if (battleContext.liveBattleConfig.Valid()) {
-                            battleContext.boss.SetBattleSettings(battleContext.liveBattleConfig);
-                            battleContext.arena.SetBattleSettings(battleContext.liveBattleConfig);
-                            battleEditorDirty = true;
+                    if (form4) Stage4::DrawScrewPanel();
+                    else {
+                        float loosen = 0.f;battleContext.arena.MostLooseScrew(&loosen);
+                        const int repair = battleContext.boss.IsRepairingScrew() ? battleContext.boss.RepairScrewIndex() : -1;
+                        if (ScrewManagementEditor::Draw(GetStageId() == StageId::Coaster ? 1 : 0, &battleContext.liveBattleConfig, nullptr, loosen, repair)) {
+                            if (battleContext.liveBattleConfig.Valid()) {
+                                battleContext.boss.SetBattleSettings(battleContext.liveBattleConfig);
+                                battleContext.arena.SetBattleSettings(battleContext.liveBattleConfig);
+                                battleEditorDirty = true;
+                            }
                         }
                     }
                     ImGui::EndChild();ImGui::EndTabItem();
@@ -453,7 +524,7 @@ void StageBattleEditor::Draw() {
             ImGui::EndTabItem();
         }
         // カメラ編集は探しやすいよう上部の独立タブにまとめる。
-        if (ImGui::BeginTabItem("ステージ配置", nullptr, tab5)) {
+        if (hasStageLayout && ImGui::BeginTabItem("ステージ配置", nullptr, tab5)) {
             ImGui::BeginChild("##MiniUnitySceneArea", ImVec2(0, 0), false);
             if (ImGui::SmallButton("マップチップを開く")) {
                 MiniUnityEditor::paintTool = MiniUnityEditor::PaintTool::Tile;
@@ -482,14 +553,16 @@ void StageBattleEditor::Draw() {
             ImGui::TextWrapped("軌道: %s", Stage2FilePath().c_str());
             ImGui::TextWrapped("直近の読み込み: %s", AssetEditor::status);
             ImGui::Separator();
-            ImGui::Checkbox("画面上のデバッグ文字を表示", &battleContext.showDebugOverlay);
-            ImGui::Checkbox("ステージ表示", &battleContext.creatorRuntime.showStage);
-            ImGui::Checkbox("当たり判定表示", &battleContext.creatorRuntime.showCollision);
-            ImGui::Checkbox("UI表示", &battleContext.creatorRuntime.showCreatorUI);
-            ImGui::Checkbox("エフェクト表示", &battleContext.creatorRuntime.showEffects);
-            ImGui::Checkbox("アニメ確認", &battleContext.creatorRuntime.showAnimation);
-            ImGui::Checkbox("ギミック表示", &battleContext.creatorRuntime.showGimmicks);
-            if (ImGui::Button("ステージデータを再読込")) battleContext.creatorRuntime.Reload();
+            if (hasStageLayout) {
+                ImGui::Checkbox("画面上のデバッグ文字を表示", &battleContext.showDebugOverlay);
+                ImGui::Checkbox("ステージ表示", &battleContext.creatorRuntime.showStage);
+                ImGui::Checkbox("当たり判定表示", &battleContext.creatorRuntime.showCollision);
+                ImGui::Checkbox("UI表示", &battleContext.creatorRuntime.showCreatorUI);
+                ImGui::Checkbox("エフェクト表示", &battleContext.creatorRuntime.showEffects);
+                ImGui::Checkbox("アニメ確認", &battleContext.creatorRuntime.showAnimation);
+                ImGui::Checkbox("ギミック表示", &battleContext.creatorRuntime.showGimmicks);
+                if (ImGui::Button("ステージデータを再読込")) battleContext.creatorRuntime.Reload();
+            }
             ImGui::TextUnformatted("※ F8はボス設定とステージデータを再読込します。");
             ImGui::EndTabItem();
         }
@@ -504,11 +577,14 @@ void StageBattleEditor::Draw() {
 void StageBattleEditor::Draw() {}
 #endif
 
-bool StageBattleEditor::IsOpen() {
+bool StageBattleEditor::CanAdvanceBattle() {
 #ifdef USE_IMGUI
-    return showGameEditor;
+    if (!showGameEditor || !pauseBattle) { advanceFrame = false; return true; }
+    const bool advance = advanceFrame;
+    advanceFrame = false;
+    return advance;
 #else
-    return false;
+    return true;
 #endif
 }
 
@@ -517,7 +593,7 @@ void StageBattle::UpdateShortcuts(const char* liveKeys) {
     // キー押しっぱなしによる連続リロードを防ぐためエッジ判定。
 #ifdef USE_IMGUI
     const bool f4Now = liveKeys[DIK_F4] != 0;
-    if (f4Now && !f4Prev) { showGameEditor = true; editorRequestedTab = 5; }
+    if (f4Now && !f4Prev && (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster)) { showGameEditor = true; editorRequestedTab = 5; }
     f4Prev = f4Now;
     const bool f5Now = liveKeys[DIK_F5] != 0;
     if (f5Now && !f5Prev) { showGameEditor = !showGameEditor; }
@@ -528,5 +604,8 @@ void StageBattle::UpdateShortcuts(const char* liveKeys) {
     const bool f9Now = liveKeys[DIK_F9] != 0;
     if (f9Now && !f9Prev) { showGameEditor = true; editorRequestedTab = 4; }
     f9Prev = f9Now;
+    const bool f8Now = liveKeys[DIK_F8] != 0;
+    if (f8Now && !battleContext.f8Prev) ReloadEditorSettings();
+    battleContext.f8Prev = f8Now;
 #endif
 }

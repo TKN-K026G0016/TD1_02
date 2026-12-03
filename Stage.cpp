@@ -37,6 +37,7 @@ StageId GetStageId() { return currentStage; }
 
 void ResetStageBattle(StageId stage) {
     const StageId prevStage = currentStage;   // 第三→第四の初回遷移だけ演出を入れる(リトライでは流さない)
+    if (prevStage == StageId::Form4) TriggerFinishRushScreenEffect(false);
     currentStage = stage;
     bossEnterIntroPending = false;
     bossEnterT = 0;
@@ -61,7 +62,8 @@ void ResetStageBattle(StageId stage) {
         RoundIntro::Stop();
         // 第二ボス後だけ: 目玉を追う演出 → 終わると雲ステージ本来の登場(BossCloud側のROUND演出)へ
         if (Story::ConsumeBoss3PreRequest()) Story::StartBoss3Pre(nullptr);
-    } else if (stage == StageId::Copter && Story::ConsumeBoss1PreRequest()) {
+    }
+    else if (stage == StageId::Copter && Story::ConsumeBoss1PreRequest()) {
         // OP直後だけ: 第一ボス前の会話 → 白フェード → ROUND演出 → 戦闘
         auto& bc = StageBattleInternal::battleContext;
         RoundIntro::Stop();
@@ -71,17 +73,20 @@ void ResetStageBattle(StageId stage) {
         landPos.x = kBoss1LandX;
         Story::SetActors(landPos, bc.boss.GetPosition());
         Story::StartBoss1Pre([] { RoundIntro::Start(0); });
-    } else if (stage == StageId::Coaster && Story::ConsumeBoss2PreRequest()) {
+    }
+    else if (stage == StageId::Coaster && Story::ConsumeBoss2PreRequest()) {
         // 第一ボス後のトランジション明け: 着地 → 黒丸が飛行機を乗っ取る → ボス入場でROUND2
         auto& bc = StageBattleInternal::battleContext;
         RoundIntro::Stop();
         Story::SetActors(bc.arena.GetPlayerPosition(), bc.boss.GetPosition());
         Story::StartBoss2Pre([] { bossEnterIntroPending = true; });
-    } else if (stage == StageId::Form4 && prevStage == StageId::Cloud) {
+    }
+    else if (stage == StageId::Form4 && prevStage == StageId::Cloud) {
         // 天空の城に到着 → 古代兵器 → 黒フェード。黒が明けてからROUND演出
         RoundIntro::Stop();
         Story::StartBoss4Pre([] { RoundIntro::Start(3); });
-    } else {
+    }
+    else {
         RoundIntro::Start(static_cast<int>(stage) - 1);
     }
 }

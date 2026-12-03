@@ -49,5 +49,5 @@ namespace StageBattleInternal {
 
 namespace StageBattleEditor {
     void Draw();
-    bool IsOpen();
+    bool CanAdvanceBattle();
 }

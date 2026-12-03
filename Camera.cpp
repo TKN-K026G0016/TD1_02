@@ -94,11 +94,14 @@ void UpdateCamera(void) {
     // カメラ設定：従来の固定モードを初期値として維持。
     if (largeArenaCamera) {
         const auto& cfg = CameraBackgroundTuning::Current();
-        camera.zoom += ((std::max)(1.0f, cfg.zoom) - camera.zoom) * 0.15f;
+        const float baseZoom = (std::max)(1.0f, cfg.zoom);
+        const float zoom = camera.bossMashCamera ? (std::max)(1.28f, baseZoom) : baseZoom;
+        camera.zoom += (zoom - camera.zoom) * 0.15f;
         const float hx = 640.0f / camera.zoom, hy = 360.0f / camera.zoom;
-        const float x = (std::max)(hx, (std::min)(2500.0f - hx, largeTarget.x));
-        const float y = (std::max)(hy, (std::min)(1080.0f - hy, largeTarget.y));
-        const float ease = cfg.followEase;
+        const Vector2 focus = camera.bossMashCamera ? camera.mashFocus : largeTarget;
+        const float x = (std::max)(hx, (std::min)(2500.0f - hx, focus.x));
+        const float y = (std::max)(hy, (std::min)(1080.0f - hy, focus.y));
+        const float ease = camera.bossMashCamera ? 0.12f : cfg.followEase;
         camera.pos.x = (std::max)(hx, (std::min)(2500.0f - hx, camera.pos.x + (x - camera.pos.x) * ease));
         camera.pos.y = (std::max)(hy, (std::min)(1080.0f - hy, camera.pos.y + (y - camera.pos.y) * ease));
         CameraBackgroundTuning::cameraX = camera.pos.x; CameraBackgroundTuning::cameraY = camera.pos.y;

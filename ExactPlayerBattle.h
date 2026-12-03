@@ -6,11 +6,13 @@ namespace ExactPlayerBattle {
     void SetBoss(Boss* boss);
     void SetIsFinishRush(bool enabled);
     void SetFinishRushTarget(Vector2 targetPos);
+    void SetFinishRushHitCallback(void (*onHit)());
     Vector2 GetFinishRushTarget();
     void RequestReleaseAllGrips();
 
     //真ん中に穴をあける処理
     void SetCenterPit(bool enabled, float halfWidth = 140.0f);
+    enum class HandState { Stored, Reaching, Attached, Retracting };
     struct Snapshot {
         Vector2 position = { 420,128 }; Vector2 velocity = {}; bool gripping = false; bool pulling = false; int gripIndex = -1; int peeledStake = -1;
         int handGripIndex[2] = { -1,-1 }; bool handPulling[2] = { false,false };
@@ -18,6 +20,10 @@ namespace ExactPlayerBattle {
         int yankTarget = -1; float yankGap = 0.0f;
 
         bool fellInPit = false;
+        bool handAttached[2] = { false,false };
+        HandState handState[2]{};
+        int releasedGrip[2] = { -1,-1 }; // ボタンを離した手の接続先
+        int peeledBackground[2] = { -1,-1 };
     };
     void SetBossAnchorStart(int index);
     void SetGripPriorityTarget(int index);
@@ -30,6 +36,7 @@ namespace ExactPlayerBattle {
     void SetStartX(float x);
     float GetStartX();
     void SetLargeArena(bool enabled);
+    void SetHoldToGrip(bool enabled);
     void SetAlternate(bool alternate);
     bool IsAlternate();
     void Update(const Vector2* anchors, int count);

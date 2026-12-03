@@ -97,6 +97,10 @@ namespace CloudRuntime {
 		CloudBoss();
 		void Update();
 		void Draw();
+		int GetHp() const { return bossHp; }
+		int CurrentAttack() const { return attack; }
+		bool QueueAttackTest(int number);
+
 		// ボス撃破後、画面が真っ暗になりきったらtrue(Stage.cppが第四ステージへ移る合図)
 		bool IsEnded() const { return endT >= kEndFadeFrames; }
 	private:
@@ -256,6 +260,6 @@ namespace CloudRuntime {
 
 
 		float stretchSX = 1, stretchSY = 1;
-		bool showCloudEditor = false;
+		int attackTest = 0;
 	};
 }

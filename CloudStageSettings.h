@@ -1,5 +1,6 @@
 #pragma once
 #include <Novice.h>
+#include <array>
 // ステージ3の調整値。雲ステージが使う画面座標系は変えない。
 namespace CloudStageSettings {
 
@@ -9,7 +10,7 @@ namespace CloudStageSettings {
 	inline const float kCenterX = 640.0f;     // 中心のx
 	inline const float kStartY = 800.0f;      // 登り始めの高さ(画面下の外)
 	inline const float kGoalY = 100.0f;       // 登りきったときの高さ(上の方)
-	inline const float kClimbSpeed = 3.0f;    // 登る速さの最大(1フレームあたり)
+	inline float kClimbSpeed = 3.0f;    // 登る速さの最大(1フレームあたり)
 	inline const float kRadiusX = 300.0f;     // 登っている間の横の回転半径
 	inline const float kRadiusY = 40.0f;      // 登っている間の奥行きによる縦のゆれ
 	inline const float kPeriod = 120.0f;      // 登っている間の1周のフレーム数
@@ -22,8 +23,9 @@ namespace CloudStageSettings {
 	inline const float kBlendZone = 100.0f;   // ゴールの何px手前から横揺れに切り替え始めるか
 	inline const float kSlowRate = 0.03f;     // ゴール手前の減速の強さ
 
+	inline std::array<bool, 5> attackEnabled = { { true,true,true,true,true } };
 	// 攻撃の設定
-	inline const float kWaterMax = 150.0f;    // 水が溜まる高さ(画面の下から。小さいほど低い)
+	inline float kWaterMax = 150.0f;    // 水が溜まる高さ(画面の下から。小さいほど低い)
 
 	// 雲のボス戦用の設定
 	inline constexpr int kPlayerMaxHp = 100;
