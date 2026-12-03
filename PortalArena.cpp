@@ -10,6 +10,7 @@
 
 #include "PortalArena.h"
 #include "ExactPlayerBattle.h"
+#include "PlayerTuning.h"
 #include "MiniUnityEditor.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
@@ -33,6 +34,7 @@ void PortalArena::Initialize() {
     // ExactPlayerBattleの床上初期位置
     player_.Initialize({ 420.0f,128.0f });
     ExactPlayerBattle::Reset();
+    ExactPlayerBattle::SetHoldToGrip(PlayerTuning::values.holdToGrip);
     coasterStage_ = false;
     form4_ = false;
     armorTension_.SetForm(0);
@@ -41,7 +43,7 @@ void PortalArena::Initialize() {
         customEnabled_[i] = false;
         customPoints_[i] = {};
     }
-    frame_ = 0;lastFailedYankFrame_ = -1000;
+    frame_ = 0;
     for (int i = 0; i < kMaxAnchors; ++i) movingGpRespawnAt_[i] = 0;
     stage2_.Reset();armorTension_.Reset();connected_ = false;mashPulse_ = false;
     for (int i = 0;i < BossBattleSettings::kArmorHooks;++i) { armorPointEnabled_[i] = false;armorPoints_[i] = {}; }
@@ -139,38 +141,38 @@ bool PortalArena::Update() {
         if (coasterStage_ && bossOutsideScreen_) {
             ExactPlayerBattle::RequestReleaseBossGrips();
         }
+        const bool holdToGrip = PlayerTuning::values.holdToGrip;
+        if (!GetIsFinishRush()) ExactPlayerBattle::SetHoldToGrip(holdToGrip);
         ExactPlayerBattle::Update(points, totalCount);
         const auto snap = ExactPlayerBattle::GetSnapshot();
         if (snap.fellInPit) {
             // プレイヤーにダメージを与える処理
         }
 
-        // 第2ステージの背景GPが触手で引き抜かれたら、
-        // PortalArena側の描画・照準も消す。ボスのネジは対象外。
-        if (coasterStage_ && snap.peeledStake >= 0 && snap.peeledStake < anchorCount &&
-            snap.peeledStake < kMaxAnchors) {
-            movingGpRespawnAt_[snap.peeledStake] = frame_ + 600;
+        // スクロールGPとボス4の背景GPは、触手で外れてから600F後に戻る。
+        if (coasterStage_ || form4_) {
+            const int legacyGrip = snap.peeledStake;
+            if (!holdToGrip && legacyGrip >= 0 && legacyGrip < anchorCount)
+                movingGpRespawnAt_[legacyGrip] = frame_ + 600;
+            for (int index : snap.peeledBackground) {
+                if (index >= 0 && index < anchorCount) movingGpRespawnAt_[index] = frame_ + 600;
+            }
         }
-        player_.SyncSamplePose(snap.position, snap.velocity, snap.gripping, snap.pulling);
-        // ネジは「命中時に距離で緩ませ100%」または
-        // 「ボスGP＋背景GPを引っ張る」いずれかで外せる。
-        // プレイヤーの2本触手の物理・巻き取り計算は変更しない。
-        const int part = armorTension_.Update(snap, fixedCount,
-            PeelEditor::kTargetCount,
-            points, totalCount);
-        // 本体(0)と目(最終番号)は移動用GP。張力が足りても破壊要求しない。
-        if (part > 0 && part != 9 && ScrewExists(part)) {
-            // スコア用: 引きはがし(引っ張りイベントあり)か、緩ませ100%かを記録する。
-            ScoreSystem::NotePeelKind(snap.yankTarget >= fixedCount);
-            player_.QueueSampleArmorPeel(part);
+
+        player_.SyncSamplePose(snap.position, snap.velocity, snap.gripping, snap.pulling,
+            snap.handAttached[0] || snap.handAttached[1]);
+        if (holdToGrip) {
+            int peeled[2]{};
+            const int count = armorTension_.UpdateWhileHeld(snap, fixedCount, points, totalCount, peeled);
+            if (count > 0) ScoreSystem::NotePeelKind(false);
+            for (int i = 0; i < count; ++i) player_.QueueSampleArmorPeel(peeled[i]);
         }
-        // 実際に引っ張るイベントが発生したときだけ失敗判定する。
-        // 緩ませだけで外れた場合に失敗扱いしない。
-        if (BossCombatEditor::values.twoGripPeelEnabled &&
-            snap.yankTarget >= fixedCount && part < 0 &&
-            BossCombatEditor::values.failedYankDamage>0 && frame_ - lastFailedYankFrame_ >= 40) {
-            player_.TakeDamage(BossCombatEditor::values.failedYankDamage, player_.GetPosition());
-            lastFailedYankFrame_ = frame_;
+        else {
+            const int part = armorTension_.Update(snap, fixedCount, PeelEditor::kTargetCount, points, totalCount);
+            if (part > 0 && part != 9 && ScrewExists(part)) {
+                ScoreSystem::NotePeelKind(snap.yankTarget >= fixedCount);
+                player_.QueueSampleArmorPeel(part);
+            }
         }
     }
     ++frame_;
@@ -210,5 +212,5 @@ void PortalArena::UpdateStage2(Vector2 bossPosition, int bossHp, int bossMaxHp, 
         player_.IsGripping() || player_.HasWireMomentum(), specialMode, specialFrame);
 }
 int PortalArena::Stage2HitPlayer(Vector2 player, Vector2* source) {
-    return coasterStage_ ? stage2_.CheckHit(player, 24.0f, source) : 0;
+    return coasterStage_ ? stage2_.CheckHit(player, PortalPlayer::DamageRadius(), source) : 0;
 }

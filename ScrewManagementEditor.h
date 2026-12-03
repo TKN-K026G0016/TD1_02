@@ -49,7 +49,7 @@ namespace ScrewManagementEditor {
         int choice = id - 1;if (ImGui::Combo("編集するネジ", &choice, names, n))id = choice + 1;
         auto& screw = profile.screws[id - 1];
         ImGui::Checkbox("このネジを使用", &screw.enabled);
-        ImGui::DragFloat("耐久・張力倍率", &screw.resistance, .05f, .1f, 10.f, "%.2f");
+        ImGui::DragFloat("耐久倍率", &screw.resistance, .05f, .1f, 10.f, "%.2f");
         const Vector2 before = Position(form, id, cfg, offsets);
         if (id <= PeelEditor::BaseCount(form) && ImGui::Checkbox(form == 3 ? "初期位置を上書き" : "このステージ専用の座標を使う", &screw.customPosition) && screw.customPosition) {
             screw.x = before.x;screw.y = before.y;
@@ -113,25 +113,8 @@ namespace ScrewManagementEditor {
             ImGui::SliderFloat("照準角の許容値", &v.bossGripAimCos, -.5f, .9f, "%.2f");
             ImGui::SliderFloat("ボスGPの優先度", &v.bossGripPriorityBonus, 0.f, 250.f);
         }
-        if (ImGui::CollapsingHeader("緩み設定", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::SliderFloat("近距離ヒットの緩み度", &v.hitMinLoosen, 0.f, 1.f);
-            ImGui::SliderFloat("遠距離ヒットの緩み度", &v.hitMaxLoosen, v.hitMinLoosen, 1.f);
-            ImGui::SliderFloat("最短判定距離(px)", &v.hitMinDistance, 0.f, 1200.f);
-            ImGui::SliderFloat("最大判定距離(px)", &v.hitMaxDistance, v.hitMinDistance + 1.f, 3000.f);
-            ImGui::SliderInt("再ヒット待機(F)", &v.hitCooldownFrames, 0, 600);
-            if (ImGui::Button("緩ませ設定を初期値に戻す")) {
-                BossCombatEditor::Settings d;v.hitMinLoosen = d.hitMinLoosen;v.hitMaxLoosen = d.hitMaxLoosen;
-                v.hitMinDistance = d.hitMinDistance;v.hitMaxDistance = d.hitMaxDistance;v.hitCooldownFrames = d.hitCooldownFrames;
-            }
-        }
-        if (ImGui::CollapsingHeader("引き剥がし条件", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::Checkbox("緩ませだけでネジを外す", &v.loosenAutoPeelEnabled);
-            if (v.loosenAutoPeelEnabled)ImGui::SliderFloat("自動で外れる緩み割合", &v.loosenAutoPeelThreshold, .1f, 1.f, "%.2f");
-            ImGui::Checkbox("背景GP＋ボスGPの2本引き剥がし", &v.twoGripPeelEnabled);
-            ImGui::SliderFloat("緩ませ前の必要張力", &v.requiredTensionFull, 30.f, 1500.f);
-            ImGui::SliderFloat("緩ませ100%%時の必要張力", &v.requiredTensionLoose, 10.f, v.requiredTensionFull);
-            ImGui::SliderInt("引き剥がし失敗時のダメージ", &v.failedYankDamage, 0, 50);
-        }
+        ImGui::TextWrapped("GPを巻き続けると緩み度が上がります。100%%でボタンを離すと外れます。");
+        ImGui::TextDisabled("基準の緩み時間は「プレイヤー」タブで、ネジごとの違いは耐久倍率で調整できます。");
         if (ImGui::CollapsingHeader("巻き直し", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::Checkbox("巻き直しを有効", &v.repairEnabled);
             ImGui::SliderFloat("開始緩み割合", &v.repairThreshold, .05f, 1.f, "%.2f");
@@ -163,7 +146,7 @@ namespace ScrewManagementEditor {
         bool changed = false;
         if (ImGui::BeginTabBar("ScrewManagementTabs")) {
             if (ImGui::BeginTabItem("基本・位置")) { changed = DrawBasic(form, cfg, offsets);ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem("緩み・張力・修復")) { DrawMechanics();ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem("緩み・修復")) { DrawMechanics();ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem("パーツ連動")) { DrawLinks(form);ImGui::EndTabItem(); }
             ImGui::EndTabBar();
         }

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cstring>
 #include <cstddef>
+#include <cmath>
+#include <iterator>
 #ifdef USE_IMGUI
 #include <imgui.h>
 #endif
@@ -18,8 +20,12 @@ namespace PlayerTuning {
         float gripReachSpeed = 45.0f;
         float gripPullSpeed = 22.0f;
         float gripLaunchSpeed = 26.0f;
+        int gripLoosenFrames = 90;
+        float damageRadius = 24.0f;
+        bool holdToGrip = true;
     };
     inline Settings values{};
+    inline float LoosenPerFrame() { return 1.0f / static_cast<float>(values.gripLoosenFrames); }
     inline void Clamp() {
         values.moveSpeed = (std::clamp)(values.moveSpeed, 0.0f, 30.0f);
         values.gravity = (std::clamp)(values.gravity, 0.0f, 3.0f);
@@ -30,14 +36,17 @@ namespace PlayerTuning {
         values.gripReachSpeed = (std::clamp)(values.gripReachSpeed, 1.0f, 120.0f);
         values.gripPullSpeed = (std::clamp)(values.gripPullSpeed, 1.0f, 80.0f);
         values.gripLaunchSpeed = (std::clamp)(values.gripLaunchSpeed, 1.0f, 80.0f);
+        values.gripLoosenFrames = (std::clamp)(values.gripLoosenFrames, 15, 600);
+        values.damageRadius = (std::clamp)(values.damageRadius, 1.0f, 96.0f);
     }
     inline bool Save(const char* file) {
         Clamp();
         FILE* fp = nullptr;
         if (fopen_s(&fp, file, "w") != 0 || fp == nullptr) return false;
-        const int n = fprintf(fp, "PLAYER_TUNING_V1\n%.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n",
+        const int n = fprintf(fp, "PLAYER_TUNING_V3\n%.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %d %.6f %d\n",
             values.moveSpeed, values.gravity, values.maxFallSpeed, values.jumpPower,
-            values.jumpCut, values.lockRange, values.gripReachSpeed, values.gripPullSpeed, values.gripLaunchSpeed);
+            values.jumpCut, values.lockRange, values.gripReachSpeed, values.gripPullSpeed, values.gripLaunchSpeed,
+            values.gripLoosenFrames, values.damageRadius, static_cast<int>(values.holdToGrip));
         const int closed = fclose(fp);
         return n > 0 && closed == 0;
     }
@@ -46,18 +55,29 @@ namespace PlayerTuning {
         if (fopen_s(&fp, file, "r") != 0 || fp == nullptr) return false;
         char magic[32]{};
         Settings temp{};
-        const bool ok = fscanf_s(fp, "%31s", magic, (unsigned)sizeof(magic)) == 1 &&
-            strcmp(magic, "PLAYER_TUNING_V1") == 0 &&
+        const bool header = fscanf_s(fp, "%31s", magic, (unsigned)sizeof(magic)) == 1;
+        const bool version3 = header && strcmp(magic, "PLAYER_TUNING_V3") == 0;
+        const bool version2 = header && strcmp(magic, "PLAYER_TUNING_V2") == 0;
+        int mode = 1;
+        const bool ok = header && (version3 || version2 || strcmp(magic, "PLAYER_TUNING_V1") == 0) &&
             fscanf_s(fp, "%f %f %f %f %f %f %f %f %f", &temp.moveSpeed,
                 &temp.gravity, &temp.maxFallSpeed, &temp.jumpPower, &temp.jumpCut,
                 &temp.lockRange, &temp.gripReachSpeed, &temp.gripPullSpeed,
-                &temp.gripLaunchSpeed) == 9;
+                &temp.gripLaunchSpeed) == 9 &&
+            (!(version2 || version3) || fscanf_s(fp, "%d", &temp.gripLoosenFrames) == 1) &&
+            (!version3 || (fscanf_s(fp, "%f %d", &temp.damageRadius, &mode) == 2 && (mode == 0 || mode == 1)));
         fclose(fp);
-        if (ok) { values = temp; Clamp(); }
-        return ok;
+        const float numbers[] = { temp.moveSpeed, temp.gravity, temp.maxFallSpeed, temp.jumpPower, temp.jumpCut,
+            temp.lockRange, temp.gripReachSpeed, temp.gripPullSpeed, temp.gripLaunchSpeed, temp.damageRadius };
+        if (!ok || !std::all_of(std::begin(numbers), std::end(numbers), [](float v) { return std::isfinite(v); }))
+            return false;
+        temp.holdToGrip = mode != 0;
+        values = temp;
+        Clamp();
+        return true;
     }
 #ifdef USE_IMGUI
-    inline void DrawPanel() {
+    inline void DrawPanel(bool supportsDamage) {
         ImGui::TextUnformatted("変更した数値はその場で反映されます。初期値は元のサンプルと同じです。");
         if (ImGui::CollapsingHeader("移動・ジャンプ", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::SliderFloat("左右移動速度", &values.moveSpeed, 0.0f, 30.0f, "%.1f px/f");
@@ -70,12 +90,13 @@ namespace PlayerTuning {
             ImGui::SliderFloat("GPの自動照準距離", &values.lockRange, 50.0f, 1000.0f, "%.0f px");
             ImGui::SliderFloat("触手を伸ばす速さ", &values.gripReachSpeed, 1.0f, 120.0f, "%.1f px/f");
             ImGui::SliderFloat("巻き取り速度", &values.gripPullSpeed, 1.0f, 80.0f, "%.1f px/f");
-            ImGui::SliderFloat("離脱時の飛び出し速度", &values.gripLaunchSpeed, 1.0f, 80.0f, "%.1f px/f");
+            if (values.holdToGrip) ImGui::SliderInt("GPが100%緩むまで (F)", &values.gripLoosenFrames, 15, 600);
+            else ImGui::SliderFloat("離脱時の飛び出し速度", &values.gripLaunchSpeed, 1.0f, 80.0f, "%.1f px/f");
         }
         Clamp();
         if (ImGui::Button("プレイヤー設定を初期値に戻す")) values = Settings{};
         ImGui::TextDisabled("画像・描画倍率は『画像・アニメ』タブで編集してください。");
-        ImGui::TextDisabled("当たり判定は変更しません。HPはこのタブの『HP・耐久力』から変更できます。");
+        if (supportsDamage) ImGui::TextDisabled("HPはこのタブの『HP・耐久力』から変更できます。");
     }
 #endif
 }

@@ -1,3 +1,5 @@
+#include "Stage4.h"
+#include "CloudStage.h"
 #include "RenderCamera.h"
 // ============================================================================
 // 【このファイルの役割】StageBattle.cpp — ステージ1・2共通のボス戦処理
@@ -89,6 +91,8 @@ void StageBattle::LoadSettings() {
     // 【注目】【設定読込】エディターの設定が無い場合は既定値を使う。
     battleContext.liveBattleConfig.Load(AssetEditor::BossSettingsPath().c_str());
     Stage2Tuning::Load(Stage2FilePath().c_str());
+    LoadCloudTuning();
+    Stage4::LoadTuning();
     BossCombatEditor::Load(BossCombatFilePath().c_str());
     PlayerTuning::Load(PlayerTuningFilePath().c_str());
     MiniUnityEditor::Load();
@@ -129,9 +133,14 @@ static void SyncBossGripTargets(bool bossOffscreen) {
 }
 
 void StageBattle::Update(const char* liveKeys) {
+#ifdef USE_IMGUI
+    // ImGui有効時は UpdateShortcuts が入力を処理する。
+    (void)liveKeys;
+#endif
     if (GetIsHitStop()) return;
 
     BossPartsEditor::TickAnimation();
+#ifndef USE_IMGUI
     const bool f8Now = liveKeys[DIK_F8] != 0;
     if (f8Now && !battleContext.f8Prev) {
         PeelEditor::Load();
@@ -143,6 +152,7 @@ void StageBattle::Update(const char* liveKeys) {
         else battleContext.reloadIndicatorFrames = -120;
     }
     battleContext.f8Prev = f8Now;
+#endif
     if (battleContext.reloadIndicatorFrames > 0)--battleContext.reloadIndicatorFrames;
     if (battleContext.reloadIndicatorFrames < 0)++battleContext.reloadIndicatorFrames;
     battleContext.creatorRuntime.Update();
@@ -180,10 +190,7 @@ void StageBattle::Update(const char* liveKeys) {
     // 既存のプレイヤー基本物理はそのまま。時間制だけHP敗北を使わない。
     if (!GameHudEditor::UsesHp())
         battleContext.arena.GetPlayer().SetCurrentHpForEditor(battleContext.arena.GetPlayer().GetMaxHp());
-    bool timerActive = !battleContext.stageCleared && !battleContext.boss.IsDefeated() && !battleContext.arena.GetPlayer().IsDefeated();
-#ifdef USE_IMGUI
-    timerActive = timerActive && !StageBattleEditor::IsOpen(); // 編集中は制限時間を消費しない
-#endif
+    const bool timerActive = !battleContext.stageCleared && !battleContext.boss.IsDefeated() && !battleContext.arena.GetPlayer().IsDefeated();
     GameHudEditor::Tick(timerActive);
     ++battleContext.tutorialFrame;
     CameraBackgroundTuning::Tick();
@@ -192,14 +199,14 @@ void StageBattle::Update(const char* liveKeys) {
     CameraBackgroundTuning::SetTarget(player.GetPosition().x, player.GetPosition().y);
     // シーン編集で配置した敵・危険領域との接触をゲームへ反映。
     // 既存のプレイヤー物理・ジャンプ・触手処理は一切変更しない。
-    if (GameHudEditor::UsesHp() && battleContext.tutorialFrame % 30 == 0 && !player.IsDefeated()) {
+    if (GameHudEditor::UsesHp() && player.HasDamageHitbox() && battleContext.tutorialFrame % 30 == 0 && !player.IsDefeated()) {
         int damage = 0;
         Vector2 source{};
         if (MiniUnityEditor::CheckPlayerHit(int(GetStageId()), player.GetPosition(),
-            24.0f, &damage, &source)) player.TakeDamage(damage, source);
+            PortalPlayer::DamageRadius(), &damage, &source)) player.TakeDamage(damage, source);
     }
     // ボス編集パーツの接触ダメージ（画像の有効/破壊状態と連動）。
-    if (GameHudEditor::UsesHp() && battleContext.tutorialFrame % 30 == 0 && !player.IsDefeated()) {
+    if (GameHudEditor::UsesHp() && player.HasDamageHitbox() && battleContext.tutorialFrame % 30 == 0 && !player.IsDefeated()) {
         StageCollision::Rect partRects[BossPartsEditor::kMaxParts]{};
         const int bossForm = GetStageId() == StageId::Copter ? 0 : 1;
         const int n = BossPartsEditor::CollectColliders(bossForm, battleContext.boss.GetPosition(), partRects,
@@ -219,17 +226,17 @@ void StageBattle::Update(const char* liveKeys) {
             }
         }
     }
-    if (GameHudEditor::UsesHp() && battleContext.creatorRuntime.showCollision && battleContext.creatorRuntime.PlayerInHazard(player.GetPosition()) && (battleContext.tutorialFrame % 45 == 0))
+    if (GameHudEditor::UsesHp() && player.HasDamageHitbox() && battleContext.creatorRuntime.showCollision && battleContext.creatorRuntime.PlayerInHazard(player.GetPosition()) && (battleContext.tutorialFrame % 45 == 0))
         player.TakeDamage(6, player.GetPosition());
     // 【連打】攻撃が届かない距離でもスタン中は右スティック弾き直しでコアを殴れる。
     const bool mashPulse = battleContext.arena.ConsumeMashPulse();
     if (battleContext.boss.IsMashActive() && mashPulse) battleContext.boss.RegisterMashHit();
     //SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
 
-    // 四隅ネジは接続時に解除される。長押し張力ゲージは使わない。
-    // 四隅のネジを1個ずつ外す。最後の1個で外装めくれ演出開始。
-    const int peelRequest = player.ConsumeArmorPeelRequest();
-    if (peelRequest >= 0 && !battleContext.boss.IsDefeated()) {
+    // 両手を同じフレームに離しても、それぞれのネジを処理する。
+    for (int peelRequest = player.ConsumeArmorPeelRequest(); peelRequest >= 0;
+        peelRequest = player.ConsumeArmorPeelRequest()) {
+        if (battleContext.boss.IsDefeated()) continue;
         // 【外装ヒット確認】本当に剥がれた場合だけプレイヤーのポーズを強調。
         bool removed = false;
         if (PeelEditor::CustomTarget(peelRequest))removed = battleContext.boss.TryPeelCustom(peelRequest);
@@ -258,7 +265,7 @@ void StageBattle::Update(const char* liveKeys) {
     if (battleContext.stageCleared) return;
     if (battleContext.boss.IsDefeated()) {
         if (battleContext.clearDelayFrames == 0) {
-            
+
             Story::SetActors(player.GetPosition(), battleContext.boss.GetPosition());
         }
         battleContext.boss.Update(); // コプターの撃破時落下は最後まで見せる
@@ -354,9 +361,9 @@ void StageBattle::Update(const char* liveKeys) {
 
 
         // 突進・プレス・ガラクタ・コマ・ヨーヨーにもそれぞれ被弾判定がある。
-        if (GameHudEditor::UsesHp() && !battleContext.boss.IsDefeated()) {
+        if (GameHudEditor::UsesHp() && player.HasDamageHitbox() && !battleContext.boss.IsDefeated()) {
             Vector2 source = {};
-            int hit = battleContext.boss.TryHitPlayer(player.GetPosition(), 24.0f, &source);
+            int hit = battleContext.boss.TryHitPlayer(player.GetPosition(), PortalPlayer::DamageRadius(), &source);
             if (hit <= 0 && battleContext.boss.IsCoasterStage()) hit = Stage2::HitPlayer(battleContext.arena, player.GetPosition(), &source);
             if (hit > 0) {
                 const int adjustedDamage = (hit * battleContext.liveBattleConfig.incomingDamagePercent + 50) / 100;

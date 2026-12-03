@@ -279,9 +279,12 @@ namespace BossPartsEditor {
     }
     // 可視状態を呼び出し元が返す。装甲・付属品の破壊状態と表示を一致させる。
     template<class IsLinkedVisible>
-    inline void DrawWorld(int form, Vector2 worldCenter, bool flipX, IsLinkedVisible isVisible, float angle = 0.f, float groupAngle = 0.f) {
-        if (!Active(form)) return;
-        const auto& parts = profiles[form].parts;
+    inline void DrawWorld(int form, Vector2 worldCenter, bool flipX, IsLinkedVisible isVisible,
+        float angle = 0.f, float groupAngle = 0.f, const std::vector<Part>* defaultParts = nullptr) {
+        // ボス4は設定OFFでも分割素材を描き、剥がれた部品の表示を戻さない。
+        const bool customLayout = Active(form);
+        if (!customLayout && !defaultParts) return;
+        const auto& parts = customLayout ? profiles[form].parts : *defaultParts;
         // 小数十個だけの描画順ソート。毎フレームのヒープ確保なし。
         std::array<int, kMaxParts> order{};
         const int count = int((std::min)(parts.size(), size_t(kMaxParts)));
@@ -291,8 +294,8 @@ namespace BossPartsEditor {
             order.begin(),
             order.begin() + count,
             [&parts](int a, int b)
- {
-     return parts[a].layer < parts[b].layer;
+            {
+                return parts[a].layer < parts[b].layer;
             }
         );
         for (int i = 0; i < count; ++i) {
@@ -309,7 +312,8 @@ namespace BossPartsEditor {
                 if (RenderCamera::Visible()) {
                     DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, angle, groupAngle);
                 }
-            } else {
+            }
+            else {
                 if (wasVisible[index] && p.clips[3].enabled) {
                     breaking[index] = true; breakTime[index] = 0.f;
                     breakX[index] = screenX; breakY[index] = screenY;

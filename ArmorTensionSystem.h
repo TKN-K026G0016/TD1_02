@@ -30,8 +30,8 @@ public:
 
 
 	void Reset() {
-		for (int i = 0;i < kMaxParts;++i) { 
-			loosen_[i] = 0.0f; 
+		for (int i = 0;i < kMaxParts;++i) {
+			loosen_[i] = 0.0f;
 			hitCooldown_[i] = 0;
 			pendingChainBreak_[i] = false;
 		}
@@ -128,7 +128,7 @@ public:
 
 					//Effect
 					//for (int i = 0; i < 2; i++) {
-						CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+					CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 					//}
 					//Se
 					PlaySe(SeType::BreakPartsByWing);
@@ -193,14 +193,15 @@ public:
 
 							//Effect
 							//for (int i = 0; i < 2; i++) {
-								CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+							CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 							//}
 
 							// 緩み切ったら連鎖破壊を予約（閾値は 1.0f または loosenAutoPeelThreshold）
 							const float threshold = BossCombatEditor::values.loosenAutoPeelThreshold;
 							if (loosen_[i] >= threshold || loosen_[i] >= 1.0f) {
 								pendingChainBreak_[i] = true;
-							} else {
+							}
+							else {
 								CreateWindScrewEffect(gripPoints[gripIdx], TypeDrawEffect::UI);
 							}
 						}
@@ -215,6 +216,40 @@ public:
 		}
 		return -1;
 	}
+	// 長押し中に緩みを蓄積し、離したフレームで満タンのネジだけ外す。
+	int UpdateWhileHeld(const ExactPlayerBattle::Snapshot& snap, int fixedCount,
+		const Vector2* gripPoints, int gripPointCount, int(&peeled)[2]) {
+		if (resultFrames_ > 0) --resultFrames_;
+		const auto valid = [&](int index) {
+			const int part = index - fixedCount;
+			return part > 0 && part < kMaxParts && part != 9 &&
+				index < gripPointCount && gripPoints[index].x < 10000.0f;
+			};
+		for (int hand = 0; hand < 2; ++hand) {
+			const int index = snap.loosenTarget[hand];
+			if (!valid(index)) continue;
+			const int part = index - fixedCount;
+			const float next = loosen_[part] + snap.loosenDelta[hand] / PeelEditor::Resistance(form_, part);
+			loosen_[part] = next >= 0.99999f ? 1.0f : Clamp01(next);
+			displayTarget_ = part;
+		}
+		int count = 0;
+		for (int index : snap.releasedGrip) {
+			if (!valid(index)) continue;
+			const int part = index - fixedCount;
+			if (loosen_[part] < 1.0f || (count > 0 && peeled[0] == part)) continue;
+			peeled[count++] = part;
+			const Vector2 point = gripPoints[index];
+			CreatePeelOffEffect(point, TypeDrawEffect::Obj);
+			CreatePeelOffBackground();
+			CreatePieceEffect(point, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
+			PlaySe(SeType::BreakPartsByPeelOff);
+			success_ = true;
+			resultFrames_ = 60;
+		}
+		return count;
+	}
+
 	float Loosen(int index) const {
 		return index >= 0 && index < kMaxParts ? loosen_[index] : 0.0f;
 	}

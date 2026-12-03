@@ -1,3 +1,4 @@
+#include "PlayerTuning.h"
 #include "PortalPlayer.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
@@ -21,6 +22,8 @@ namespace {
 
 void PortalPlayer::Initialize(Vector2 position) {
     position_ = position;
+    sampleGripping_ = samplePulling_ = sampleGripAttached_ = false;
+    nextArmorPeelRequest_ = -1;
     payoutFrames_ = 0; activeTentacleSlot_ = -1;
     velocity_ = {}; aim_ = { 1,0 }; facing_ = 1;
     cooldown_ = 0; grounded_ = (position.y <= PortalConfig::kFloor + 30.01f); selectedAnchor_ = -1; animationFrame_ = 0;
@@ -45,8 +48,14 @@ float PortalPlayer::GetArmorPullProgress() const {
 
 int PortalPlayer::ConsumeArmorPeelRequest() {
     const int result = armorPeelRequest_;
-    armorPeelRequest_ = -1;
+    armorPeelRequest_ = nextArmorPeelRequest_;
+    nextArmorPeelRequest_ = -1;
     return result;
+}
+
+void PortalPlayer::QueueSampleArmorPeel(int armorIndex) {
+    if (armorPeelRequest_ < 0) armorPeelRequest_ = armorIndex;
+    else nextArmorPeelRequest_ = armorIndex;
 }
 
 bool PortalPlayer::IsGripping() const {
@@ -628,8 +637,10 @@ PortalAttackKind PortalPlayer::HitTestEnemy(Vector2 target, float radius) const 
 /// <param name="damage"></param>
 /// <param name="source"></param>
 /// <returns></returns>
+float PortalPlayer::DamageRadius() { return PlayerTuning::values.damageRadius; }
+
 bool PortalPlayer::TakeDamage(int damage, Vector2 source) {
-    if (damage <= 0 || hurtFrames_ > 0 || hp_ <= 0) return false;
+    if (damage <= 0 || !CanTakeDamage()) return false;
     hp_ -= damage;
     if (hp_ < 0) hp_ = 0;
     ScoreSystem::OnPlayerDamaged();
@@ -638,7 +649,6 @@ bool PortalPlayer::TakeDamage(int damage, Vector2 source) {
     velocity_.y = 7.0f;
     ReleaseAll();
     armorPeelFrames_ = 0; armorPeelTarget_ = -1; armorTetherSlot_ = -1;
-    armorPeelRequest_ = -1;
     normalAttackFrames_ = 0;
 
     CreatePlayerDamageEffect(position_, TypeDrawEffect::Obj);
@@ -661,9 +671,10 @@ void PortalPlayer::ApplyWakeBlast(Vector2 bossPosition, float pushX, float downS
     hitConfirmFrames_ = 12;
 }
 
-void PortalPlayer::SyncSamplePose(Vector2 pos, Vector2 vel, bool gripping, bool pulling) {
+void PortalPlayer::SyncSamplePose(Vector2 pos, Vector2 vel, bool gripping, bool pulling, bool attached) {
     position_ = pos;velocity_ = vel;
     sampleGripping_ = gripping;samplePulling_ = pulling;
+    sampleGripAttached_ = attached;
     grounded_ = (pos.y <= 128.1f);
     if (hurtFrames_ > 0)--hurtFrames_;
 }

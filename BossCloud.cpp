@@ -3,6 +3,7 @@
 #include "BossCloud.h"
 #include "RoundIntro.h"
 #include "ExactPlayerBattle.h"
+#include "PlayerTuning.h"
 #include <map>
 #include <string>
 #include <cmath>
@@ -165,12 +166,17 @@ namespace CloudRuntime {
 		bgTexture[2] = GetTexture(TextureType::Background3Form3);
 	}
 
+	bool CloudBoss::QueueAttackTest(int number) {
+		if (number < 1 || number > 5 || !playerOn || isClear || (number == 4 && (frogsOn || attack == 4))) return false;
+		attackTest = number;
+		return true;
+	}
+
 	void CloudBoss::Update() {
 
 		// キー入力を受け取る
 		memcpy(preKeys, keys, 256);
 		Novice::GetHitKeyStateAll(keys);
-		if (keys[DIK_F5] && !preKeys[DIK_F5]) showCloudEditor = !showCloudEditor;
 
 		// 主人公の操作・触手・ジャンプは、ラウンド1・2と同じ共通プレイヤー(ExactPlayerBattle)が受け持つ。
 		// ここでは入力を読まない。
@@ -229,6 +235,7 @@ namespace CloudRuntime {
 			flyEscaped = false;
 			restTimer = kRestFrames;
 			lastAttack = 0;
+			attackTest = 0;
 			attackRunning = false;
 		}
 
@@ -304,17 +311,28 @@ namespace CloudRuntime {
 			bossScale = clearScale;
 		}
 
-		// 主人公が出てきていて、攻撃中でもないときは、休憩が終わったらランダムで攻撃開始(雲の動きは止めない)
-		if (attack == 0 && playerOn == true && isClear == false) {
-			if (restTimer > 0) {
-				restTimer--;
+		// テスト待ちがあれば、通常攻撃が終わった次のフレームに始める。
+		if (attack == 0 && playerOn && !isClear) {
+			int pick = 0;
+			if (attackTest != 0) {
+				pick = attackTest;
+				attackTest = 0;
+			}
+			else if (restTimer > 0) {
+				--restTimer;
 			}
 			else {
-				int pick = 1 + rand() % 5;
-				// 同じ攻撃の連続と、カエルが張り付いている間のカエル攻撃は選ばない
-				while (pick == lastAttack || (pick == 4 && frogsOn == true)) {
-					pick = 1 + rand() % 5;
+				int choices[5]{};
+				int count = 0;
+				for (int number = 1; number <= 5; ++number) {
+					if (!attackEnabled[number - 1] || (number == 4 && frogsOn)) continue;
+					if (number != lastAttack) choices[count++] = number;
 				}
+				if (count > 0) pick = choices[rand() % count];
+				else if (lastAttack >= 1 && attackEnabled[lastAttack - 1] && !(lastAttack == 4 && frogsOn))
+					pick = lastAttack;
+			}
+			if (pick != 0) {
 				attack = pick;
 				timer = 0;
 				lastAttack = pick;
@@ -838,6 +856,9 @@ namespace CloudRuntime {
 			}
 
 			// ---------- プレイヤーの移動・ジャンプ・触手・巻き取り・杭の耐久は、すべて共通プレイヤーが処理する ----------
+			// ステージ共通設定を適用。エンディングの自動飛び出しでは従来の操作を使う。
+			const bool holdToGrip = !isFlyOut && PlayerTuning::values.holdToGrip;
+			ExactPlayerBattle::SetHoldToGrip(holdToGrip);
 			ExactPlayerBattle::Update(anchors, kStakeMax + 2);
 			const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
 
@@ -846,13 +867,16 @@ namespace CloudRuntime {
 			py = kWindowHeight - snap.position.y;
 
 			// 抜けた杭は消す(次に使い回す時に、耐久などを元に戻す)
-			if (snap.peeledStake >= 0 && snap.peeledStake < kStakeMax) {
-				stakeOn[snap.peeledStake] = false;
-				ExactPlayerBattle::RequestResetStake(snap.peeledStake);
+			for (int index : { snap.peeledStake, snap.peeledBackground[0], snap.peeledBackground[1] }) {
+				if (index < 0 || index >= kStakeMax) continue;
+				stakeOn[index] = false;
+				ExactPlayerBattle::RequestResetStake(index);
 			}
 
 			// 太陽・雲に巻き付いて巻き取った分(共通プレイヤーが「巻いた量」を通知する)
 			for (int h = 0; h < 2; h++) {
+				if (holdToGrip && snap.releasedGrip[h] == kSunSlot && stakeOn[kSunSlot] &&
+					sunLoosen + 0.00001f >= kSunLoosenToBreak) sunBroken = true;
 				const int target = snap.loosenTarget[h];
 				const float delta = snap.loosenDelta[h];
 				if (delta <= 0.0f) {
@@ -861,7 +885,7 @@ namespace CloudRuntime {
 				if (target == kSunSlot && stakeOn[kSunSlot] == true && sunBroken == false) {
 					// 太陽:kSunLoosenToBreak 分巻くと壊れる
 					sunLoosen += delta;
-					if (sunLoosen >= kSunLoosenToBreak) {
+					if (!holdToGrip && sunLoosen >= kSunLoosenToBreak) {
 						sunBroken = true;
 					}
 				}

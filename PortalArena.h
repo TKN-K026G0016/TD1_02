@@ -14,6 +14,7 @@ public:
     void Initialize();
     void ConfigureForm4(const Vector2* anchors);
     void RemoveForm4Grip(int index);
+    bool IsForm4GripAvailable(int index) const { return form4_ && MovingGpAvailable(index); }
     // エディターが配置した杭をゲームに反映する。リロード時も使用。
     void SetBattleSettings(const BossBattleSettings& settings);
     void SetCoasterStage(bool active) { coasterStage_ = active; armorTension_.SetForm(active ? 1 : 0); }
@@ -84,12 +85,11 @@ private:
     Vector2 customPoints_[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
     bool customEnabled_[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
     int frame_ = 0;
-    int lastFailedYankFrame_ = -1000;
     // 第2ステージの流れる背景GP：引き抜かれたものは600F後に再出現。
     // ボスのネジGPはこの配列で管理しない。
     int movingGpRespawnAt_[kMaxAnchors] = {};
     bool MovingGpAvailable(int index) const {
-        if (form4_) return index >= 0 && index < kMaxAnchors && !removedForm4_[index];
+        if (form4_) return index >= 0 && index < anchorCount_ && !removedForm4_[index] && frame_ >= movingGpRespawnAt_[index];
         return !coasterStage_ || index < 0 || index >= kMaxAnchors ||
             frame_ >= movingGpRespawnAt_[index];
     }

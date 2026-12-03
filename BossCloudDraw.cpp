@@ -1,13 +1,9 @@
 #include "ExactPlayerBattle.h"
 #include "RenderCameraDraw.h"
 #include "CameraBackgroundTuning.h"
-#include "AssetEditor.h"
 #include "BossCloud.h"
 #include <cmath>
 #include <cstdio>
-#ifdef USE_IMGUI
-#include <imgui.h>
-#endif
 
 namespace CloudRuntime {
 	void CloudBoss::Draw() {
@@ -398,35 +394,5 @@ namespace CloudRuntime {
 
 		camera.Set(RenderCamera::Text);
 		if (endT >= kEndFadeFrames) RenderCameraDraw::Print(510, 340, "STAGE 3 CLEAR!  F7: STAGE 1");
-#ifdef USE_IMGUI
-		camera.Set(RenderCamera::None);
-		if (showCloudEditor) {
-			ImGui::SetNextWindowSize(ImVec2(640, 680), ImGuiCond_FirstUseEver);
-			if (ImGui::Begin("ゲーム調整エディター / ステージ3###CloudEditor", &showCloudEditor)) {
-				ImGui::Text("HP: %d / %d  攻撃番号: %d", bossHp, kBossHpMax, attack);
-				ImGui::TextUnformatted("F5: 開閉 / F: リトライ / F7: ステージ切替");
-				if (ImGui::Button("カメラ設定をまとめて保存")) {
-					RenderCamera::Save();
-					CameraBackgroundTuning::Save((AssetEditor::resourceRoot + "/camera_background_settings.txt").c_str());
-				}
-				ImGui::SameLine();if (ImGui::Button("カメラ設定を再読込")) {
-					RenderCamera::Load();
-					CameraBackgroundTuning::Load((AssetEditor::resourceRoot + "/camera_background_settings.txt").c_str());
-				}
-				if (ImGui::BeginTabBar("CloudEditTabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
-					if (ImGui::BeginTabItem("攻撃・GP")) {
-						ImGui::SliderFloat("剥がす距離", &kPeelNeedLen, 100.0f, 800.0f);
-						ImGui::SliderFloat("巻き取りダメージ", &kCloudReelChip, 0.05f, 1.0f);
-						ImGui::SliderInt("攻撃間隔（フレーム）", &kRestFrames, 30, 360);
-						ImGui::EndTabItem();
-					}
-					if (ImGui::BeginTabItem("カメラ・背景")) { CameraBackgroundTuning::DrawPanel();ImGui::EndTabItem(); }
-					if (ImGui::BeginTabItem("カメラ影響")) { RenderCamera::DrawPanel();ImGui::EndTabItem(); }
-					ImGui::EndTabBar();
-				}
-			}
-			ImGui::End();
-		}
-#endif
 	}
 }

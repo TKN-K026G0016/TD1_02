@@ -9,6 +9,7 @@
 // ポータルのワールド座標を既存のCameraに合わせて描画する。
 // オリジナル版の「720-y」固定スクリーン変換から変更。
 namespace PortalDraw {
+    inline bool showPlayerHitbox = false;
     inline Vector2i ToScreen(Vector2 p) {
         return ConvertVector2(Transform(p, GetWorldToScreenMatrix()));
     }
