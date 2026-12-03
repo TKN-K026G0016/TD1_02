@@ -11,6 +11,7 @@
 // - Screen coordinates: (0, 0) = upper-left; separate from +Y-up physics.
 // ============================================================================
 #include "AssetEditor.h"
+#include "PeelEditorSettings.h"
 #include "Vector2.h"
 #include "PortalDraw.h"
 #include "StageCollision.h"
@@ -133,7 +134,7 @@ namespace MiniUnityEditor {
     struct Prefab { char name[64] = {}; Object sample{}; };
     inline std::vector<Prefab> prefabs;
     constexpr int kMaxPrefabs = 16;
-    constexpr int kMaxEditorGripPoints = 4; // 既存24本のサンプル杭配列を超えない
+    constexpr int kMaxEditorGripPoints = PeelEditor::kEditorGripCapacity;
     inline int runtimeFrame = 0; // プレイヤー物理には影響しない描画・接触判定用タイマー
     inline bool showColliders = true;
     inline void ResetRuntime() { runtimeFrame = 0; }

@@ -1,4 +1,6 @@
 #include "ExactPlayerBattle.h"
+#include "GameOver.h"
+#include "Effect.h"
 #include "RenderCameraDraw.h"
 #include "CameraBackgroundTuning.h"
 #include "BossCloud.h"
@@ -71,15 +73,10 @@ namespace CloudRuntime {
 				RenderCameraDraw::Box(sunBarX, sunBarY, static_cast<int>(sunBarW * sunHpRate), 6, 0.0f, sunBarCol, kFillModeSolid);
 			}
 			// 60〜220フレームで、回りながら外へ広がって、また太陽のそばへ戻ってくる
-			float spread = 0.0f;
-			if (timer >= 60 && timer < 220) {
-				spread = sinf((timer - 60) / 160.0f * kPi) * 350.0f;
-			}
-			float orbRate = sunR / 80.0f; // 太陽が育つ・縮む間は、火の玉も小さい(急に大きい玉が出ない)
+			const float orbRate = sunR / 80.0f;
 			for (int k = 0; k < 8; k++) {
-				float a = frame * 0.03f + k * kPi / 4.0f + spread * 0.01f; // 広がるほど余計に回る
-				float r = sunR + 25.0f * orbRate + spread;
-				DrawSpriteC(sprOrbYellow, kSunX + cosf(a) * r, kSunY + sinf(a) * r, 24.0f * orbRate, 24.0f * orbRate, 255.0f * orbRate);
+				const Vector2 orb = SunOrbPosition(k);
+				DrawSpriteC(sprOrbYellow, orb.x, orb.y, 24.0f * orbRate, 24.0f * orbRate, 255.0f * orbRate);
 			}
 		}
 
@@ -283,11 +280,10 @@ namespace CloudRuntime {
 		// プレイヤー・触手・ゲート・杭・照準マーク・L/R表示・巻き取りの表示は、
 		// ラウンド1・2と同じ共通プレイヤー(ExactPlayerBattle)が描く。
 		if (playerOn == true) {
-			// 他のステージのゲームオーバー演出の色・非表示が残らないようにしてから描く
-			ExactPlayerBattle::SetPlayerTint(0xFFFFFFFF);
-			ExactPlayerBattle::SetPlayerShake(0.0f, 0.0f);
-			ExactPlayerBattle::SetDrawHidden(false);
+			PrepareGameOverStagePlayerDraw();
+			DrawEffectAsObj();
 			ExactPlayerBattle::Draw();
+			playerCombat.DrawDamageHitboxes(!isClear);
 		}
 
 
@@ -365,6 +361,7 @@ namespace CloudRuntime {
 		camera.Set(RenderCamera::Hud);
 		// 雲の体力
 		if (playerOn == true) {
+			RenderCameraDraw::Print(16, 12, "HP %d / %d", playerCombat.GetHp(), playerCombat.GetMaxHp());
 			RenderCameraDraw::Box(340, 12, 600, 14, 0.0f, 0x00000080, kFillModeSolid);
 			if (bossHp > 0) {
 				float bossBarRate = (bossHp - bossChip) / kBossHpMax;
@@ -394,5 +391,6 @@ namespace CloudRuntime {
 
 		camera.Set(RenderCamera::Text);
 		if (endT >= kEndFadeFrames) RenderCameraDraw::Print(510, 340, "STAGE 3 CLEAR!  F7: STAGE 1");
+		DrawGameOverStageOverlay();
 	}
 }

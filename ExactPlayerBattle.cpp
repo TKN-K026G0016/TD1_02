@@ -105,6 +105,25 @@ namespace ExactPlayerBattle {
 	static int lastBodyTex = -1;      // 直前に描いたプレイヤー本体の絵(DrawPlayerBodyLast用)
 	static int lastBodyQuad[8] = {};  // その4頂点(左上・右上・左下・右下のx,y)
 	static int lastBodySrc[4] = {};   // その切り出し範囲(x,y,w,h)
+
+	struct PlayerSprite {
+		AssetEditor::FrameSource frame;
+		float width;
+		float height;
+	};
+
+	static PlayerSprite GetPlayerSprite(int texture, int animationFrame) {
+		const auto slot = AssetEditor::PlayerSlotForHandle(texture);
+		const auto frame = AssetEditor::GetFrame(slot, animationFrame);
+		const float scale = AssetEditor::Scale(slot);
+		return { frame, static_cast<float>(frame.w) * scale, static_cast<float>(frame.h) * scale };
+	}
+
+	// 絵の下端は物理上の足元。被弾円はそこから画像の半分だけ上へ置く。
+	static Vector2 BodyDamageCenter(Vector2 position, int texture, int animationFrame, float halfHeight) {
+		if (texture >= 0) position.y += GetPlayerSprite(texture, animationFrame).height * 0.5f - halfHeight;
+		return position;
+	}
 }
 
 namespace ExactSampleNonAlternateBattle {
@@ -656,6 +675,7 @@ namespace ExactSampleNonAlternateBattle {
 		static int stakeRemovedThisFrame = -1;
 		static auto RemoveStake = [&](int idx)
 			{
+				if (idx < 0 || idx >= kStakeNum) return;
 				stakeRemovedThisFrame = idx;
 				stakes[idx].goneFrames = kStakeRespawnFrames;
 				stakes[idx].popFrames = 0;
@@ -958,7 +978,7 @@ namespace ExactSampleNonAlternateBattle {
 							ady = 0.0f;
 							lockCos = -1.1f;
 							// もう片方が掴んでたら、その反対側を基準にする
-							if (hasExclude == true) {
+							if (hasExclude && exIdx >= 0 && exIdx < kStakeNum) {
 								float awayX = player.pos.x - stakes[exIdx].pos.x;
 								float awayY = player.pos.y - stakes[exIdx].pos.y;
 								float awayLen = sqrtf(awayX * awayX + awayY * awayY);
@@ -1404,7 +1424,7 @@ namespace ExactSampleNonAlternateBattle {
 							RemoveStake(rs.gripIdx);
 							AddPopup(rs.gripPos.x, rs.gripPos.y, 0);
 						}
-						else if (rs.gripIdx != -2) {
+						else if (rs.gripIdx >= 0 && rs.gripIdx < kStakeNum) {
 							stakes[rs.gripIdx].shakeUntil = frameCount + kStakeShakeFrames;
 							AddPopup(rs.gripPos.x, rs.gripPos.y, 1);
 						}
@@ -1618,7 +1638,7 @@ namespace ExactSampleNonAlternateBattle {
 										ts.pullProg = reelProg;
 
 										//ボス以外ならば
-										if (ts.gripIdx != -2) {
+										if (ts.gripIdx >= 0 && ts.gripIdx < kStakeNum) {
 											Stake& gs = stakes[ts.gripIdx];
 											if (ts.gripIdx >= ExactPlayerBattle::BossAnchorStart()) {
 												snapshot.loosenTarget[s] = ts.gripIdx;
@@ -2115,18 +2135,16 @@ namespace ExactSampleNonAlternateBattle {
 								need -= segLen - used;
 							}
 
-							// 最後の区切りから先端までの端数
-							int lastRows = static_cast<int>((kTentacleStep - need) / kPixelScale + 0.5f);
-							if (lastRows > kTentacleStepRows) {
-								lastRows = kTentacleStepRows;
+							// テクスチャの端数が1行未満でも、描画の終点を被弾判定の先端に合わせる。
+							const Vector2 tip = pts[s][kTentacleSeg];
+							int lastRows = 0;
+							if (sampleX[sampleCount - 1] != tip.x || sampleY[sampleCount - 1] != tip.y) {
+								lastRows = (std::clamp)(static_cast<int>((kTentacleStep - need) / kPixelScale + 0.5f), 1, kTentacleStepRows);
+								sampleX[sampleCount] = tip.x;
+								sampleY[sampleCount] = tip.y;
+								++sampleCount;
 							}
-							int stepCount = sampleCount - 1;
-							if (lastRows >= 1) {
-								sampleX[sampleCount] = pts[s][kTentacleSeg].x;
-								sampleY[sampleCount] = pts[s][kTentacleSeg].y;
-								sampleCount++;
-								stepCount++;
-							}
+							const int stepCount = sampleCount - 1;
 
 							// 区切りの点ごとの法線(曲線に直角)と太さ
 							float perpX[kTentacleMaxSample];
@@ -2219,13 +2237,11 @@ namespace ExactSampleNonAlternateBattle {
 				// 1コマ64x64pxの画像は、ゲーム画面でも64x64pxで表示する。
 				// kPlayerW/Hは物理・当たり判定用のため変更しない。
 				{
-					const float kPlayerDrawScale = AssetEditor::Scale(
-						AssetEditor::PlayerSlotForHandle(playerTex)); // ImGuiの表示倍率（物理には影響しない）
-					const AssetEditor::FrameSource frameSource = AssetEditor::GetFrame(
-						AssetEditor::PlayerSlotForHandle(playerTex), animationFrame);
 					if (playerTex >= 0) {
-						const float drawW = static_cast<float>(frameSource.w) * kPlayerDrawScale;
-						const float drawH = static_cast<float>(frameSource.h) * kPlayerDrawScale;
+						const auto sprite = ExactPlayerBattle::GetPlayerSprite(playerTex, animationFrame);
+						const auto& frameSource = sprite.frame;
+						const float drawW = sprite.width;
+						const float drawH = sprite.height;
 						const float sideX = (player.isFacingRight ? 1.0f : -1.0f) * drawW * 0.5f;
 						const float cx = player.pos.x + ExactPlayerBattle::playerShakeX;
 						const float drawBottomY = player.pos.y + kPlayerHalfH + ExactPlayerBattle::playerShakeY;
@@ -2429,11 +2445,16 @@ namespace ExactSampleNonAlternateBattle {
 		}
 
 		snapshot.position = { player.pos.x,static_cast<float>(kWindowHeight) - player.pos.y };
+		snapshot.bodyDamageCenter = ExactPlayerBattle::BodyDamageCenter(snapshot.position, playerTex, animationFrame, kPlayerHalfH);
 		snapshot.velocity = { player.Velocity.x,-player.Velocity.y };
 		snapshot.gripping = false;
 		snapshot.pulling = false;
 		snapshot.gripIndex = -1;
 		for (int h = 0; h < 2; ++h) {
+			// 描画される触手の終点を、そのままワールド座標の被弾判定に使う。
+			snapshot.handTipActive[h] = sets[h].isActive && sets[h].t.len >= 2.0f;
+			const Vector2 tip = pts[h][kTentacleSeg];
+			snapshot.handTip[h] = { tip.x, static_cast<float>(kWindowHeight) - tip.y };
 			snapshot.handGripIndex[h] =
 				(sets[h].isActive && sets[h].state == kSetOut &&
 					sets[h].gripPhase != kGripUnwind) ? sets[h].gripIdx : -1;
@@ -2870,6 +2891,7 @@ namespace ExactSampleAlternateBattle {
 			static int stakeRemovedThisFrame = -1;
 			static auto RemoveStake = [&](int idx)
 				{
+					if (idx < 0 || idx >= kStakeNum) return;
 					stakeRemovedThisFrame = idx;
 					stakes[idx].goneFrames = kStakeRespawnFrames;
 					stakes[idx].popFrames = 0;
@@ -3120,7 +3142,7 @@ namespace ExactSampleAlternateBattle {
 								ady = 0.0f;
 								lockCos = -1.1f;
 								// もう片方が掴んでたら、その反対側を基準にする
-								if (hasExclude == true) {
+								if (hasExclude && exIdx >= 0 && exIdx < kStakeNum) {
 									float awayX = player.pos.x - stakes[exIdx].pos.x;
 									float awayY = player.pos.y - stakes[exIdx].pos.y;
 									float awayLen = sqrtf(awayX * awayX + awayY * awayY);
@@ -4103,18 +4125,16 @@ namespace ExactSampleAlternateBattle {
 									need -= segLen - used;
 								}
 
-								// 最後の区切りから先端までの端数
-								int lastRows = static_cast<int>((kTentacleStep - need) / kPixelScale + 0.5f);
-								if (lastRows > kTentacleStepRows) {
-									lastRows = kTentacleStepRows;
+								// テクスチャの端数が1行未満でも、描画の終点を被弾判定の先端に合わせる。
+								const Vector2 tip = pts[s][kTentacleSeg];
+								int lastRows = 0;
+								if (sampleX[sampleCount - 1] != tip.x || sampleY[sampleCount - 1] != tip.y) {
+									lastRows = (std::clamp)(static_cast<int>((kTentacleStep - need) / kPixelScale + 0.5f), 1, kTentacleStepRows);
+									sampleX[sampleCount] = tip.x;
+									sampleY[sampleCount] = tip.y;
+									++sampleCount;
 								}
-								int stepCount = sampleCount - 1;
-								if (lastRows >= 1) {
-									sampleX[sampleCount] = pts[s][kTentacleSeg].x;
-									sampleY[sampleCount] = pts[s][kTentacleSeg].y;
-									sampleCount++;
-									stepCount++;
-								}
+								const int stepCount = sampleCount - 1;
 
 								// 区切りの点ごとの法線(曲線に直角)と太さ
 								float perpX[kTentacleMaxSample];
@@ -4197,13 +4217,11 @@ namespace ExactSampleAlternateBattle {
 					// 1コマ64x64pxの画像は、ゲーム画面でも64x64pxで表示する。
 					// kPlayerW/Hは物理・当たり判定用のため変更しない。
 					{
-						const float kPlayerDrawScale = AssetEditor::Scale(
-							AssetEditor::PlayerSlotForHandle(playerTex)); // ImGuiの表示倍率（物理には影響しない）
-						const AssetEditor::FrameSource frameSource = AssetEditor::GetFrame(
-							AssetEditor::PlayerSlotForHandle(playerTex), animationFrame);
 						if (playerTex >= 0) {
-							const float drawW = static_cast<float>(frameSource.w) * kPlayerDrawScale;
-							const float drawH = static_cast<float>(frameSource.h) * kPlayerDrawScale;
+							const auto sprite = ExactPlayerBattle::GetPlayerSprite(playerTex, animationFrame);
+							const auto& frameSource = sprite.frame;
+							const float drawW = sprite.width;
+							const float drawH = sprite.height;
 							const float sideX = (player.isFacingRight ? 1.0f : -1.0f) * drawW * 0.5f;
 							const float cx = player.pos.x + ExactPlayerBattle::playerShakeX;
 							const float drawBottomY = player.pos.y + kPlayerHalfH + ExactPlayerBattle::playerShakeY;
@@ -4401,11 +4419,16 @@ namespace ExactSampleAlternateBattle {
 			}
 
 			snapshot.position = { player.pos.x,720.0f - player.pos.y };
+			snapshot.bodyDamageCenter = ExactPlayerBattle::BodyDamageCenter(snapshot.position, playerTex, animationFrame, kPlayerHalfH);
 			snapshot.velocity = { player.Velocity.x,-player.Velocity.y };
 			snapshot.gripping = false;
 			snapshot.pulling = false;
 			snapshot.gripIndex = -1;
 			for (int h = 0; h < 2; ++h) {
+				// 描画される触手の終点を、そのままワールド座標の被弾判定に使う。
+				snapshot.handTipActive[h] = sets[h].isActive && sets[h].t.len >= 2.0f;
+				const Vector2 tip = pts[h][kTentacleSeg];
+				snapshot.handTip[h] = { tip.x, 720.0f - tip.y };
 				snapshot.handGripIndex[h] =
 					(sets[h].isActive && sets[h].state == kSetOut &&
 						sets[h].gripPhase != kGripUnwind) ? sets[h].gripIdx : -1;
@@ -4488,7 +4511,12 @@ namespace ExactPlayerBattle {
 			RequestReleaseAllGrips();
 		}
 	}
-	void SetBossAnchorStart(int index) { bossAnchorStart = index; }
+	void SetBossAnchorStart(int index) {
+		if (index == bossAnchorStart) return;
+		// 背景GPの追加・削除で番号がずれたら、古い番号の接続を解除する。
+		bossAnchorStart = index;
+		RequestReleaseAllGrips();
+	}
 	void SetGripPriorityTarget(int index) { gripPriorityTarget = index; }
 	int GripPriorityTarget() { return gripPriorityTarget; }
 	void SetMovingAnchorCount(int count) { movingAnchorCount = count > 0 ? count : 0; }
@@ -4530,7 +4558,9 @@ namespace ExactPlayerBattle {
 	void Reset() {
 		pendingReset = true;
 		holdToGrip = false;
+		lastBodyTex = -1;
 		current = {};
+		std::fill(std::begin(stakeResetRequest), std::end(stakeResetRequest), false);
 		posePending = false;
 		poseX = poseY = poseVX = poseVY = 0.0f;
 		poseRestoreJump = false;
@@ -4552,6 +4582,7 @@ namespace ExactPlayerBattle {
 	void SetAlternate(bool value) { if (alternate != value) { alternate = value; pendingReset = true; } }
 	bool IsAlternate() { return alternate; }
 	void Update(const ::Vector2* anchors, int count) {
+		count = (std::clamp)(count, 0, PeelEditor::kGripCapacity);
 		if (alternate) ExactSampleAlternateBattle::ExactBattleCommon::Frame<true>(true, false, pendingReset, anchors, count, current);
 		else ExactSampleNonAlternateBattle::Frame(true, false, pendingReset, anchors, count, current);
 		releaseBossGripsRequested = false;
@@ -4561,6 +4592,7 @@ namespace ExactPlayerBattle {
 		pendingReset = false;
 	}
 	void Draw() {
+		lastBodyTex = -1;
 		if (drawHidden) { return; }
 		if (alternate) ExactSampleAlternateBattle::ExactBattleCommon::Frame<true>(false, true, false, nullptr, 0, current);
 		else ExactSampleNonAlternateBattle::Frame(false, true, false, nullptr, 0, current);
@@ -4579,6 +4611,17 @@ namespace ExactPlayerBattle {
 	void SetPlayerTint(unsigned int color) { playerTint = color; }
 	void SetPlayerShake(float x, float y) { playerShakeX = x; playerShakeY = y; }
 	void SetDrawHidden(bool hidden) { drawHidden = hidden; }
+	void DrawPlayerHitbox(Vector2 center, float radius, unsigned int color, bool tentacle) {
+		if (drawHidden) return;
+		RenderCamera::Scope camera(tentacle ? RenderCamera::Tentacle : RenderCamera::Player);
+		const int height = alternate ? 720 : ExactSampleNonAlternateBattle::kWindowHeight;
+		const bool legacyWorld = !alternate && largeArena && worldDraw;
+		const auto screen = RenderCameraDraw::Point(static_cast<int>(std::lround(center.x)),
+			static_cast<int>(std::lround(static_cast<float>(height) - center.y)), height, legacyWorld);
+		const int px = (std::max)(1, RenderCameraDraw::Size(static_cast<int>(std::lround(radius)), legacyWorld));
+		if (RenderCamera::Visible()) Novice::DrawEllipse(screen.x, screen.y, px, px, 0.0f, color, kFillModeWireFrame);
+	}
+
 	void DrawPlayerBodyLast() {
 		if (drawHidden || lastBodyTex < 0) { return; }
 		Novice::DrawQuad(lastBodyQuad[0], lastBodyQuad[1], lastBodyQuad[2], lastBodyQuad[3],

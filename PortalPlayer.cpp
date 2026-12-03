@@ -1,5 +1,6 @@
 #include "PlayerTuning.h"
 #include "PortalPlayer.h"
+#include "ExactPlayerBattle.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
 #include "ScoreSystem.h"
@@ -22,7 +23,9 @@ namespace {
 
 void PortalPlayer::Initialize(Vector2 position) {
     position_ = position;
-    sampleGripping_ = samplePulling_ = sampleGripAttached_ = false;
+    damageBodyCenter_ = position;
+    sampleGripping_ = samplePulling_ = false;
+    damageTipCount_ = 0;
     nextArmorPeelRequest_ = -1;
     payoutFrames_ = 0; activeTentacleSlot_ = -1;
     velocity_ = {}; aim_ = { 1,0 }; facing_ = 1;
@@ -648,6 +651,7 @@ bool PortalPlayer::TakeDamage(int damage, Vector2 source) {
     velocity_.x = (position_.x < source.x) ? -7.0f : 7.0f;
     velocity_.y = 7.0f;
     ReleaseAll();
+    ExactPlayerBattle::RequestReleaseAllGrips();
     armorPeelFrames_ = 0; armorPeelTarget_ = -1; armorTetherSlot_ = -1;
     normalAttackFrames_ = 0;
 
@@ -671,11 +675,24 @@ void PortalPlayer::ApplyWakeBlast(Vector2 bossPosition, float pushX, float downS
     hitConfirmFrames_ = 12;
 }
 
-void PortalPlayer::SyncSamplePose(Vector2 pos, Vector2 vel, bool gripping, bool pulling, bool attached) {
-    position_ = pos;velocity_ = vel;
-    sampleGripping_ = gripping;samplePulling_ = pulling;
-    sampleGripAttached_ = attached;
-    grounded_ = (pos.y <= 128.1f);
+void PortalPlayer::DrawDamageHitboxes(bool enabled) const {
+    if (!PortalDraw::showPlayerHitbox || IsDefeated()) return;
+    const unsigned int color = enabled && CanTakeDamage() ? 0x6CFF93FF : 0xB4B4B4FF;
+    for (Vector2 point : DamageCenters())
+        ExactPlayerBattle::DrawPlayerHitbox(point, DamageRadius(), color, UsesTentacleDamageHitboxes());
+}
+
+void PortalPlayer::SyncSamplePose(const ExactPlayerBattle::Snapshot& sample) {
+    position_ = sample.position;
+    damageBodyCenter_ = sample.bodyDamageCenter;
+    velocity_ = sample.velocity;
+    sampleGripping_ = sample.gripping;
+    samplePulling_ = sample.pulling;
+    damageTipCount_ = 0;
+    for (int hand = 0; hand < 2; ++hand) {
+        if (sample.handTipActive[hand]) damageTips_[damageTipCount_++] = sample.handTip[hand];
+    }
+    grounded_ = (position_.y <= 128.1f);
     if (hurtFrames_ > 0)--hurtFrames_;
 }
 

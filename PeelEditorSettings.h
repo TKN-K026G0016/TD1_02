@@ -5,6 +5,7 @@
 #include <string>
 #include <cmath>
 #include <algorithm>
+#include "BossBattleSettings.h"
 #ifdef USE_IMGUI
 #include <imgui.h>
 #endif
@@ -17,7 +18,8 @@ namespace PeelEditor {
     inline constexpr int kCustomFirst = 10; // 9は既存の目GP
     inline constexpr int kTargetCount = kCustomFirst + kMaxScrews - 3;
     static_assert(kMaxScrews >= 8, "Existing stage1 slots must fit");
-    inline constexpr int kGripCapacity = 12 + kTargetCount + 2; // 背景GP 8 + 配置GP 4 + ボス対象 + 余裕
+    inline constexpr int kEditorGripCapacity = 4;
+    inline constexpr int kGripCapacity = BossBattleSettings::kMaxAnchors + kEditorGripCapacity + kTargetCount;
     inline bool ValidForm(int form) { return form >= 0 && form < 4; }
     inline int BaseCount(int form) { return ValidForm(form) ? kBuiltInScrewCount[form] : 0; }
     inline int TargetId(int form, int id) {

@@ -143,6 +143,8 @@ void UpdateStage() {
         }
         return;
     }
+    if (!StageBattleEditor::CanAdvanceBattle()) return;
+
     // 演出中は戦闘を止める。雲ステージだけは雲を動かし続ける
     if (RoundIntro::IsPlaying()) {
         RoundIntro::Update();

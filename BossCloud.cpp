@@ -1,9 +1,12 @@
 #include "RenderCameraDraw.h"
 #include "CameraBackgroundTuning.h"
 #include "BossCloud.h"
+#include "Effect.h"
 #include "RoundIntro.h"
 #include "ExactPlayerBattle.h"
 #include "PlayerTuning.h"
+#include "Scene_Manager.h"
+#include <algorithm>
 #include <map>
 #include <string>
 #include <cmath>
@@ -153,6 +156,8 @@ namespace CloudRuntime {
 	}
 
 	CloudBoss::CloudBoss() {
+		InitEffect();
+		playerCombat.Initialize({ px,kWindowHeight - py });
 		// ラウンド1・2と同じ共通プレイヤーを、床・天井のない空中ステージ用にする
 		ExactPlayerBattle::Reset();
 		ExactPlayerBattle::SetSkyMode(true);
@@ -164,6 +169,61 @@ namespace CloudRuntime {
 		bgTexture[0] = GetTexture(TextureType::Background1Form3);
 		bgTexture[1] = GetTexture(TextureType::Background2Form3);
 		bgTexture[2] = GetTexture(TextureType::Background3Form3);
+	}
+
+	Vector2 CloudBoss::SunOrbPosition(int index) const {
+		const float spread = timer >= 60 && timer < 220
+			? sinf(static_cast<float>(timer - 60) / 160.0f * kPi) * 350.0f : 0.0f;
+		const float orbAngle = static_cast<float>(frame) * 0.03f + static_cast<float>(index) * kPi / 4.0f + spread * 0.01f;
+		const float radius = sunR + 25.0f * (sunR / 80.0f) + spread;
+		return { kSunX + cosf(orbAngle) * radius,kSunY + sinf(orbAngle) * radius };
+	}
+
+	void CloudBoss::CheckPlayerDamage() {
+		if (!playerCombat.CanTakeDamage()) return;
+		const float radius = PortalPlayer::DamageRadius();
+		const auto hitCircle = [&](float x, float y, float r, int damage) {
+			const float reach = radius + r;
+			const ::Vector2 source = { x,kWindowHeight - y };
+			for (const ::Vector2 center : playerCombat.DamageCenters()) {
+				const float dx = center.x - source.x, dy = center.y - source.y;
+				if (dx * dx + dy * dy <= reach * reach)
+					return playerCombat.TakeDamage(damage, source);
+			}
+			return false;
+			};
+		const auto hitLightning = [&](float x, float top) {
+			for (const ::Vector2 center : playerCombat.DamageCenters()) {
+				const float y = kWindowHeight - center.y;
+				const float dx = center.x - (std::clamp)(center.x, x - 24.0f, x + 24.0f);
+				const float dy = y - (std::clamp)(y, top, static_cast<float>(kWindowHeight));
+				if (dx * dx + dy * dy <= radius * radius)
+					return playerCombat.TakeDamage(18, { x,center.y });
+			}
+			return false;
+			};
+		if (attack == 1 && timer >= 95 && timer < 110) {
+			for (float x : thunderX) if (hitLightning(x, 290.0f)) return;
+		}
+		if (attack == 2 && timer >= 135 && timer < 170 && hitCircle(bossX, bossY, 32.0f * bossScale, 24)) return;
+		if (attack == 3 && timer >= 330 && timer < 345 && bossY + 55.0f < kWindowHeight &&
+			hitLightning(lightX, bossY + 55.0f)) return;
+		if (shock && waterH > 0.0f) {
+			for (const ::Vector2 center : playerCombat.DamageCenters())
+				if (center.y - radius <= waterH && playerCombat.TakeDamage(12, { center.x,waterH })) return;
+		}
+		if (attack == 4) {
+			for (int i = 0; i < kFrogNum; ++i)
+				if (flying[i] && hitCircle(fx[i], fy[i], kFrogShotSize * 0.5f, 10)) return;
+		}
+		if (attack == 5 && !sunBroken && sunR > 0.0f) {
+			for (int i = 0; i < 8; ++i) {
+				const Vector2 orb = SunOrbPosition(i);
+				if (hitCircle(orb.x, orb.y, 12.0f * sunR / 80.0f, 10)) return;
+			}
+		}
+		for (const auto& bullet : bullets)
+			if (bullet.on && hitCircle(bullet.x, bullet.y, 10.0f, 10)) return;
 	}
 
 	bool CloudBoss::QueueAttackTest(int number) {
@@ -224,6 +284,7 @@ namespace CloudRuntime {
 				peels[i].on = false;
 			}
 			isClear = false;
+			playerCombat.Initialize({ px,kWindowHeight - py });
 			clearT = 0;
 			eyeVy = 0.0f;
 			eyeT = 0;
@@ -865,6 +926,7 @@ namespace CloudRuntime {
 			// 雲(の攻撃)が、主人公の位置を狙うために使う(画面座標)
 			px = snap.position.x;
 			py = kWindowHeight - snap.position.y;
+			playerCombat.SyncSamplePose(snap);
 
 			// 抜けた杭は消す(次に使い回す時に、耐久などを元に戻す)
 			for (int index : { snap.peeledStake, snap.peeledBackground[0], snap.peeledBackground[1] }) {
@@ -1010,6 +1072,15 @@ namespace CloudRuntime {
 		}
 		else {
 			timer = 0;
+		}
+
+		// 描画側と同じ攻撃フレームの判定を、プレイヤー移動後の座標で調べる。
+		if (playerOn && !isClear) {
+			CheckPlayerDamage();
+			if (playerCombat.IsDefeated()) {
+				ChangeScene(Scene::GameOver);
+				return;
+			}
 		}
 
 #pragma region 背景のスクロール

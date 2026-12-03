@@ -162,10 +162,7 @@ namespace {
     void box(Vector2 p, float w, float h, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; Novice::DrawBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
     bool damage(int n, Vector2 source) {
         if (!GameHudEditor::UsesHp()) return false;
-        if (!arena.GetPlayer().TakeDamage(n, source)) return false;
-        // 共通サンプル側の触手も解除して、被弾時に接続が残らないようにする。
-        ExactPlayerBattle::RequestReleaseAllGrips();
-        return true;
+        return arena.GetPlayer().TakeDamage(n, source);
     }
     void spawn(Vector2 p, Vector2 v, Weapon weapon) {
         const bool cutter = weapon == Cutter;
@@ -259,9 +256,14 @@ namespace {
     }
     // 前フレームからの移動線分も調べ、高速弾がプレイヤーをすり抜けないようにする。
     bool hitSegment(Vector2 a, Vector2 b, float radius) {
-        const Vector2 d = sub(b, a), toward = sub(s.p, a);
-        const float t = clamp((toward.x * d.x + toward.y * d.y) / (d.x * d.x + d.y * d.y + 0.0001f), 0, 1);
-        return len(sub(s.p, { a.x + d.x * t, a.y + d.y * t })) <= radius + PortalPlayer::DamageRadius();
+        const Vector2 d = sub(b, a);
+        for (Vector2 center : arena.GetPlayer().DamageCenters()) {
+            const Vector2 toward = sub(center, a);
+            const float t = clamp((toward.x * d.x + toward.y * d.y) / (d.x * d.x + d.y * d.y + 0.0001f), 0, 1);
+            if (len(sub(center, { a.x + d.x * t, a.y + d.y * t })) <= radius + PortalPlayer::DamageRadius())
+                return true;
+        }
+        return false;
     }
     void updateShots() {
         for (auto& b : s.shots) {
@@ -277,10 +279,10 @@ namespace {
                 if (b.p.y < Floor + r) { b.p.y = 2 * (Floor + r) - b.p.y; b.v.y = -b.v.y; }
                 else if (b.p.y > H - r) { b.p.y = 2 * (H - r) - b.p.y; b.v.y = -b.v.y; }
             }
-            if (b.life && arena.GetPlayer().HasDamageHitbox() &&
-                hitSegment(previous, b.p, b.cutter ? 34.0f : 10.0f)) {
-                damage(tuning.damage[b.cutter ? Cutter : Burst], b.p);
-                if (!b.cutter) b.life = 0;
+            if (b.life && GameHudEditor::UsesHp() && arena.GetPlayer().CanTakeDamage() &&
+                hitSegment(previous, b.p, b.cutter ? 34.0f : 10.0f) &&
+                damage(tuning.damage[b.cutter ? Cutter : Burst], b.p) && !b.cutter) {
+                b.life = 0;
             }
             if (!b.cutter && (b.p.x < 0 || b.p.x > W || b.p.y < Floor || b.p.y > H)) b.life = 0;
         }
@@ -492,11 +494,18 @@ void Stage4::Update() {
         case Napalm: // ナパーム：固定した落下地点を順番に攻撃し、床に炎が残る。
             for (int i = 0;i < NapalmCount;++i) {
                 const int t = s.age - s.warning - i * NapalmStep;
-                const float x = napalmX(i), dx = std::fabs(s.p.x - x);
-                if (t >= 0 && t < NapalmBlast && dx < NapalmHalfWidth + PortalPlayer::DamageRadius())
-                    damage(tuning.damage[Napalm], { x,s.p.y });
-                else if (t >= NapalmBlast && t < NapalmEnd && dx < 115 + PortalPlayer::DamageRadius() &&
-                    s.p.y - PortalPlayer::DamageRadius() < Floor + FlameHeight) damage(tuning.flameDamage, { x,Floor });
+                const float x = napalmX(i);
+                const float radius = PortalPlayer::DamageRadius();
+                for (Vector2 center : player.DamageCenters()) {
+                    const float dx = std::fabs(center.x - x);
+                    if (t >= 0 && t < NapalmBlast && dx < NapalmHalfWidth + radius) {
+                        if (damage(tuning.damage[Napalm], { x,center.y })) break;
+                    }
+                    else if (t >= NapalmBlast && t < NapalmEnd && dx < 115 + radius &&
+                        center.y - radius < Floor + FlameHeight) {
+                        if (damage(tuning.flameDamage, { x,Floor })) break;
+                    }
+                }
             }
             if (s.age >= s.warning + (NapalmCount - 1) * NapalmStep + NapalmEnd) endAttack();
             break;
@@ -598,7 +607,6 @@ void Stage4::Draw() {
     camera.Set(RenderCamera::None);
     PrepareGameOverStagePlayerDraw();
     DrawEffectAsObj();
-    PrepareGameOverStagePlayerDraw();
     arena.DrawPlayer();
     DrawEffectAsUI();
     GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, CoreMaxHp, remaining(), s.maxParts, s.rushing);

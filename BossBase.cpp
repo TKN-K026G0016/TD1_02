@@ -22,6 +22,7 @@ using PortalMath::Approach;
 #include "Play_Ui.h"
 #include "Se.h"
 #include <cmath>
+#include <algorithm>
 #include <cstring>
 #include <Novice.h>
 
@@ -302,7 +303,8 @@ void Boss::SetTargetMotion(Vector2 velocity, bool grounded, bool usingWire) {
 	// 【AIの観察】動かず地上にいるプレイヤーはコマ攻撃の優先度が上がる。
 	if (grounded && Abs(velocity.x) < 1.5f) {
 		if (targetStillFrames_ < 180) ++targetStillFrames_;
-	} else {
+	}
+	else {
 		targetStillFrames_ = 0;
 	}
 }
@@ -512,7 +514,7 @@ void Boss::UpdateBullets() {
 	}
 }
 // ボスの攻撃とプレイヤーの距離や重なりを調べ、ダメージ量を返す。
-int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitSource) {
+int Boss::TryHitPlayer(std::span<const Vector2> playerPositions, float playerRadius, Vector2* hitSource) {
 
 #pragma region 攻撃判定なし
 	// 墜落から連打のあいだは無防備なボス。攻撃判定を完全に止める。
@@ -522,9 +524,20 @@ int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitS
 
 #pragma endregion
 
+	const auto touchesCircle = [&](Vector2 center, float radius) {
+		return std::any_of(playerPositions.begin(), playerPositions.end(), [&](Vector2 point) {
+			return Dist2(point, center) <= radius * radius;
+			});
+		};
+	const auto touchesBox = [&](float halfW, float halfH) {
+		return std::any_of(playerPositions.begin(), playerPositions.end(), [&](Vector2 point) {
+			return Abs(point.x - position_.x) <= halfW + playerRadius &&
+				Abs(point.y - position_.y) <= halfH + playerRadius;
+			});
+		};
 	for (auto& b : bullets_) if (b.active) {
 		const float r = playerRadius + 10.0f;
-		if (Dist2(playerPosition, b.position) <= r * r) {
+		if (touchesCircle(b.position, r)) {
 			b.active = false;
 			if (hitSource) *hitSource = b.position;
 			return BossStage1::kBulletDamage;
@@ -535,22 +548,20 @@ int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitS
 	if (state_ == BossState::Toy) {
 		const float toyRadius = nextAttack_ == BossAttack::Top ? battleSettings_.topHitRadius : 48.0f;
 		const float r = playerRadius + toyRadius;
-		if (Dist2(playerPosition, toyPosition_) <= r * r && !toyHasHitPlayer_) {
+		if (touchesCircle(toyPosition_, r) && !toyHasHitPlayer_) {
 			toyHasHitPlayer_ = true;
 			if (hitSource) *hitSource = toyPosition_;
 
 			return BossStage1::kToyDamage;
 		}
-		if (Dist2(playerPosition, toyPosition_) > r * r * 4.0f) toyHasHitPlayer_ = false;
+		if (!touchesCircle(toyPosition_, r * 2.0f)) toyHasHitPlayer_ = false;
 	}
 
 #pragma endregion
 
 #pragma region 突進(Old)
 	if (coasterStage_ && state_ == BossState::Rush) {
-		const float dx = Abs(playerPosition.x - position_.x);
-		if (dx <= BossStage1::kBossWidth * 0.5f + playerRadius &&
-			Abs(playerPosition.y - position_.y) <= kHitRadius + playerRadius) {
+		if (touchesBox(BossStage1::kBossWidth * 0.5f, kHitRadius)) {
 			rushHitPlayer_ = true;
 			if (hitSource) *hitSource = position_;
 
@@ -568,7 +579,7 @@ int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitS
 		const float halfW = (state_ == BossState::TackleHorizonForm2) ? BossStage1::kBossWidth * 0.5f : kHitRadius;
 		const float halfH = (state_ == BossState::TackleHorizonForm2) ? kHitRadius : BossStage1::kBossWidth * 0.5f;
 
-		if (Abs(playerPosition.x - position_.x) <= halfW + playerRadius && Abs(playerPosition.y - position_.y) <= halfH + playerRadius) {
+		if (touchesBox(halfW, halfH)) {
 			if (hitSource) *hitSource = position_;
 			return kTackleForm2DamageValue;
 		}
@@ -581,7 +592,7 @@ int Boss::TryHitPlayer(Vector2 playerPosition, float playerRadius, Vector2* hitS
 		(state_ == BossState::Press &&
 			(pressPhase_ == PressPhase::Dive || pressPhase_ == PressPhase::Impact));
 	const float r = playerRadius + kHitRadius;
-	if (dangerous && Dist2(playerPosition, position_) <= r * r) {
+	if (dangerous && touchesCircle(position_, r)) {
 		if (state_ == BossState::Rush) rushHitPlayer_ = true;
 		if (hitSource) *hitSource = position_;
 		return state_ == BossState::Rush ? 18 : 24;
@@ -607,7 +618,8 @@ void Boss::UpdateArm(void) {
 			armEasingT_ = 1.0f;
 		}
 
-	} else {
+	}
+	else {
 		armEasingT_ -= dataArm.armEasingSpeed_;
 		if (armEasingT_ <= 0.0f) {
 			armEasingT_ = 0.0f;
@@ -669,7 +681,8 @@ void Boss::Update() {
 					// タックル攻撃が選ばれた場合、まずはFrameOut処理へ
 					if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2 || nextAttack_ == BossAttack::BreakCoaster) {
 						ChangeState(BossState::FrameOutForm2);
-					} else {
+					}
+					else {
 						ChangeState(BossState::Warning);
 					}
 				}
@@ -702,7 +715,8 @@ void Boss::Update() {
 			//ヨーヨーとコマをアームの先に合わせる
 			if (toyDirection_ == 1) {
 				toyPosition_ = { armPosition_.x + toyReadyOffset_.x, armPosition_.y + toyReadyOffset_.y };
-			} else {
+			}
+			else {
 				toyPosition_ = { armPosition_.x - toyReadyOffset_.x, armPosition_.y + toyReadyOffset_.y };
 			}
 
@@ -894,7 +908,8 @@ void Boss::Update() {
 		//プレイヤーの逆方向に吹き飛ぶ
 		if (dataBlowAway.blowToRight) {
 			position_.x += dataBlowAway.moveSpeedX;
-		} else {
+		}
+		else {
 			position_.x -= dataBlowAway.moveSpeedX;
 		}
 		position_.y += dataBlowAway.moveSpeedY;
@@ -961,13 +976,15 @@ void Boss::Update() {
 				ShakeCamera(1.8f, 3);
 			}
 			if (stateFrame_ >= 90) ChangeState(BossState::Recovery);
-		} else {
+		}
+		else {
 			// ステージ1は従来通り、2回の3方向射撃。
 			if (stateFrame_ == 9 || stateFrame_ == 28) {
 				for (int i = -1; i <= 1; ++i) Shoot(i);
 				ShakeCamera(1.8f, 3);
 				position_.x -= rushDirection_ * 16.0f;
-			} else if (stateFrame_ > 9 && stateFrame_ < 42) {
+			}
+			else if (stateFrame_ > 9 && stateFrame_ < 42) {
 				flightVelocity_.x *= 0.88f;
 				position_.x = Clamp(position_.x + flightVelocity_.x, 225.0f, 1055.0f);
 			}
@@ -1082,7 +1099,8 @@ void Boss::ChangeState(BossState next) {
 			if (coasterStage_) {
 				const float outside = Stage2Tuning::values.flybyOutsideMargin + halfWidth;
 				rushTargetX_ = (rushDirection_ > 0) ? 1280.0f + outside : -outside;
-			} else {
+			}
+			else {
 				rushTargetX_ = (rushDirection_ > 0)
 					? BossStage1::kArenaRight - halfWidth
 					: BossStage1::kArenaLeft + halfWidth;
@@ -1204,7 +1222,8 @@ void Boss::ChangeState(BossState next) {
 			float playerX = targetPosition_->x;
 			if (position_.x >= playerX) {
 				dataBlowAway.blowToRight = true;
-			} else {
+			}
+			else {
 				dataBlowAway.blowToRight = false;
 			}
 		}
@@ -1363,7 +1382,8 @@ void Boss::DamageByFinishRash(void) {
 
 		ShakeCamera(dataFinishRush.shakeCameraPow, dataFinishRush.shakeCameraTime);
 
-	} else {
+	}
+	else {
 		hp_ = 0;
 	}
 }
