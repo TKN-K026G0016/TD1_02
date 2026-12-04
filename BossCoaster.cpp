@@ -19,6 +19,7 @@ using PortalMath::Dist2;
 using PortalMath::Approach;
 
 #include "Effect.h"
+#include "Input.h"
 
 #pragma region 足場関連(Stageに移すかも)
 
@@ -32,6 +33,10 @@ static constexpr float kPitHalfWidth = 200.0f;
 //コースター破壊時のエフェクトの位置
 static constexpr Vector2i kExplosionCreateRange = { 120, 30 };
 static constexpr unsigned int kPieceColor = 0x323255FF;
+
+static constexpr float kBreakCoasterShakeCameraPow = 30.0f;
+static constexpr int kBreakCoasterShakeCameraTime = 30;
+static constexpr float kBreakCoasterShakeGamepadPow = 0.4f;
 
 #pragma endregion
 
@@ -467,6 +472,10 @@ void Boss::BreakCoaster(void) {
 
         //穴を生成
         ExactPlayerBattle::SetCenterPit(true, kPitHalfWidth);
+
+        ShakeCamera(kBreakCoasterShakeCameraPow, kBreakCoasterShakeCameraTime);
+        StartVibration(kBreakCoasterShakeGamepadPow, kBreakCoasterShakeCameraTime);
+
     }
 
     //終了処理

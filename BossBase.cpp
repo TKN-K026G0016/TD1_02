@@ -19,6 +19,7 @@ using PortalMath::Approach;
 #include "PortalDraw.h"
 #include "PortalConfig.h"
 #include "Effect.h"
+#include "Input.h"
 #include "Play_Ui.h"
 #include "Se.h"
 #include "ScoreSystem.h"
@@ -49,6 +50,12 @@ struct DataFinishRush {
 	//振動の強さ
 	float shakeCameraPow = 30.0f;
 	int shakeCameraTime = 3;
+
+	float shakeGamepadPow = 0.4f;
+	int shakeGamepadTime = 10;
+	float shakeGamepadFinishPow = 0.8f;
+	int shakeGamepadFinishTime = 100;
+
 };
 static DataFinishRush dataFinishRush;
 
@@ -886,6 +893,8 @@ void Boss::Update() {
 			TriggerFinishRushScreenEffect(false);
 			TriggerBossHpGaugeFocus(false);
 
+			StartVibration(dataFinishRush.shakeGamepadFinishPow, dataFinishRush.shakeGamepadFinishTime);
+
 			//削り切ったらクリア処理へ
 			if (hp_ <= 0) {
 				ChangeState(BossState::Defeated);
@@ -1378,7 +1387,9 @@ void Boss::DamageByFinishRash(void) {
 	for (int i = 0; i < 2; i++) {
 		CreatePieceEffect(position_, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 	}
+
 	PlaySe(SeType::HitFinishRush);
+	StartVibration(dataFinishRush.shakeGamepadPow, dataFinishRush.shakeGamepadTime);
 
 	if (hp_ - dataFinishRush.damage >= 0) {
 		hp_ -= dataFinishRush.damage;

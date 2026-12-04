@@ -6,6 +6,21 @@
 
 #include "Effect.h"
 #include "Se.h"
+#include "Input.h"
+
+#pragma region データ: 振動演出
+
+static constexpr float kBreakWindScrewShakeCameraPow = 10.0f;
+//緩めで破壊時のコントローラ振動量
+static constexpr float kBreakWindScrewShakeGamepadPow = 0.3f;
+static constexpr int kBreakWindScrewShakeGamepadTime = 10;
+
+//引き剝がしで破壊時のコントローラ振動量
+static constexpr float kBreakPeelOffShakeCameraPow = 30.0f;
+static constexpr float kBreakPeelOffShakeGamepadPow = 0.7f;
+static constexpr int kBreakPeelOffShakeGamepadTime = 30;
+
+#pragma endregion
 
 // Boss-side armor mechanics. The sample player remains responsible for
 // physics, two-arm grappling and its 96-segment tentacle rendering.
@@ -75,6 +90,10 @@ public:
 					CreatePieceEffect(pos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 				}
 				PlaySe(SeType::BreakPartsByWing);
+
+				ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
+				StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
+
 				return i;
 			}
 		}
@@ -127,11 +146,13 @@ public:
 					resultFrames_ = 60;
 
 					//Effect
-					//for (int i = 0; i < 2; i++) {
 					CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
-					//}
+
 					//Se
 					PlaySe(SeType::BreakPartsByWing);
+
+					ShakeCamera(kBreakWindScrewShakeCameraPow, kBreakWindScrewShakeGamepadTime);
+					StartVibration(kBreakWindScrewShakeGamepadPow, kBreakWindScrewShakeGamepadTime);
 
 					return part;
 				}
@@ -162,12 +183,15 @@ public:
 				Vector2 screwPosition = gripPoints[snap.yankTarget];
 				CreatePeelOffEffect(screwPosition, TypeDrawEffect::Obj);
 				CreatePeelOffBackground();
-				CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
+				CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::L, TypeDrawEffect::Obj);
 				for (int i = 0; i < 3; i++) {
 					CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 				}
 
 				CreateCircleEffect(screwPosition, kPeelOffShockRadius, 0.05f, RED, TypeDrawEffect::Obj);
+
+				ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
+				StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
 
 				//Se
 				PlaySe(SeType::BreakPartsByPeelOff);
@@ -248,9 +272,17 @@ public:
 			if (loosen_[part] < 1.0f || (count > 0 && peeled[0] == part)) continue;
 			peeled[count++] = part;
 			const Vector2 point = gripPoints[index];
+
 			CreatePeelOffEffect(point, TypeDrawEffect::Obj);
 			CreatePeelOffBackground();
-			CreatePieceEffect(point, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
+			CreatePieceEffect(point, WHITE, TypePieceEffect::L, TypeDrawEffect::Obj);
+			for (int i = 0; i < 3; i++) {
+				CreatePieceEffect(point, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+			}
+
+			ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
+			StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
+
 			PlaySe(SeType::BreakPartsByPeelOff);
 			success_ = true;
 			resultFrames_ = 60;

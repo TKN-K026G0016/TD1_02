@@ -38,6 +38,14 @@ namespace ExactPlayerBattle {
 
 #pragma endregion
 
+#pragma region データ: 振動関係
+
+	//巻取り中の振動
+	static constexpr float kWindingUpShakeGamepadPow = 0.2f;
+	static constexpr int kWindingUpShakeGamepadTime = 5;
+
+#pragma endregion
+
 #pragma region タコ殴りラッシュ関連
 	struct DataFinishRush {
 		int hand = 0;
@@ -1355,6 +1363,8 @@ namespace ExactSampleNonAlternateBattle {
 							else if (pullSumX < -0.1f) {
 								player.isFacingRight = false;
 							}
+
+							StartVibration(ExactPlayerBattle::kWindingUpShakeGamepadPow, ExactPlayerBattle::kWindingUpShakeGamepadTime);
 						}
 
 					}

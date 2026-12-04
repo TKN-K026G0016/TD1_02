@@ -6,6 +6,7 @@
 #include "ScoreSystem.h"
 
 #include "Effect.h"
+#include "Input.h"
 
 #include <cmath>
 using namespace PortalMath;
@@ -14,6 +15,16 @@ using namespace PortalMath;
 
 //タコ殴りラッシュ中か
 static bool isFinishRush = false;
+#pragma endregion
+
+#pragma region データ: 被弾演出
+
+//カメラの振動量
+static constexpr  float kDamageShakeCameraPow = 20.0f;
+//カメラの振動時間
+static constexpr int kDamageShakeCameraTime = 20;
+//コントローラの振動量
+static float kDamageShakeGamepadPow = 0.5f;
 
 #pragma endregion
 
@@ -650,6 +661,11 @@ bool PortalPlayer::TakeDamage(int damage, Vector2 source) {
     armorPeelFrames_ = 0; armorPeelTarget_ = -1; armorTetherSlot_ = -1;
     normalAttackFrames_ = 0;
 
+    //振動処理
+    ShakeCamera(kDamageShakeCameraPow, kDamageShakeCameraTime);
+    StartVibration(kDamageShakeGamepadPow, kDamageShakeCameraTime);
+
+    //Effect
     CreatePlayerDamageEffect(position_, TypeDrawEffect::Obj);
 
     return true;
