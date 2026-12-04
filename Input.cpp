@@ -595,7 +595,7 @@ bool CheckInputAction(InputAction action) {
 		}
 		//ゲームパッド
 		else {
-			if (isPressRB || !isPressRT) {
+			if (isPressRB || isPressRT) {
 				return true;
 			} else {
 				return false;

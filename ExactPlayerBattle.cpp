@@ -1869,7 +1869,6 @@ namespace ExactSampleNonAlternateBattle {
 				// 触手の色で色分け。
 				auto DrawLRBadge = [&](int setIdx, float cx, float cy, float size, unsigned int col)
 					{
-						col = 0;
 						//左
 						if (setIdx == 0) {
 							if (CheckInputAction(InputAction::TentaclePressL)) {
@@ -1881,7 +1880,10 @@ namespace ExactSampleNonAlternateBattle {
 							}
 
 							int index = (GetIsConnectGamePad()) ? 0 : 1;
-							DrawTextureAsObj(ExactPlayerBattle::tentacleGuideLTexture[index], Vector2{ cx, cy }, { size, size }, 0.0f, false);
+							Texture badge = ExactPlayerBattle::tentacleGuideLTexture[index];
+							badge.color = col;
+							DrawRotSprite(badge.tHandle, cx, cy, size, 0.0f,
+								badge.refSize.x * badge.animNum, 0, badge.refSize.x, badge.refSize.y, badge.color);
 						}
 						//右
 						else {
@@ -1894,16 +1896,11 @@ namespace ExactSampleNonAlternateBattle {
 							}
 
 							int index = (GetIsConnectGamePad()) ? 0 : 1;
-							DrawTextureAsObj(ExactPlayerBattle::tentacleGuideRTexture[index], Vector2{ cx, cy }, { size, size }, 0.0f, false);
+							Texture badge = ExactPlayerBattle::tentacleGuideRTexture[index];
+							badge.color = col;
+							DrawRotSprite(badge.tHandle, cx, cy, size, 0.0f,
+								badge.refSize.x * badge.animNum, 0, badge.refSize.x, badge.refSize.y, badge.color);
 						}
-
-						//if (lrTex >= 0) {
-						//	DrawRotSprite(lrTex, cx, cy, size, 0.0f, setIdx * kLRSpriteSize, 0, kLRSpriteSize, kLRSpriteSize, col);
-						//}
-						//else {
-						//	int rad = static_cast<int>(size * 0.5f);
-						//	WorldEllipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
-						//}
 					};
 
 				// L/Rの周りを回る半円矢印2本(ang:回転角)。絵が無ければ丸枠
