@@ -31,6 +31,9 @@ namespace ExactPlayerBattle {
     void SetBossAnchorStart(int index);
     void SetGripPriorityTarget(int index);
     int GripPriorityTarget();
+    // 0以上なら、その番号の杭だけを狙える(他の杭は見えたまま、触手の狙い先から外す)。-1で解除。
+    void SetGripOnlyTarget(int index);
+    int GripOnlyTarget();
     // 第2ステージでスクロールする背景GPの個数（0なら通常ステージ）。
     void SetMovingAnchorCount(int count);
     void RequestReleaseBossGrips();

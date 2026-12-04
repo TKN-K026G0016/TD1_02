@@ -4,6 +4,8 @@
 #include "PortalPlayer.h"
 #include "StageBattleContext.h"
 #include "BossBase.h"
+#include "StageBattle.h"
+#include "CloudStage.h"
 
 #include "Tool.h"
 #include "Input.h"
@@ -178,9 +180,19 @@ void PlayerHpGauge::Init(void) {
 }
 
 void PlayerHpGauge::Update(void) {
-	const auto& player = StageBattleInternal::battleContext.arena.GetPlayer();
-	float hp = ToFloat(player.GetHp());
-	float maxHp = ToFloat(player.GetMaxHp());
+	float hp = 0.0f;
+	float maxHp = 1.0f;
+	if (GetStageId() == StageId::Cloud) {
+		// 雲ステージは専用のプレイヤー(PortalPlayer)のHPを見る
+		const PortalPlayer& cloudPlayer = GetCloudPlayer();
+		hp = ToFloat(cloudPlayer.GetHp());
+		maxHp = ToFloat(cloudPlayer.GetMaxHp());
+	}
+	else {
+		const PortalPlayer& player = StageBattleInternal::battleContext.arena.GetPlayer();
+		hp = ToFloat(player.GetHp());
+		maxHp = ToFloat(player.GetMaxHp());
+	}
 	meterRate_ = hp / maxHp;
 
 #pragma region 減少演出処理
@@ -242,11 +254,16 @@ void BossHpGauge::Init(void) {
 
 void BossHpGauge::Update(void) {
 
-	const auto& boss = StageBattleInternal::battleContext.boss;
-	float bossHp = ToFloat(boss.GetHp());
-	float bossMaxHp = ToFloat(boss.GetMaxHp());
-
-	meterRate_ = bossHp / bossMaxHp;
+	if (GetStageId() == StageId::Cloud) {
+		// 雲ボスの残りHP率
+		meterRate_ = CloudBossHpRate();
+	}
+	else {
+		const Boss& boss = StageBattleInternal::battleContext.boss;
+		float bossHp = ToFloat(boss.GetHp());
+		float bossMaxHp = ToFloat(boss.GetMaxHp());
+		meterRate_ = bossHp / bossMaxHp;
+	}
 
 #pragma region 減少演出処理
 

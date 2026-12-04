@@ -15,7 +15,7 @@
 
 const char kWindowTitle[] = "TD1_1202_タイトル";
 
-// Windowsアプリでのエントリーポイント(main関数)
+// Windowsアプリのエントリーポイント
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	// ライブラリの初期化

@@ -42,6 +42,8 @@ static bool largeArenaCamera = false;
 static float zoomOverride = 0.0f;         // 0より大きい間は、この倍率へ寄る/引く(1未満=引き。演出用)
 static Vector2 extraScreenOffset = {};    // 画面上のずらし量(px・Y下向き)。ボスだけを動かす演出用
 void SetCameraZoomOverride(float zoom) { zoomOverride = zoom; }
+static bool freeArenaCamera = false;   // true: 大型アリーナでもステージ外まで映す(撃破後イベント用。足りない所は描画側で地面を伸ばす)
+void SetLargeArenaCameraFree(bool enabled) { freeArenaCamera = enabled; }
 void SetExtraScreenOffset(float x, float y) { extraScreenOffset = { x,y }; }
 static Vector2 largeTarget{};
 void SetLargeArenaCamera(bool enabled, float x, float y) {
@@ -95,15 +97,20 @@ void UpdateCamera(void) {
     if (largeArenaCamera) {
         const auto& cfg = CameraBackgroundTuning::Current();
         const float baseZoom = (std::max)(1.0f, cfg.zoom);
-        const float zoom = camera.bossMashCamera ? (std::max)(1.28f, baseZoom) : baseZoom;
-        camera.zoom += (zoom - camera.zoom) * 0.15f;
+        const float largeGoal = zoomOverride > 0.0f ? zoomOverride
+            : camera.bossMashCamera ? (std::max)(1.28f, baseZoom) : baseZoom;
+        camera.zoom += (largeGoal - camera.zoom) * 0.15f;
         const float hx = 640.0f / camera.zoom, hy = 360.0f / camera.zoom;
         const Vector2 focus = camera.bossMashCamera ? camera.mashFocus : largeTarget;
-        const float x = (std::max)(hx, (std::min)(2500.0f - hx, focus.x));
-        const float y = (std::max)(hy, (std::min)(1080.0f - hy, focus.y));
+        const float x = freeArenaCamera ? focus.x : (std::max)(hx, (std::min)(2500.0f - hx, focus.x));
+        const float y = freeArenaCamera ? focus.y : (std::max)(hy, (std::min)(1080.0f - hy, focus.y));
         const float ease = camera.bossMashCamera ? 0.12f : cfg.followEase;
-        camera.pos.x = (std::max)(hx, (std::min)(2500.0f - hx, camera.pos.x + (x - camera.pos.x) * ease));
-        camera.pos.y = (std::max)(hy, (std::min)(1080.0f - hy, camera.pos.y + (y - camera.pos.y) * ease));
+        camera.pos.x = camera.pos.x + (x - camera.pos.x) * ease;
+        camera.pos.y = camera.pos.y + (y - camera.pos.y) * ease;
+        if (!freeArenaCamera) {
+            camera.pos.x = (std::max)(hx, (std::min)(2500.0f - hx, camera.pos.x));
+            camera.pos.y = (std::max)(hy, (std::min)(1080.0f - hy, camera.pos.y));
+        }
         CameraBackgroundTuning::cameraX = camera.pos.x; CameraBackgroundTuning::cameraY = camera.pos.y;
         if (camera.shakeRemaining > 0) {
             const float decay = float(camera.shakeRemaining) / float((std::max)(1, camera.shakeTotal));

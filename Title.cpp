@@ -74,12 +74,12 @@ const int kFadeInHold = 20;                                  // 最初、真っ�
 const int kFadeInLen = 50;                                   // 黒から画面が現れるまでの時間
 const int kFadeInIntroStart = kFadeInHold + kFadeInLen - 10; // 外装の降下が始まるフレーム(フェードの終わり際に少し重ねる)
 
-// 引っこ抜かれた文字の動き(外装が剥がれた時に、その方向へ少し引っぱられて、元の位置に戻る)
+// 外装が剥がれた文字を引っぱり、初期位置へ戻す。
 const float kKickDist = 22.0f;                               // 引っぱられる最大の距離(px)
 const float kKickSideRatio = 0.24f;                          // 横への寄り方(外装の飛んでいく向きと同じ割合。左右の文字ほど横へ)
 const float kKickTilt = 0.10f;                               // 引っぱられて傾く角度(ラジアン)
 const int kKickOut = 8;                                      // 引っぱられきるまでのフレーム(短いほど勢いよく)
-const int kKickBack = 26;                                    // 元の位置に戻るまでのフレーム(kRipLenより短くする)
+const int kKickBack = 26;                                    // 初期位置に戻るまでのフレーム(kRipLenより短くする)
 
 const int kPickReach = 24;                                   // 触手が選択肢のGPまで伸びる
 const int kPickGrab = 44;                                    // ぐっと引っぱって、ここで板が引き剥がされ、同時に画面ぜんぶ(外装)が一括で外れる
@@ -423,7 +423,7 @@ Pose PiecePose(int i) {
 	return p;
 }
 
-// 引っこ抜かれた時の動き。さっと引っぱられて(0→1)、ゆっくり元に戻る(1→0)。ripは剥がれてからのフレーム
+// 引っこ抜かれた時の動き。さっと引っぱられて(0→1)、ゆっくり戻る(1→0)。ripは剥がれてからのフレーム
 float KickCurve(int rip) {
 	if (rip < 0) { return 0.0f; }
 	if (rip < kKickOut) { return EaseOutCubic(static_cast<float>(rip) / kKickOut); }
@@ -431,7 +431,7 @@ float KickCurve(int rip) {
 	return 1.0f - u * u * (3.0f - 2.0f * u);
 }
 
-// 文字iの今の位置。外装が引っこ抜かれた時に、その方向へ少し引っぱられて、元の位置に戻る
+// 文字iの今の位置。外装が引っこ抜かれた時に、その方向へ少し引っぱられて、初期位置に戻る
 Pose LogoPose(int i) {
 	Pose p = { PieceHomeX(i), kTitleY, 0.0f, 1.0f };
 	if (phase != Phase::Intro) { return p; }
@@ -627,7 +627,7 @@ float UnderlineLen() {
 	return 760.0f * EaseOutCubic((introT - (kRipStart + kRipGap * (kLogoCount - 1) + 10)) / 40.0f);
 }
 
-// 本タイトル。1文字ずつ(ハ→ガ→シ→タ→コ)。剥がされた文字は、引っこ抜かれた方向へ少し寄って、元の位置に戻る
+// 本タイトル。1文字ずつ(ハ→ガ→シ→タ→コ)。剥がされた文字は、引っこ抜かれた方向へ少し寄って、初期位置に戻る
 void DrawTitleLogo() {
 	for (int i = 0; i < kLogoCount; ++i) {
 		const Pose p = LogoPose(i);

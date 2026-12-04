@@ -200,6 +200,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="CloudStage.cpp" />
     <ClCompile Include="Cutscene.cpp" />
     <ClCompile Include="Effect.cpp" />
+    <ClCompile Include="Ending.cpp" />
     <ClCompile Include="ExactPlayerBattle.cpp" />
     <ClCompile Include="ExactPlayerSample.cpp" />
     <ClCompile Include="GameOver.cpp" />
@@ -287,6 +288,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Editor\stage01.stage.creator_runtime.h" />
     <ClInclude Include="Editor\StageEditor.h" />
     <ClInclude Include="Effect.h" />
+    <ClInclude Include="Ending.h" />
     <ClInclude Include="ExactPlayerBattle.h" />
     <ClInclude Include="ExactPlayerSample.h" />
     <ClInclude Include="FinalTuningEditor.h" />

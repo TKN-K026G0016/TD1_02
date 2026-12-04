@@ -57,7 +57,7 @@ void PortalPlayer::Draw() const {
             PortalDraw::RotatedBox(eye, 3.0f, 23.0f, angle, 0xFFF0FFFF);
         }
         else {
-            // 【グラップル中の軽い回転】元の身体BOXを揺らすだけ。描画を増やさない。
+            // 【グラップル中の軽い回転】身体BOXを揺らすだけ。描画を増やさない。
             const float bodyAngle = IsGripping()
                 ? (grappleSpinTick_ * 0.24f + airTilt_ * 0.3f) : airTilt_;
             if (std::fabs(bodyAngle) > 0.015f) {

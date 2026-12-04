@@ -237,7 +237,7 @@ Matrix3x3 MakeWorldMatrix(Vector2 scale, float rotateTheta, Vector2 pos) {
 /// <summary>
 /// 逆行列の作成
 /// </summary>
-/// <param name="matrix">元のMatrix</param>
+/// <param name="matrix">入力行列</param>
 /// <returns>逆行列</returns>
 Matrix3x3 Inverse(Matrix3x3 matrix) {
 	Matrix3x3 result = {};

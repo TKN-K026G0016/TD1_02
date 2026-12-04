@@ -301,13 +301,13 @@ void DrawGameOver(void) {
 			if (isSelectedLine) {
 				w = kMenuW * kMenuScaleSelected;
 				h = kMenuH * kMenuScaleSelected;
-				rgb = 0xFFFFFF00;         // 選んでいるものは元の色
+				rgb = 0xFFFFFF00;         // 選択中の色
 			}
 		}
 
 		const float left = 640.0f - w * 0.5f;
 
-		// 画像の元の大きさ
+		// 画像の基準サイズ
 		int srcW = static_cast<int>(kMenuW);
 		int srcH = static_cast<int>(kMenuH);
 		if (line == 0) {

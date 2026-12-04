@@ -21,6 +21,7 @@ using PortalMath::Approach;
 #include "Effect.h"
 #include "Play_Ui.h"
 #include "Se.h"
+#include "ScoreSystem.h"
 #include <cmath>
 #include <algorithm>
 #include <cstring>
@@ -656,13 +657,11 @@ void Boss::Update() {
 	UpdateArm();
 
 	++stateFrame_;
-	// 【注目】【状態別の開始処理】新状態になった瞬間に目標固定・弾消去・カメラ演出等を行う。
 	switch (state_) {
 	case BossState::Idle: {
-		// ネジなし設定でも攻略不能にしない。既存のダウン・ラッシュへ進む。
+		// ネジがなくてもダウン・ラッシュへ進む。
 		if (armorPlates_ == 0 && AllAccessoriesRemoved()) { ChangeState(BossState::ArmorCurl); break; }
-		// 【直した原因③】射撃で横へノックバックした後、そのまま位置がズレ続けていた。
-		// 毎回同じ位置へ戻さず、新しい巡回地点へ向かう。
+		// ノックバック後は新しい巡回地点へ向かう。
 		UpdateFlight();
 		const bool stage2Ready = !coasterStage_ ||
 			(position_.x > 210.0f && position_.x < 1070.0f &&
@@ -1052,7 +1051,6 @@ void Boss::Update() {
 void Boss::ChangeState(BossState next) {
 	state_ = next;
 	stateFrame_ = 0;
-	// 【注目】【状態別の開始処理】新状態になった瞬間に目標固定・弾消去・カメラ演出等を行う。
 	switch (state_) {
 	case BossState::Idle: {
 		// 攻撃終了地点を出発点にして、次の巡回先を新しく選ぶ。
@@ -1374,6 +1372,7 @@ void Boss::DamageByFinishRash(void) {
 		effectPos.x += ToFloat(GetRand(-60, 60));
 		effectPos.y += ToFloat(GetRand(-60, 60));
 		CreateFinishRushHitEffect(effectPos, TypeDrawEffect::Obj);
+		ScoreSystem::AddRush(ScoreSystem::kRushHit, position_.x, position_.y + 90.0f);   // 1発ごとに加点(表示はまとめて1つ)
 	}
 	CreatePieceEffect(position_, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
 	for (int i = 0; i < 2; i++) {

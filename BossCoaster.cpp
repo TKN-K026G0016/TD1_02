@@ -567,14 +567,14 @@ void Boss::DrawCoasterArt(float bodyLean) const {
             std::cos(flybyProgress_ * 6.2831853f);
     }
     // 戦闘機らしい機体の傾きは見た目のみ。ネジ/GPの座標はそのまま。
-    // 元画像は左向きが基準。進行方向と画像の頭の向きを一致させる。
+    // 画像は左向きが基準。進行方向と機首の向きを一致させる。
     // ステージ2で縦急降下中は必ず機首を真下へ向ける。
     const bool dive = (state_ == BossState::Press && pressPhase_ == PressPhase::Dive)
         || (state_ == BossState::TackleVerticalForm2) || (state_ == BossState::BreakCoaster);
     const bool faceLeft = dive ? true :
         (state_ == BossState::Rush ? rushDirection_ < 0 : stage2FacingLeft_);
     if (dive) {
-        // 画像の元の機首は左。進行方向（画面下）へ機首を90度回す。
+        // 機首を進行方向（画面下）へ90度回す。
         bank = 1.5707963f;
     }
     // 反転・回転は画像中心を基準とする4頂点で描画する。

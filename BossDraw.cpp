@@ -398,7 +398,7 @@ void Boss::Draw(const PortalArena& arena) const {
 	DrawBolts(arena);
 
 	// 【連打演出】本体の白BOXを再利用。色を重ねるだけで追加描画は最大1BOX。
-	// 256x256の元サイズは変えず、連打で一瞬赤く点滅する。
+	// 256x256の大きさは変えず、連打で一瞬赤く点滅する。
 	if (state_ == BossState::ArmorStun && mashCount_ > 0 && stateFrame_ % 6 < 2) {
 		PortalDraw::Box(position_, 256.0f, 256.0f, 0xFF45664B);
 	}

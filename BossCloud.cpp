@@ -4,8 +4,10 @@
 #include "Effect.h"
 #include "RoundIntro.h"
 #include "ExactPlayerBattle.h"
+#include "ScoreSystem.h"
 #include "PlayerTuning.h"
 #include "Scene_Manager.h"
+#include "Se.h"
 #include <algorithm>
 #include <map>
 #include <string>
@@ -234,6 +236,9 @@ namespace CloudRuntime {
 
 	void CloudBoss::Update() {
 
+		// ヒットストップ中は戦闘を止める
+		if (GetIsHitStop()) return;
+
 		// キー入力を受け取る
 		memcpy(preKeys, keys, 256);
 		Novice::GetHitKeyStateAll(keys);
@@ -313,6 +318,7 @@ namespace CloudRuntime {
 				}
 			}
 			flyStake = slot;
+			ExactPlayerBattle::RequestReleaseAllGrips();   // 他の杭を掴んだままだと引き上げが始まらないので、ここで一度離す
 			stakeOn[slot] = true;
 			stakeX[slot] = px;
 			stakeY[slot] = -30.0f;
@@ -752,9 +758,17 @@ namespace CloudRuntime {
 				continue;
 			}
 			if (i == flyStake) {
-				if (stakeY[i] < kFlyStakeY) {
-					stakeY[i] += kStakeSpeed;
-					if (stakeY[i] >= kFlyStakeY) stakeY[i] = kFlyStakeY;
+				// 引っ張り上げ用の杭: 画面の上から降ってくる。プレイヤーが掴んでいる間は止まり、離したらまた落ちていく。
+				// プレイヤーの下を通り過ぎたら、プレイヤーの真上から新しく降らせる(空中に突然出さない)
+				const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
+				const float playerScreenY = kWindowHeight - snap.position.y;
+				const bool gripped = (snap.handGripIndex[0] == i);
+				if (gripped == false) {
+					stakeY[i] += kFlyStakeFallSpeed;
+					if (stakeY[i] > playerScreenY + kFlyCatchMin || stakeY[i] > kWindowHeight + 30.0f) {
+						stakeY[i] = -30.0f;
+						stakeX[i] = snap.position.x;
+					}
 				}
 				continue;
 			}
@@ -793,7 +807,7 @@ namespace CloudRuntime {
 
 
 			// 雲を1つ剥がす(プレイヤーのいる側にある、残っているかたまりを選ぶ)
-			auto peelCloud = [&]() {
+			auto peelCloud = [&](bool yank) {
 				float toPlayerX = px - bossX;
 				float toPlayerY = py - bossY;
 				float toPlayerLen = sqrtf(toPlayerX * toPlayerX + toPlayerY * toPlayerY);
@@ -827,6 +841,30 @@ namespace CloudRuntime {
 				peels[best].s = kPartDef[best][2] * bossScale;
 				bossHp--;
 				bossHitT = kBossHitFrames;
+
+				// 剥がれた演出(ワールド座標は上向きが+Y)
+				const ::Vector2 peelPos = { peels[best].x, kWindowHeight - peels[best].y };
+				ScoreSystem::NotePeelKind(yank);                       // 引きはがし=高得点 / 巻き取り=通常
+				ScoreSystem::OnScrewPeeled(peelPos.x, peelPos.y);
+				if (yank == true) {
+					// 引きはがし演出とヒットストップ
+					CreatePeelOffEffect(peelPos, TypeDrawEffect::Obj);
+					CreatePeelOffBackground();
+					CreatePieceEffect(peelPos, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
+					for (int k = 0; k < 3; k++) {
+						CreatePieceEffect(peelPos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+					}
+					CreateCircleEffect(peelPos, 300.0f, 0.05f, RED, TypeDrawEffect::Obj);
+					PlaySe(SeType::BreakPartsByPeelOff);
+					TriggerHitStopEffect(0);
+				}
+				else {
+					// 巻き取りで外れた:小さめの破片+SE
+					for (int k = 0; k < 2; k++) {
+						CreatePieceEffect(peelPos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+					}
+					PlaySe(SeType::BreakPartsByWing);
+				}
 				};
 
 			// ---------- 共通プレイヤー(ラウンド1・2と同じ ExactPlayerBattle)へ、ひっかけ先を渡す ----------
@@ -836,15 +874,14 @@ namespace CloudRuntime {
 			const ::Vector2 hidden = { 100000.0f, 100000.0f };   // 遠くへ追い出すと、狙えず、ひっかけ中でも外れる
 			for (int i = 0; i < kStakeMax; i++) {
 				bool visible = (stakeOn[i] == true && stakeY[i] >= 0.0f && stakeY[i] <= kWindowHeight);
-				if (isFlyOut == true && i != flyStake) {
-					visible = false;
-				}
+				// 引き上げ中も、ほかの杭は消さずに落とし続ける(掴めなくするのは SetGripOnlyTarget 側)
 				anchors[i] = visible ? ::Vector2{ stakeX[i], kWindowHeight - stakeY[i] } : hidden;
 			}
 			anchors[kSunSlot] = (stakeOn[kSunSlot] == true && isFlyOut == false) ? ::Vector2{ kSunX, kWindowHeight - kSunY } : hidden;
 			anchors[kStakeMax + 1] = (cloudGrippable == true && isFlyOut == false) ? ::Vector2{ bossX, kWindowHeight - bossY } : hidden;
 			ExactPlayerBattle::SetBossAnchorStart(kStakeMax);
 			ExactPlayerBattle::SetGripPriorityTarget(isFlyOut ? -1 : kStakeMax + 1);
+			ExactPlayerBattle::SetGripOnlyTarget(isFlyOut ? flyStake : -1);
 			ExactPlayerBattle::SetMovingAnchorCount(kStakeMax);
 
 			const ExactPlayerBattle::Snapshot before = ExactPlayerBattle::GetSnapshot();
@@ -873,16 +910,13 @@ namespace CloudRuntime {
 				else {
 					windOn = false;
 					const bool isGripBusy = (before.handGripIndex[0] >= 0);
-					const bool canShoot = (stakeY[flyStake] >= kFlyStakeY && beforeY > kFlyStakeY + 10.0f && beforeY > -kPlayerHalfH && before.velocity.y < kFlyOutShootVy);
+					const float stakeReach = beforeY - stakeY[flyStake];   // 杭がプレイヤーの何px上にいるか
+					const bool stakeInReach = (stakeY[flyStake] >= 0.0f && stakeReach >= kFlyCatchMin && stakeReach <= kFlyOutReachY);
+					const bool canShoot = (stakeInReach == true && beforeY > -kPlayerHalfH && before.velocity.y < kFlyOutShootVy);
 					bool holdL = true;
 					if (isGripBusy == false) {
 						// 一度離してから押し直すと「撃った」扱いになる
-						holdL = (canShoot == true) ? !flyHoldPrev : false;
-						if (holdL == true) {
-							stakeX[flyStake] = before.position.x;
-							stakeY[flyStake] = (beforeY - kFlyOutReachY > kFlyStakeY) ? beforeY - kFlyOutReachY : kFlyStakeY;
-							anchors[flyStake] = ::Vector2{ stakeX[flyStake], kWindowHeight - stakeY[flyStake] };
-						}
+						holdL = (canShoot == true) ? !flyHoldPrev : false;   // 降ってきた杭を、その位置のまま掴む
 					}
 					// 上端到達またはタイムアウトでフェードアウトへ進める。
 					if (beforeY < -kPlayerHalfH || flyOutT >= kFlyOutTimeout) {
@@ -928,9 +962,26 @@ namespace CloudRuntime {
 			py = kWindowHeight - snap.position.y;
 			playerCombat.SyncSamplePose(snap);
 
+			// 太陽・雲(ボスのひっかけポイント)に触手がつながった瞬間のSEと演出
+			static int prevHandGrip[2] = { -1, -1 };
+			for (int h = 0; h < 2; h++) {
+				const int gripNow = snap.handGripIndex[h];
+				if (gripNow != prevHandGrip[h] && (gripNow == kSunSlot || gripNow == kStakeMax + 1)) {
+					const ::Vector2 gripPos = anchors[gripNow];
+					CreateWindScrewEffect(gripPos, TypeDrawEffect::Obj);
+					CreatePieceEffect(gripPos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+					PlaySe(SeType::WingScrew);
+				}
+				prevHandGrip[h] = gripNow;
+			}
+			const bool sunBrokenBefore = sunBroken;
+
 			// 抜けた杭は消す(次に使い回す時に、耐久などを元に戻す)
 			for (int index : { snap.peeledStake, snap.peeledBackground[0], snap.peeledBackground[1] }) {
 				if (index < 0 || index >= kStakeMax) continue;
+				if (stakeOn[index] && index != flyStake) {
+					ScoreSystem::AddWorld(ScoreSystem::kStakeYank, stakeX[index], kWindowHeight - stakeY[index]);
+				}
 				stakeOn[index] = false;
 				ExactPlayerBattle::RequestResetStake(index);
 			}
@@ -947,6 +998,7 @@ namespace CloudRuntime {
 				if (target == kSunSlot && stakeOn[kSunSlot] == true && sunBroken == false) {
 					// 太陽:kSunLoosenToBreak 分巻くと壊れる
 					sunLoosen += delta;
+					ScoreSystem::AddReel(delta, kSunX, kWindowHeight - kSunY);
 					if (!holdToGrip && sunLoosen >= kSunLoosenToBreak) {
 						sunBroken = true;
 					}
@@ -954,10 +1006,11 @@ namespace CloudRuntime {
 				else if (target == kStakeMax + 1 && cloudGrippable == true && bossHp > 0) {
 					// 雲:巻いた分だけ体力が削れて、kCloudShedAt を超えるたびに、かたまりが1つ外れる
 					bossChip += delta * (kCloudReelChip / kExactFullReelLoosen);
+					ScoreSystem::AddReel(delta, bossX, kWindowHeight - bossY);   // 巻いている間ずっと点が入る
 					bossHitT = kBossHitFrames;
 					while (bossChip >= kCloudShedAt && bossHp > 0) {
 						bossChip -= kCloudShedAt;
-						peelCloud();
+						peelCloud(false);
 					}
 					if (bossHp <= 0) {
 						bossChip = 0.0f;
@@ -971,17 +1024,33 @@ namespace CloudRuntime {
 					sunBroken = true;
 				}
 				else if (snap.yankTarget == kStakeMax + 1 && cloudGrippable == true && bossHp > 0) {
-					peelCloud();
+					peelCloud(true);
 					if (bossHp <= 0) {
 						bossChip = 0.0f;
 					}
 				}
+			}
+
+			// 太陽破壊時の演出
+			if (sunBroken == true && sunBrokenBefore == false) {
+				const ::Vector2 sunPos = { kSunX, kWindowHeight - kSunY };
+				ScoreSystem::AddWorld(ScoreSystem::kSunBreak, sunPos.x, sunPos.y, true);
+				CreatePeelOffEffect(sunPos, TypeDrawEffect::Obj);
+				CreatePeelOffBackground();
+				CreatePieceEffect(sunPos, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
+				for (int k = 0; k < 3; k++) {
+					CreatePieceEffect(sunPos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+				}
+				CreateCircleEffect(sunPos, 300.0f, 0.05f, RED, TypeDrawEffect::Obj);
+				PlaySe(SeType::BreakPartsByPeelOff);
+				TriggerHitStopEffect(0);
 			}
 		}
 
 		// 雲の体力が無くなったらクリア(攻撃は止める)
 		if (bossHp <= 0 && isClear == false) {
 			isClear = true;
+			ScoreSystem::OnStageCleared(3);   // ボス3撃破の点数(ステージクリア)
 			attack = 0;
 			attackRunning = false;
 			waterH = 0.0f;
@@ -995,11 +1064,11 @@ namespace CloudRuntime {
 			clearScale = bossScale;
 		}
 
-		// 倒したあと:止まる → 雲が画面の中央へ動く → 四散する。残った目玉が、登場時のぐるぐるで上へ登って画面の外へ出ていく
+		// 撃破後、雲を中央へ移動して四散させ、目玉を退場させる
 		if (isClear == true) {
 			clearT++;
 
-			// 雲が中央へ動く(動きながら、ふつうの大きさに戻る)
+			// 雲を中央へ移動し、通常サイズに戻す
 			if (clearT > kClearHold) {
 				float moveE = EaseInOut(static_cast<float>(clearT - kClearHold) / kClearMoveFrames);
 				bossX = Lerp(clearX, kClearCenterX, moveE);
@@ -1009,6 +1078,10 @@ namespace CloudRuntime {
 
 			// 中央で四散する。目玉はその場に残る
 			if (clearT == kClearScatterAt) {
+				// 四散時に爆発・揺れ・効果音を再生
+				CreateExplosionEffect({ kClearCenterX, kWindowHeight - kClearCenterY }, TypeDrawEffect::Obj);
+				ShakeCamera(12.0f, 20);
+				PlaySe(SeType::BreakPartsByPeelOff);
 				for (int i = 0; i < kScatterNum; i++) {
 					float ang = (i + (rand() % 100) / 100.0f) * 2.0f * kPi / kScatterNum;
 					float spd = kScatterSpeedMin + (kScatterSpeedMax - kScatterSpeedMin) * ((rand() % 100) / 100.0f);

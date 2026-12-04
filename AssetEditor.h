@@ -361,7 +361,7 @@ namespace AssetEditor {
         ImGui::TextWrapped("画像: %s", a.path[0] ? a.path : "（未設定）");
         if (ImGui::Button("PNGを選択・差し替え")) ChooseFile((Slot)selected);
         ImGui::SameLine();
-        if (ImGui::Button("元画像に戻す") && defaults[selected][0]) Apply((Slot)selected, defaults[selected]);
+        if (ImGui::Button("既定画像に戻す") && defaults[selected][0]) Apply((Slot)selected, defaults[selected]);
         ImGui::Text("画像サイズ: %d x %d px", a.width, a.height);
         if (ImGui::SliderFloat("描画倍率 (ゲーム内)", &a.drawScale, 0.10f, 5.00f, "%.2fx"))
             a.drawScale = std::clamp(a.drawScale, 0.10f, 5.00f);

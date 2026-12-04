@@ -8,6 +8,8 @@
 #include "Story.h"
 #include "Effect.h"
 #include "Play_Ui.h"
+#include "CloudStage.h"
+#include "GameOver.h"
 #include <Novice.h>
 
 static bool Pause(void) {
@@ -30,15 +32,20 @@ void UpdatePlay(void) {
     if (projectActors) UpdateCamera();
     UpdateStage();
     if (!projectActors) UpdateCamera();
-    if (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster) UpdatePlayUi();
+    if (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster || GetStageId() == StageId::Cloud) UpdatePlayUi();
 }
 
 void DrawPlay(void) {
 
     DrawStage();
 
-    // 雲・最終ボスは各ステージのHP表示を使う。
+    // 第1〜3ボスは共通のHPゲージ。最終ボスは各ステージのHP表示を使う。
+    // 雲ボスは倒した後(HP0)はゲージを消す。
     if (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster) DrawPlayUi();
+    if (GetStageId() == StageId::Cloud && CloudBossHp() > 0) DrawPlayUi();
+
+    // ゲームオーバーの赤い幕: ステージ・スコア・HPゲージなど、すべてのUIより手前(演出のROUND表示より奥)
+    DrawGameOverStageOverlay();
 
     RoundIntro::Draw();
 }

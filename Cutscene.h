@@ -29,6 +29,7 @@ extern Anchors anchors;
 struct LineMeta {
     int w = 400, h = 72;
     Speaker who = Speaker::Player;
+    float scale = 1.0f;   // 表示倍率
 };
 void LoadLineTable(const char* path);
 bool GetPngSize(const char* path, int& w, int& h);   // PNGの実寸(読めなければfalse)
@@ -40,6 +41,8 @@ const LineMeta& GetLineMeta(const std::string& key);
 void BubbleReset();
 void BubbleOpen(int tex, const std::string& key, const LineMeta& meta, bool useOverride, Vector2 overrideAnchor);
 bool BubbleUpdate();    // 閉じ終わったらtrue
+bool BubbleFullyShown();    // セリフが最後まで表示された状態ならtrue
+void BubbleRequestClose();   // 時間経過で自動的に閉じる時に呼ぶ(開いていれば閉じ始める)
 void BubbleDraw();
 bool BubbleActive();
 
@@ -49,8 +52,9 @@ void DrawTex(int tex, Vector2 center, float w, float h, float rot,
     int sx, int sy, int sw, int sh, unsigned int color, bool flipX, unsigned int fallback);
 void DrawCurtain(float amount);                
 void DrawBlinds(float amount);                 
-void DrawFade(unsigned int rgb, float alpha);   
-void DrawTentacle(Vector2 a, Vector2 b, unsigned int tint, float time, float widthRate = 1.0f, bool coil = false);  
+void DrawFade(unsigned int rgb, float alpha);
+void DrawEventHint();   // 早送り・スキップ案内
+void DrawTentacle(Vector2 a, Vector2 b, unsigned int tint, float time, float widthRate = 1.0f, bool coil = false);
 
 // シーケンス
 struct Step {

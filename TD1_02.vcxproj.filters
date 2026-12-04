@@ -227,6 +227,9 @@
     <ClCompile Include="Tutorial.cpp">
       <Filter>Scene\tutorial</Filter>
     </ClCompile>
+    <ClCompile Include="Ending.cpp">
+      <Filter>Scene\cut</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="C:\KamataEngine\DirectXGame\audio\Audio.h">
@@ -502,6 +505,9 @@
     </ClInclude>
     <ClInclude Include="Tutorial.h">
       <Filter>Scene\tutorial</Filter>
+    </ClInclude>
+    <ClInclude Include="Ending.h">
+      <Filter>Scene\cut</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

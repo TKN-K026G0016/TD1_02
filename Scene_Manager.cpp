@@ -1,10 +1,4 @@
-// ============================================================================
-// 【このファイルの役割】Scene_Manager.cpp — 画面遷移の管理
-// タイトル・プレイ・ポーズなど現在のシーンを決め、更新・描画を振り分ける。
-// 【読むコツ】①公開関数/定数 → ②初期化 → ③Update → ④Draw の順に追う。
-// 【座標の基本】このボス戦のワールド座標は右が+X、上が+Y。画面描画時に変換。
-// 【編集の約束】今回は元の計算・条件式は変えず、説明コメントを追加。
-// ============================================================================
+// シーン遷移を管理する。
 
 #include "Scene_Manager.h"
 #include "Texture.h"
@@ -22,6 +16,7 @@
 #include "StageBattleContext.h"
 
 #include "Result.h"
+#include "Ending.h"
 #include "Stage.h"
 
 
@@ -36,6 +31,7 @@ static constexpr void (*InitFuncs[])(void) = {
 	InitGameOver,
 
 	InitResult,
+	InitEnding,
 
 };
 
@@ -48,6 +44,7 @@ static constexpr void (*UpdateFuncs[])(void) = {
 	UpdateGameOver,
 
 	UpdateResult,
+	UpdateEnding,
 };
 
 // 描画関数の配列
@@ -59,6 +56,7 @@ static constexpr void (*DrawFuncs[])(void) = {
 	DrawGameOver,
 
 	DrawResult,
+	DrawEnding,
 
 };
 
