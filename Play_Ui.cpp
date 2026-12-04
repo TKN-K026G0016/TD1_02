@@ -6,6 +6,7 @@
 #include "BossBase.h"
 
 #include "Tool.h"
+#include "Input.h"
 
 #pragma region データ: PlayerHpGauge
 
@@ -402,17 +403,99 @@ void ControllerGuide::Init(void) {
 }
 
 void ControllerGuide::Update(void) {
+	//キーボード
+	if (!GetIsConnectGamePad()) {
+
+	}
+	//コントローラ
+	else {
+#pragma region スティック入力
+
+		Vector2i inputL = GetStickInputL();
+		//右上
+		if (inputL.x == 1 && inputL.y == 1) {
+			controllerTexture[1].animNum = 2;
+		}
+		//右下
+		else if (inputL.x == 1 && inputL.y == -1) {
+			controllerTexture[1].animNum = 4;
+		}
+		//左下
+		else if (inputL.x == -1 && inputL.y == -1) {
+			controllerTexture[1].animNum = 6;
+		}
+		//左上
+		else if (inputL.x == -1 && inputL.y == 1) {
+			controllerTexture[1].animNum = 8;
+		}
+		//上
+		else if (inputL.y == 1) {
+			controllerTexture[1].animNum = 1;
+		}
+		//右
+		else if (inputL.x == 1) {
+			controllerTexture[1].animNum = 3;
+		}
+		//下
+		else if (inputL.y == -1) {
+			controllerTexture[1].animNum = 5;
+		}
+		//左
+		else if (inputL.x == -1) {
+			controllerTexture[1].animNum = 7;
+		}
+		//入力なし
+		else {
+			controllerTexture[1].animNum = 0;
+		}
+
+#pragma endregion
+
+		//ジャンプボタン
+		if (CheckInputAction(InputAction::PressJumpButton)) {
+			controllerTexture[2].animNum = 1;
+		}
+		else {
+			controllerTexture[2].animNum = 0;
+		}
+		//リセットボタン
+		if (CheckInputAction(InputAction::PressResetButton)) {
+			controllerTexture[3].animNum = 1;
+		} else {
+			controllerTexture[3].animNum = 0;
+		}
+		//リセットボタン
+		if (CheckInputAction(InputAction::TentaclePressL)) {
+			controllerTexture[4].animNum = 1;
+		} else {
+			controllerTexture[4].animNum = 0;
+		}
+		//リセットボタン
+		if (CheckInputAction(InputAction::TentaclePressR)) {
+			controllerTexture[5].animNum = 1;
+		} else {
+			controllerTexture[5].animNum = 0;
+		}
+
+	}
+
 
 }
 
 void ControllerGuide::Draw(void) {
-	for (int i = 0; i < kControllerTextureLimit; i++) {
-		Texture texture = controllerTexture[i];
-		texture.color = (texture.color & 0xFFFFFF00) | alpha_;
 
-		DrawTextureAsUI(texture, pos_, size_, 0.0f);
+	if (!GetIsConnectGamePad()) {
+
+
 	}
+	else {
+		for (int i = 0; i < kControllerTextureLimit; i++) {
+			Texture texture = controllerTexture[i];
+			texture.color = (texture.color & 0xFFFFFF00) | alpha_;
 
+			DrawTextureAsUI(texture, pos_, size_, 0.0f);
+		}
+	}
 
 }
 

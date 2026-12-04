@@ -451,8 +451,7 @@ bool CheckInputAction(InputAction action) {
 
 		//キーボード
 		if (!isConnectGamePad) {
-			if ((keys[DIK_SPACE] && !preKeys[DIK_SPACE]) 
-				|| (keys[DIK_W] && !preKeys[DIK_W])) {
+			if ((keys[DIK_SPACE] && !preKeys[DIK_SPACE])) {
 				return true;
 			} else {
 				return false;
@@ -578,6 +577,50 @@ bool CheckInputAction(InputAction action) {
 		break;
 	}
 
+	case InputAction::PressJumpButton: {
+
+		//キーボード
+		if (!isConnectGamePad) {
+			if ((keys[DIK_SPACE])) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+		//ゲームパッド
+		else {
+			if (Novice::IsPressButton(0, kGamePadAButton)) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+
+		break;
+	}
+
+	case InputAction::PressResetButton: {
+
+		//キーボード
+		if (!isConnectGamePad) {
+			if ((keys[DIK_I])) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+		//ゲームパッド
+		else {
+			if (Novice::IsPressButton(0, kGamePadXButton)) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+
+		break;
+	}
+
 	}
 
 	return false;
@@ -589,6 +632,14 @@ bool CheckInputAction(InputAction action) {
 /// <returns>isConnectGamePad</returns>
 bool GetIsConnectGamePad(void) {
 	return isConnectGamePad;
+}
+
+/// <summary>
+/// 左スティックの入力状況取得
+/// </summary>
+/// <returns>stickInputL</returns>
+Vector2i GetStickInputL(void) {
+	return stickInputL;
 }
 
 /// <summary>

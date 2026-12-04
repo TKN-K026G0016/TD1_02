@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Vector2.h"
+
 /// InputActionの登録手順
 /// 1. texture.hのInputActionに新しいアクションの名前を追加(他と混ざらないように)
 /// 
@@ -39,12 +41,17 @@ enum class InputAction {
 
 	TentacleReset,
 
+	PressJumpButton,
+	PressResetButton,
+
 	Count,
 };
 
 void UpdateInput(void);
 bool CheckInputAction(InputAction action);
 bool GetIsConnectGamePad(void);
+
+Vector2i GetStickInputL(void);
 
 /// <summary>
 /// コントローラーを振動させる(だんだん弱くなる)
