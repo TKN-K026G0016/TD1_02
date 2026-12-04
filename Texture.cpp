@@ -163,6 +163,16 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_l.png"), { 200, 200 }, {0}, 2, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_r.png"), { 200, 200 }, {0}, 2, 0, WHITE },
 
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_body.png"), { 200, 200 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_w.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_a.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_s.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_d.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_space.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_j.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_k.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_i.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+
 		//===============
 		//Gameover
 		//===============

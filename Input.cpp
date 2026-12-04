@@ -243,8 +243,7 @@ void UpdateInput(void) {
 	if (!isConnectGamePad) {
 		vibrationFrames = 0;
 		vibrationIsOn = false;
-	}
-	else if (vibrationFrames > 0 || vibrationIsOn) {
+	} else if (vibrationFrames > 0 || vibrationIsOn) {
 		XINPUT_VIBRATION vibration = {};
 		if (vibrationFrames > 0) {
 			float rate = static_cast<float>(vibrationFrames) / static_cast<float>(vibrationTotal);
@@ -252,8 +251,7 @@ void UpdateInput(void) {
 			vibration.wRightMotorSpeed = static_cast<WORD>(65535.0f * vibrationPower * rate * 0.7f);
 			vibrationFrames--;
 			vibrationIsOn = true;
-		}
-		else {
+		} else {
 			vibrationIsOn = false;
 		}
 		XInputSetState(0, &vibration);
@@ -275,8 +273,7 @@ bool CheckInputAction(InputAction action) {
 
 			if (keys[DIK_A] && !preKeys[DIK_A]) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 
@@ -286,8 +283,7 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadLeftButton) ||
 				(IsStickPassedDeadZone(stickInputL, StickDirection::Left) && !IsStickPassedDeadZone(preStickInputL, StickDirection::Left))) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 		}
@@ -301,8 +297,7 @@ bool CheckInputAction(InputAction action) {
 
 			if (keys[DIK_D] && !preKeys[DIK_D]) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 
@@ -312,8 +307,7 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadRightButton) ||
 				(IsStickPassedDeadZone(stickInputL, StickDirection::Right) && !IsStickPassedDeadZone(preStickInputL, StickDirection::Right))) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 		}
@@ -327,8 +321,7 @@ bool CheckInputAction(InputAction action) {
 
 			if (keys[DIK_W] && !preKeys[DIK_W]) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 
@@ -338,8 +331,7 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadUpButton) ||
 				(IsStickPassedDeadZone(stickInputL, StickDirection::Up) && !IsStickPassedDeadZone(preStickInputL, StickDirection::Up))) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 		}
@@ -353,8 +345,7 @@ bool CheckInputAction(InputAction action) {
 
 			if (keys[DIK_S] && !preKeys[DIK_S]) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 
@@ -364,8 +355,7 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadDownButton) ||
 				(IsStickPassedDeadZone(stickInputL, StickDirection::Down) && !IsStickPassedDeadZone(preStickInputL, StickDirection::Down))) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 		}
@@ -381,8 +371,7 @@ bool CheckInputAction(InputAction action) {
 				|| (keys[DIK_SPACE] && !preKeys[DIK_SPACE])
 				|| (keys[DIK_J] && !preKeys[DIK_J])) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 		}
@@ -390,8 +379,7 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsTriggerButton(0, kGamePadAButton) || Novice::IsTriggerButton(0, kGamePadStartButton)) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 		}
@@ -405,8 +393,7 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if (keys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 		}
@@ -414,8 +401,7 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsTriggerButton(0, kGamePadBButton) || Novice::IsTriggerButton(0, kGamePadBButton)) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 		}
@@ -429,8 +415,7 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if (keys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) {
 				return true;
-			}
-			else {
+			} else {
 				return false;
 			}
 		}
@@ -438,8 +423,95 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsTriggerButton(0, kGamePadStartButton) || Novice::IsTriggerButton(0, kGamePadStartButton)) {
 				return true;
+			} else {
+				return false;
 			}
-			else {
+		}
+
+		break;
+	}
+
+	case InputAction::MoveLeft: {
+		//キーボード
+		if (!isConnectGamePad) {
+			if ((keys[DIK_A])) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+		//ゲームパッド
+		else {
+			if (Novice::IsTriggerButton(0, kGamePadLeftButton) ||
+				IsStickPassedDeadZone(stickInputL, StickDirection::Left)) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+
+		break;
+	}
+
+	case InputAction::MoveRight: {
+		//キーボード
+		if (!isConnectGamePad) {
+			if ((keys[DIK_D])) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+		//ゲームパッド
+		else {
+			if (Novice::IsTriggerButton(0, kGamePadRightButton) ||
+				IsStickPassedDeadZone(stickInputL, StickDirection::Right)) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+
+		break;
+	}
+
+	case InputAction::MoveUp: {
+		//キーボード
+		if (!isConnectGamePad) {
+			if ((keys[DIK_W])) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+		//ゲームパッド
+		else {
+			if (Novice::IsTriggerButton(0, kGamePadUpButton) ||
+				IsStickPassedDeadZone(stickInputL, StickDirection::Up)) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+
+		break;
+	}
+
+	case InputAction::MoveDown: {
+		//キーボード
+		if (!isConnectGamePad) {
+			if ((keys[DIK_S])) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+		//ゲームパッド
+		else {
+			if (Novice::IsTriggerButton(0, kGamePadDownButton) ||
+				IsStickPassedDeadZone(stickInputL, StickDirection::Down)) {
+				return true;
+			} else {
 				return false;
 			}
 		}
@@ -480,7 +552,7 @@ bool CheckInputAction(InputAction action) {
 		}
 		//ゲームパッド
 		else {
-			if (isPressLB|| isPressLT) {
+			if (isPressLB || isPressLT) {
 				return true;
 			} else {
 				return false;
@@ -634,13 +706,13 @@ bool GetIsConnectGamePad(void) {
 	return isConnectGamePad;
 }
 
-/// <summary>
-/// 左スティックの入力状況取得
-/// </summary>
-/// <returns>stickInputL</returns>
-Vector2i GetStickInputL(void) {
-	return stickInputL;
-}
+///// <summary>
+///// 左スティックの入力状況取得
+///// </summary>
+///// <returns>stickInputL</returns>
+//Vector2i GetStickInputL(void) {
+//	return stickInputL;
+//}
 
 /// <summary>
 /// コントローラを振動させる

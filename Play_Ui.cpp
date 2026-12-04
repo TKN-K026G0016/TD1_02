@@ -124,6 +124,7 @@ static FinishRushGuide finishRushGuide;
 #pragma region データ: ControllerGuide
 
 static const int kControllerTextureLimit = 6;
+static const int kKeyboardTextureLimit = 9;
 
 class ControllerGuide {
 public:
@@ -137,7 +138,10 @@ private:
 
 	int alpha_ = 190;
 
-	Texture controllerTexture[kControllerTextureLimit] = {};
+	//コントロールテクスチャ
+	Texture controllerTexture_[kControllerTextureLimit] = {};
+	//キーボードテクスチャ
+	Texture keyboardTexture_[kKeyboardTextureLimit] = {};
 
 };
 static ControllerGuide controllerGuide;
@@ -392,12 +396,26 @@ void BreakFinishRushGuide(void) {
 void ControllerGuide::Init(void) {
 
 #pragma region コントローラ
-	controllerTexture[0] = GetTexture(TextureType::ControllerGuideBody);
-	controllerTexture[1] = GetTexture(TextureType::ControllerGuideStick);
-	controllerTexture[2] = GetTexture(TextureType::ControllerGuideButtonA);
-	controllerTexture[3] = GetTexture(TextureType::ControllerGuideButtonX);
-	controllerTexture[4] = GetTexture(TextureType::ControllerGuideButtonL);
-	controllerTexture[5] = GetTexture(TextureType::ControllerGuideButtonR);
+	controllerTexture_[0] = GetTexture(TextureType::ControllerGuideBody);
+	controllerTexture_[1] = GetTexture(TextureType::ControllerGuideStick);
+	controllerTexture_[2] = GetTexture(TextureType::ControllerGuideButtonA);
+	controllerTexture_[3] = GetTexture(TextureType::ControllerGuideButtonX);
+	controllerTexture_[4] = GetTexture(TextureType::ControllerGuideButtonL);
+	controllerTexture_[5] = GetTexture(TextureType::ControllerGuideButtonR);
+
+#pragma endregion
+
+#pragma region キーボード
+
+	keyboardTexture_[0] = GetTexture(TextureType::KeyboardGuideBody);
+	keyboardTexture_[1] = GetTexture(TextureType::KeyboardGuideW);
+	keyboardTexture_[2] = GetTexture(TextureType::KeyboardGuideA);
+	keyboardTexture_[3] = GetTexture(TextureType::KeyboardGuideS);
+	keyboardTexture_[4] = GetTexture(TextureType::KeyboardGuideD);
+	keyboardTexture_[5] = GetTexture(TextureType::KeyboardGuideSpace);
+	keyboardTexture_[6] = GetTexture(TextureType::KeyboardGuideJ);
+	keyboardTexture_[7] = GetTexture(TextureType::KeyboardGuideK);
+	keyboardTexture_[8] = GetTexture(TextureType::KeyboardGuideI);
 
 #pragma endregion
 }
@@ -405,76 +423,129 @@ void ControllerGuide::Init(void) {
 void ControllerGuide::Update(void) {
 	//キーボード
 	if (!GetIsConnectGamePad()) {
+		//Wキー
+		if (CheckInputAction(InputAction::MoveUp)) {
+			keyboardTexture_[1].animNum = 1;
+		}
+		else {
+			keyboardTexture_[1].animNum = 0;
+		}
+		//Aキー
+		if (CheckInputAction(InputAction::MoveLeft)) {
+			keyboardTexture_[2].animNum = 1;
+		} else {
+			keyboardTexture_[2].animNum = 0;
+		}
+		//Sキー
+		if (CheckInputAction(InputAction::MoveDown)) {
+			keyboardTexture_[3].animNum = 1;
+		} else {
+			keyboardTexture_[3].animNum = 0;
+		}
+		//Dキー
+		if (CheckInputAction(InputAction::MoveRight)) {
+			keyboardTexture_[4].animNum = 1;
+		} else {
+			keyboardTexture_[4].animNum = 0;
+		}
+		//Spaceキー
+		if (CheckInputAction(InputAction::PressJumpButton)) {
+			keyboardTexture_[5].animNum = 1;
+		} else {
+			keyboardTexture_[5].animNum = 0;
+		}
+		//Jキー
+		if (CheckInputAction(InputAction::TentaclePressL)) {
+			keyboardTexture_[6].animNum = 1;
+		} else {
+			keyboardTexture_[6].animNum = 0;
+		}
+		//Kキー
+		if (CheckInputAction(InputAction::TentaclePressR)) {
+			keyboardTexture_[7].animNum = 1;
+		} else {
+			keyboardTexture_[7].animNum = 0;
+		}
+		//Iキー
+		if (CheckInputAction(InputAction::PressResetButton)) {
+			keyboardTexture_[8].animNum = 1;
+		} else {
+			keyboardTexture_[8].animNum = 0;
+		}
 
 	}
 	//コントローラ
 	else {
 #pragma region スティック入力
 
-		Vector2i inputL = GetStickInputL();
+		bool left = CheckInputAction(InputAction::MoveLeft);
+		bool right = CheckInputAction(InputAction::MoveRight);
+		bool up = CheckInputAction(InputAction::MoveUp);
+		bool down = CheckInputAction(InputAction::MoveDown);
+
 		//右上
-		if (inputL.x == 1 && inputL.y == 1) {
-			controllerTexture[1].animNum = 2;
+		if (right && up) {
+			controllerTexture_[1].animNum = 2;
 		}
 		//右下
-		else if (inputL.x == 1 && inputL.y == -1) {
-			controllerTexture[1].animNum = 4;
+		else if (right && down) {
+			controllerTexture_[1].animNum = 4;
 		}
 		//左下
-		else if (inputL.x == -1 && inputL.y == -1) {
-			controllerTexture[1].animNum = 6;
+		else if (left && down) {
+			controllerTexture_[1].animNum = 6;
 		}
 		//左上
-		else if (inputL.x == -1 && inputL.y == 1) {
-			controllerTexture[1].animNum = 8;
+		else if (left && up) {
+			controllerTexture_[1].animNum = 8;
 		}
 		//上
-		else if (inputL.y == 1) {
-			controllerTexture[1].animNum = 1;
+		else if (up) {
+			controllerTexture_[1].animNum = 1;
 		}
 		//右
-		else if (inputL.x == 1) {
-			controllerTexture[1].animNum = 3;
+		else if (right) {
+			controllerTexture_[1].animNum = 3;
 		}
 		//下
-		else if (inputL.y == -1) {
-			controllerTexture[1].animNum = 5;
+		else if (down) {
+			controllerTexture_[1].animNum = 5;
 		}
 		//左
-		else if (inputL.x == -1) {
-			controllerTexture[1].animNum = 7;
+		else if (left) {
+			controllerTexture_[1].animNum = 7;
 		}
 		//入力なし
 		else {
-			controllerTexture[1].animNum = 0;
+			controllerTexture_[1].animNum = 0;
 		}
 
 #pragma endregion
 
 		//ジャンプボタン
 		if (CheckInputAction(InputAction::PressJumpButton)) {
-			controllerTexture[2].animNum = 1;
+			controllerTexture_[2].animNum = 1;
 		}
 		else {
-			controllerTexture[2].animNum = 0;
+			controllerTexture_[2].animNum = 0;
 		}
 		//リセットボタン
 		if (CheckInputAction(InputAction::PressResetButton)) {
-			controllerTexture[3].animNum = 1;
+			controllerTexture_[3].animNum = 1;
 		} else {
-			controllerTexture[3].animNum = 0;
+			controllerTexture_[3].animNum = 0;
 		}
 		//リセットボタン
 		if (CheckInputAction(InputAction::TentaclePressL)) {
-			controllerTexture[4].animNum = 1;
+			controllerTexture_[4].animNum = 1;
 		} else {
-			controllerTexture[4].animNum = 0;
+			controllerTexture_[4].animNum = 0;
 		}
 		//リセットボタン
 		if (CheckInputAction(InputAction::TentaclePressR)) {
-			controllerTexture[5].animNum = 1;
+			controllerTexture_[5].animNum = 1;
 		} else {
-			controllerTexture[5].animNum = 0;
+			controllerTexture_[5].animNum = 0;
 		}
 
 	}
@@ -485,12 +556,17 @@ void ControllerGuide::Update(void) {
 void ControllerGuide::Draw(void) {
 
 	if (!GetIsConnectGamePad()) {
+		for (int i = 0; i < kKeyboardTextureLimit; i++) {
+			Texture texture = keyboardTexture_[i];
+			texture.color = (texture.color & 0xFFFFFF00) | alpha_;
 
+			DrawTextureAsUI(texture, pos_, size_, 0.0f);
+		}
 
 	}
 	else {
 		for (int i = 0; i < kControllerTextureLimit; i++) {
-			Texture texture = controllerTexture[i];
+			Texture texture = controllerTexture_[i];
 			texture.color = (texture.color & 0xFFFFFF00) | alpha_;
 
 			DrawTextureAsUI(texture, pos_, size_, 0.0f);

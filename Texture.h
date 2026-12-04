@@ -148,6 +148,17 @@ enum class TextureType {
 	ControllerGuideButtonL,
 	ControllerGuideButtonR,
 
+	KeyboardGuideBody,
+	KeyboardGuideW,
+	KeyboardGuideA,
+	KeyboardGuideS,
+	KeyboardGuideD,
+	KeyboardGuideSpace,
+	KeyboardGuideJ,
+	KeyboardGuideK,
+	KeyboardGuideI,
+
+
 	//===============
 	//Gameover
 	//===============

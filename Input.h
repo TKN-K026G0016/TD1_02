@@ -51,7 +51,7 @@ void UpdateInput(void);
 bool CheckInputAction(InputAction action);
 bool GetIsConnectGamePad(void);
 
-Vector2i GetStickInputL(void);
+//Vector2i GetStickInputL(void);
 
 /// <summary>
 /// コントローラーを振動させる(だんだん弱くなる)
