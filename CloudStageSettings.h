@@ -42,7 +42,7 @@ namespace CloudStageSettings {
 	inline const int kFrogShotFrameNum = 4;                 // コマの数
 	inline const int kFrogShotFrameSpeed = 4;               // 何フレームごとにコマを進めるか(小さいほど速く回る)
 	inline const float kFrogShotSize = 64.0f;               // 画面に出す大きさ(px)。絵のまま(1倍)。大きくしたい時は 96.0f や 128.0f
-	inline const float kFrogShotRiseSpeed = 9.0f;           // 吐き出されたカエルが上へ飛ぶ速さ(px/フレーム)。小さいほど画面に長く残る(元は14.0f)
+	inline const float kFrogShotRiseSpeed = 9.0f;           // 吐き出されたカエルが上へ飛ぶ速さ(px/フレーム)。小さいほど画面に長く残る
 	inline const char kBoltPath[] = "./resources/cloud/bolt_anim.png";
 	inline const int kBoltSrcSize = 128;                    // 1コマの大きさ(絵のpx)
 	inline const int kBoltFrameNum = 4;                     // コマの数
@@ -129,7 +129,7 @@ namespace CloudStageSettings {
 	inline const int kFrogRows = 2;                         // 同じく行数
 	static_assert(kFrogNum <= kFrogCols * kFrogRows, "カエルの数がマスより多い");
 	inline const int kFrogStagger = 6;                      // 張り付くカエルが、1匹ごとに遅れて跳ぶ・剥がれるフレーム数
-	inline const int kFrogStayFrames = 650;                 // カエルが張り付いてから、剥がれ始めるまでのフレーム数(大きいほど長く張り付く。元は400)
+	inline const int kFrogStayFrames = 650;                 // カエルが張り付いてから、剥がれ始めるまでのフレーム数(大きいほど長く張り付く)
 	inline const float kFrogStuckRadiusMin = 100.0f;        // 張り付くカエルの大きさ(半径px)の最小
 	inline const float kFrogStuckRadiusRand = 50.0f;        // 大きさのばらつき
 	inline const int kFrogEndFrames = kFrogStayFrames + (kFrogNum - 1) * kFrogStagger + 25; // 最後のカエルが剥がれきって消えるフレーム
@@ -147,13 +147,15 @@ namespace CloudStageSettings {
 	inline const float kScatterFriction = 0.93f;            // かけらの速さが1フレームごとに残る割合
 	inline const float kEyeSize = 56.0f;                    // 目玉の大きさ(雲の大きさ1.0倍の時のpx)
 	inline const char kEyePath[] = "./resources/cloud/eye.png";  // 目玉の絵のファイル名(違う名前なら変更)
-	inline const int kEyeSrcSize = 64;                      // eye.png の元画像のピクセルサイズ(絵に合わせて変更)
+	inline const int kEyeSrcSize = 64;                      // eye.png のピクセルサイズ(絵に合わせて変更)
 	inline const int kEyeWaitFrames = 20;                   // 四散してから、目玉が逃げ始めるまでのフレーム数
 	inline const int kEyeRampFrames = 90;                   // 目玉のぐるぐるが、中央から本来の大きさまで広がるフレーム数
 	inline const float kEyeStartVy = 1.0f;                  // 目玉が登り始める上への速さ(px/フレーム)
 	inline const float kEyeAccel = 0.04f;                   // 目玉が登る時の加速(1フレームごと)
 	inline const int kFlyOutDelayFrames = 20;               // 目玉が画面の上へ出ていってから、プレイヤーが杭を狙い始めるまでのフレーム数
 	inline const float kFlyOutShootVy = 5.0f;               // 上への勢いがこれ以下になったら、また杭へ触手を撃つ(px/フレーム)
+	inline const float kFlyStakeFallSpeed = 14.0f;          // 引っ張り上げ用の杭が、画面の上から降ってくる速さ(px/フレーム)
+	inline const float kFlyCatchMin = 60.0f;                // 杭がプレイヤーの何px上まで来たら掴める高さに入るか(これより近い杭は撃たない)
 	inline const float kFlyStakeY = 30.0f;                  // プレイヤーを引っ張り上げる杭の高さ(画面の上のほう)
 	inline const float kFlyOutStopY = -300.0f;              // 画面の上へ出て、ここまで来たら止まる(画面の外なので見えない)
 	inline const float kFlyOutReachY = 250.0f;              // 触手で杭を掴めるよう、プレイヤーの最大250px上に杭を出す

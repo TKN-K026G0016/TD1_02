@@ -15,4 +15,6 @@ namespace Stage4 {
     void DrawAttackPanel();
     void DrawScrewPanel();
 #endif
+    bool IsEnding();
+    void StartEndingTalk();
 }

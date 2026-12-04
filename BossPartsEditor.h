@@ -131,7 +131,7 @@ namespace BossPartsEditor {
         d.lpstrTitle = "ボスのパーツPNGを選択";
         d.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
         if (!GetOpenFileNameA(&d)) return false;
-        // 元の場所からPNGをプロジェクト内へコピーし、再起動後も参照できるようにする。
+        // 選択したPNGをプロジェクト内へコピーし、再起動後も参照できるようにする。
         const std::string bossDir = resourceRoot + "\\texture\\boss";
         const std::string destDir = bossDir + "\\editor_parts";
         CreateDirectoryA(bossDir.c_str(), nullptr);

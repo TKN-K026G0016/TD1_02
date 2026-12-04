@@ -35,7 +35,7 @@ PortalCommands PortalInput::Read() {
     Vector2 keyboardAim = { out.move,static_cast<float>((keys[DIK_W] != 0) - (keys[DIK_S] != 0)) };
     out.aim = Length(arrows) > 0.05f ? EightDirections(arrows) : keyboardAim;
     out.aimExplicit = Length(arrows) > 0.05f || keys[DIK_W] != 0 || keys[DIK_S] != 0;
-    // 移植元の2本触手操作。F2で「交互 / 非交互」を切替。
+    // F2で2本の触手を交互・同時に切り替える。
     const bool leftTentacle = keys[DIK_Q] || keys[DIK_J] ||
         Novice::IsPressButton(0, kPadButton8) || Novice::IsPressButton(0, kPadButton14);
     const bool rightTentacle = keys[DIK_E] || keys[DIK_K] ||

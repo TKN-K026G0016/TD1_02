@@ -1201,7 +1201,7 @@ namespace ExactSampleCommon {
 				}
 			}
 
-			// 抜けた杭を元に戻す(デバッグ用)
+			// 杭を初期状態に戻す(デバッグ用)
 			if (keys[DIK_R] != 0 && preKeys[DIK_R] == 0) {
 				ResetStakes();
 			}
@@ -1331,7 +1331,7 @@ namespace ExactSampleCommon {
 				Stake& stk = stakes[si];
 				int px = RoundPx(stk.pos.x) - kTileSize / 2;
 				int py = RoundPx(stk.pos.y) - kTileSize / 2;
-				// 外れた杭の跡:薄い杭の影 + 点線の輪 + リポップまでの残り秒数を、元の場所に重ねて出す
+				// 外れた杭の跡:薄い杭の影 + 点線の輪 + リポップまでの残り秒数を杭の位置に重ねて出す
 				if (stk.goneFrames > 0) {
 					int goneLeft = stk.goneFrames;
 					float goneProg = 1.0f - static_cast<float>(goneLeft) / kStakeRespawnFrames;

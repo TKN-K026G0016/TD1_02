@@ -147,8 +147,7 @@ struct BossBattleSettings {
         return out.good();
     }
 
-    // 失敗しても以前の設定を壊さない。欠落/古い形式/異常値は読み込まない。
-// エディター設定をファイルから読み込む。失敗時は元の設定を守る。
+    // 失敗しても現在の設定を壊さない。欠落/古い形式/異常値は読み込まない。
     bool Load(const char* path = kFilename) {
         std::ifstream in(path);
         BossBattleSettings next;

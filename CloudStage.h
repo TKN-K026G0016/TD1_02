@@ -5,6 +5,7 @@ void UpdateCloudStage();
 void DrawCloudStage();
 bool IsCloudStageEnded();   // 撃破後のフェードアウトが終わったらtrue
 int CloudBossHp();
+float CloudBossHpRate();   // 巻いて削れた分も含めた残り割合(0〜1)。HPゲージ用
 int CloudBossMaxHp();
 PortalPlayer& GetCloudPlayer();
 bool LoadCloudTuning();

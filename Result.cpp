@@ -4,6 +4,7 @@
 #include "Input.h"
 #include "Scene_Manager.h"
 #include "Se.h"
+#include "Stage4.h"
 
 #include <Novice.h>
 #include <algorithm>
@@ -27,6 +28,7 @@ namespace {
     int newRank = -1;
 
     bool decided = false;
+    bool toEnding = false;   // メダル後にリザルトを閉じて、第四ボス後の会話へ進む
     float openT = 0.0f;
     int phase = 0, timer = 0, frame = 0;
     int displayScore = 0, bonusIndex = 0;
@@ -116,6 +118,7 @@ void InitResult(void) {
     LoadRanking();
     newRank = -1;
     decided = false;
+    toEnding = false;
     openT = 0.0f; phase = 0; timer = 0; frame = 0;
     displayScore = 0; bonusIndex = 0; scorePop = 0.0f;
     for (int i = 0; i < kMaxParticle; ++i) spLife[i] = 0;
@@ -123,15 +126,13 @@ void InitResult(void) {
 
 void UpdateResult(void) {
     ++frame;
-    const bool canInput = !decided && GetNowModeFade() == ModeFade::Standby;
+    const bool canInput = !decided && !toEnding && GetNowModeFade() == ModeFade::Standby;
 
     // 決定: 途中なら結果までスキップ、結果まで行っていればタイトルへ
     if (canInput && openT >= 1.0f && CheckInputAction(InputAction::Confirm)) {
         if (phase == 5) {
-            decided = true;
-          //  PlaySe(SeType::Sample);
-            ChangeModeFade(ModeFade::FadeOut);
-            ChangeFadeTarget(FadeTarget::Title);
+            PlaySe(SeType::Sample);
+            toEnding = true;
         } else if (phase >= 1) {
             if (phase < 4) RegisterRanking();   // 4以降は登録済み
             displayScore = data.finalScore;
@@ -140,9 +141,15 @@ void UpdateResult(void) {
     }
 
     // 窓の開け閉め
-    openT += decided ? -1.0f / 25.0f : 1.0f / 25.0f;
+    openT += (decided || toEnding) ? -1.0f / 25.0f : 1.0f / 25.0f;
     if (openT > 1.0f) openT = 1.0f;
     if (openT < 0.0f) openT = 0.0f;
+    if (toEnding && openT <= 0.0f) {   // 閉じ終わったら、止まっていたステージ4へ戻って会話
+        toEnding = false;
+        Stage4::StartEndingTalk();
+        ChangeSceneImmediate(Scene::Play);
+        return;
+    }
 
     if (openT >= 1.0f && !decided) {
         ++timer;

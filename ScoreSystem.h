@@ -9,6 +9,12 @@ namespace ScoreSystem {
     constexpr int kCoreHit     = 300;    // コアへ1ヒット
     constexpr int kStageClear  = 2000;   // ステージ1〜3クリア
     constexpr int kFinalClear  = 3000;   // ボス4撃破
+    constexpr int kRushHit     = 100;    // ラッシュの1ヒット
+    constexpr int kRushChunk   = 500;    // ポップアップの表示間隔
+    // ボス3専用
+    constexpr int kSunBreak    = 1000;   // 太陽破壊
+    constexpr int kReelPerFull = 1600;   // 巻き取り量に応じた加点
+    constexpr int kReelChunk   = 100;    // ポップアップの表示間隔
 
     // リザルトのボーナス
     constexpr int kBonusCount = 5;
@@ -43,6 +49,8 @@ namespace ScoreSystem {
     void OnScrewPeeled(float wx, float wy);       // ネジが実際に剥がれた時。記録した方法で加点
     void AddWorld(int points, float wx, float wy, bool big = false);
     void AddScreen(int points, float sx, float sy, bool big = false);
+    void AddRush(int points, float wx, float wy);          // ラッシュ専用。点数は即加算、ポップアップはkRushChunkごとに1つだけ
+    void AddReel(float loosenDelta, float wx, float wy);   // 雲・太陽を巻いている間、巻いた量に応じて連続加点(ラッシュ加点)
     void OnStageCleared(int stageId);             // ステージ1〜3クリア時に1回
     void OnFinalClear(int hp, int maxHp);         // ボス4撃破時に1回
     void OnPlayerDamaged();                       // 被弾時
@@ -54,6 +62,7 @@ namespace ScoreSystem {
     // 描画
     void LoadTextures();
     void SetHudVisible(bool visible);
+    void SetHudEvent(bool onEvent);   // 演出中はtrue。左上の合計をフェードアウトする
     void DrawPopups();               // DrawStage の最後で呼ぶ
     void DrawHud();                  // 右上の合計
     int  MedalFor(int score);

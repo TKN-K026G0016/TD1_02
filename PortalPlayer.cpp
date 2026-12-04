@@ -160,8 +160,8 @@ void PortalPlayer::OnArmorPeeled() {
 void PortalPlayer::StartSpin() {
     spinFrames_ = PortalConfig::kSpinFrames;
     // 落下しているときだけ少しブレーキ。完全な空中停止にはしない。
-    // 元コード: 回転中は重力だけを35%にし、追加上昇は与えない。
-    // 既存のヒット判定と4π(2回転)演出は維持する。
+    // 回転中は重力だけを35%にし、追加上昇は与えない。
+    // ヒット判定と4π(2回転)演出を行う。
     castPulse_ = 1.0f;
 }
 
@@ -316,8 +316,8 @@ void PortalPlayer::StartSpin() {
     //    const bool canGrip = !grappleRunning && attackIntentTarget_ >= 0 && anchors != nullptr &&
     //        attackIntentTarget_ < anchorCount &&
     //        Length(Sub(anchors[attackIntentTarget_], position_)) <= PortalConfig::kReach;
-    //    // 元main.cppでは空中ニュートラル入力だけスピン、方向指定時は8方向攻撃。
-    //    // 右スティックで下攻撃を指定したときも、通常攻撃の反動を使える。
+    //    // 空中で方向入力がない場合はスピンし、方向指定時は8方向攻撃。
+    //    // 右スティックの下攻撃にも通常攻撃の反動を適用する。
     //    const bool willSpin = !canGrip && !grounded_ && coyoteFrames_ == 0 &&
     //        !input.aimExplicit && std::fabs(input.move) < 0.08f;
     //    // ボスから離れていても、Jを押した時点で攻撃が開始する。
@@ -326,9 +326,9 @@ void PortalPlayer::StartSpin() {
     //    if (normalAttack) {
     //        normalAttackFrames_ = PortalConfig::kNormalAttackFrames;
     //        normalAttackDirection_ = aim_; // 入力した瞬間の方向で攻撃する
-    //        // 【元main.cppの下攻撃反動】空中で下/斜め下に触手を撃つと跳ね上がる。
-    //        // Y上向きのため、元の「-20」はここでは「+20」。
-    //        // 元のように着地まで1回だけ有効。通常/グラップル攻撃を阻害しない。
+    //        // 空中で下・斜め下に攻撃すると上昇反動が発生する。
+    //        // Y軸が上向きのため、反動の符号を反転する。
+    //        // 反動は着地まで1回。通常攻撃とグラップル攻撃は妨げない。
     //        if (!grounded_ && aim_.y < -0.5f && !sourceAirDownUsed_) {
     //            velocity_.y = PortalConfig::kSourceDownRecoil;
     //            sourceKnockX_ = -PortalConfig::kSourceDownRecoilX * aim_.x;
@@ -408,7 +408,7 @@ void PortalPlayer::StartSpin() {
 
     //// ジャンプはSPACEの短押し/長押しで高さを調整する。
     //if (jumpCutArmed_ && !input.jumpHeld && velocity_.y > 0.0f) {
-    //    velocity_.y = std::fmin(velocity_.y, PortalConfig::kJumpSpeed * PortalConfig::kJumpReleaseMultiplier); // 元: 20→最大5
+    //    velocity_.y = std::fmin(velocity_.y, PortalConfig::kJumpSpeed * PortalConfig::kJumpReleaseMultiplier);
     //    jumpCutArmed_ = false;
     //}
     //if (velocity_.y <= 0.0f) jumpCutArmed_ = false;
@@ -459,10 +459,8 @@ void PortalPlayer::StartSpin() {
     //        const float distance = Length(toAnchor);
     //        const Vector2 direction = distance > 0.001f ? Mul(toAnchor, 1.0f / distance) : grappleTravelDirection_;
 
-    //        // 近くで力を弱めない。引き寄せの速度は連続して変化する。
-    //        // 【元main.cppグリップ】杭の方向へ一定速22px/Fで直線移動。
-    //        // 元のpull中は重力と移動入力を無視するため、ここでも無視する。
-    //        // ただし以前の引っ掛かり防止のため、杭直前の予測解除は残す。
+    //        // 引き寄せ中は重力と移動入力を無視する。
+    //        // 杭に接近したら、引っ掛かりを防ぐため事前に解除する。
     //        Vector2 nextVelocity = Mul(direction, PortalConfig::kSourceGripPullSpeed);
 
     //        // 【停止/引っかかり防止】次の1Fで杭にどれだけ近づくかを予測。
@@ -489,11 +487,8 @@ void PortalPlayer::StartSpin() {
     //            if (activeGripAnchor_ >= fixedCount &&
     //                activeGripAnchor_ < fixedCount + breakableCount)
     //                armorPeelRequest_ = activeGripAnchor_ - fixedCount;
-    //            // 【最重要】射出方向を新たに設定しない。
-    //            // 接近直前の速度をそのまま採用し、速さを1px/Fだけ足す。
-    //            // 旧実装の「固定x速度・上向き最低速度・接続方向への加算」を廃止。
-    //            // 【元main.cpp】ワイヤー解除時は26px/F。
-    //            // 通過直前の速度の向きを保持する（前の版の逆射出バグ防止）。
+    //            // 接近直前の速度を引き継ぎ、速さを1px/Fだけ加える。
+    //            // 射出方向は通過直前の速度に合わせる。
     //            Vector2 exitVelocity = Mul(direction, PortalConfig::kSourceGripReleaseSpeed);
     //            const float exitSpeed = Length(exitVelocity);
     //            if (exitSpeed < PortalConfig::kGrappleStallSpeed) {
@@ -532,14 +527,14 @@ void PortalPlayer::StartSpin() {
     //if (!gripping && !justLaunched) {
     //    // const bool moving = std::fabs(input.move) > 0.08f;
     //    if (!grounded_ && launchMomentumFrames_ > 0) {
-    //        // 【元の反動方式へ】ワイヤー射出後は残りの横速度を短時間維持。
-    //        // 元コードの knockX と同じく0.92/Fで減衰し、A/Dは通常移動の入力。
-    //        // ※A/Dで「射出方向」を再決定しない。射出は杭へ向かう速さのまま。
+    //        // ワイヤー射出後は残りの横速度を短時間維持。
+    //        // 横速度は0.92/Fで減衰し、A/Dは通常移動に使う。
+    //        // A/D入力で射出方向を変えない。
     //        velocity_.x = velocity_.x * PortalConfig::kLaunchMomentumDrag +
     //            input.move * PortalConfig::kMoveSpeed * 0.08f;
     //    }
     //    else {
-    //        // 【元プレイヤーの左右移動】A/D・左スティックは加速度なしで8px/F。
+    //        // A/D・左スティックで加速度なしの左右移動を行う。
     //        // 下斜め攻撃の横反動は別変数で合成するため、急に消えない。
     //        float moveInput = input.move * PortalConfig::kMoveSpeed;
     //        if (sourceKnockX_ != 0.0f) {
@@ -557,8 +552,8 @@ void PortalPlayer::StartSpin() {
     //        }
     //        else velocity_.x = moveInput;
     //    }
-    //    // 元main.cpp: 回転中は重力35%、通常は重力0.8。
-    //    // Y軸が上向きなので下方向の加速度を「引く」。
+    //    // 回転中の重力を弱める。
+    //    // Y軸が上向きのため、下方向の加速度を引く。
     //    const float gravityRate = spinFrames_ > 0 ? PortalConfig::kSourceSpinGravityRate : 1.0f;
     //    velocity_.y = Clamp(velocity_.y - PortalConfig::kGravity * gravityRate,
     //        -PortalConfig::kSourceMaxFallSpeed, PortalConfig::kJumpSpeed + 6.0f);
@@ -580,7 +575,7 @@ void PortalPlayer::StartSpin() {
     //    landingBounce_ = Clamp(-impactVelocity / 18.0f, 0.0f, 1.0f);
     //if (grounded_) {
     //    launchMomentumFrames_ = 0;
-    //    sourceAirDownUsed_ = false; // 元コード: 着地したら下攻撃の反動を再使用可能
+    //    sourceAirDownUsed_ = false; // 着地したら下攻撃の反動を再使用可能
     //    if (sourceKnockHold_ <= 0) sourceKnockX_ = 0.0f;
     //}
     //bodyLean_ += (Clamp(velocity_.x * 0.9f, -9.0f, 9.0f) - bodyLean_) * 0.2f;
@@ -697,7 +692,7 @@ void PortalPlayer::SyncSamplePose(const ExactPlayerBattle::Snapshot& sample) {
 }
 
 // 【ステージエディター連携】シーン配置の床・壁にだけプレイヤーを押し戻す。
-// 通常の移動・ジャンプ・触手の挙動はUpdate内の元コードをそのまま使用。
+// 通常の移動・ジャンプ・触手の処理はUpdateで行う。
 void PortalPlayer::ResolveStageColliders(Vector2 previousPosition,
     const StageCollision::Rect* rects, int count) {
     StageCollision::Resolve(previousPosition, position_, velocity_, grounded_, rects, count);

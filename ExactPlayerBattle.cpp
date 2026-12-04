@@ -101,6 +101,7 @@ namespace ExactPlayerBattle {
 
 	static int movingAnchorCount = 0;
 	static int gripPriorityTarget = -1;
+	static int gripOnlyTarget = -1;
 	//雲ステージ(空中ステージ)用の追加機能。他のステージでは常に無効
 	static bool skyMode = false;                 // true: 床と天井をなくす(画面外まで落ちる/飛び出せる)
 	static bool posePending = false;             // 位置・速度の強制変更要求(次の更新で1回だけ反映)
@@ -186,8 +187,8 @@ namespace ExactSampleNonAlternateBattle {
 	const PadButton kPadTentR = kPadButton9;         // R2
 	const PadButton kPadTentL2 = kPadButton14;       // 触手L用の予備ボタン
 	const PadButton kPadTentR2 = kPadButton15;       // 触手R用の予備ボタン
-	const PadButton kPadJump = kPadButton10;         // X
-	const PadButton kPadRelease = kPadButton12;      // A
+	const PadButton kPadJump = kPadButton12;         // X
+	const PadButton kPadRelease = kPadButton10;      // A
 	const float kStickYSign = 1.0f;                  // スティックを上に倒して狙いが下になるなら -1.0f
 	const float kStickDead = 0.25f;                  // スティックのデッドゾーン(0〜1)
 
@@ -1006,6 +1007,9 @@ namespace ExactSampleNonAlternateBattle {
 							if (stakes[i].goneFrames > 0) {
 								continue;   // 外れた杭は狙えない
 							}
+							if (ExactPlayerBattle::GripOnlyTarget() >= 0 && i != ExactPlayerBattle::GripOnlyTarget()) {
+								continue;   // 杭を1本だけに絞っている間、他の杭は狙えない(見た目は残す)
+							}
 							if (hasExclude == true && i == exIdx) {
 								continue;
 							}
@@ -1777,7 +1781,7 @@ namespace ExactSampleNonAlternateBattle {
 					}
 				}
 
-				// 抜けた杭を元に戻す(デバッグ用)
+				// 杭を初期状態に戻す(デバッグ用)
 				if (keys[DIK_R] != 0 && preKeys[DIK_R] == 0) {
 					ResetStakes();
 				}
@@ -1939,7 +1943,7 @@ namespace ExactSampleNonAlternateBattle {
 					if (ExactPlayerBattle::skyMode && stk.goneFrames > 0) continue;
 					int px = RoundPx(stk.pos.x) - kTileSize / 2;
 					int py = RoundPx(stk.pos.y) - kTileSize / 2;
-					// 外れた杭の跡:薄い杭の影 + 点線の輪 + リポップまでの残り秒数を、元の場所に重ねて出す
+					// 外れた杭の跡:薄い杭の影 + 点線の輪 + リポップまでの残り秒数を杭の位置に重ねて出す
 					if (stk.goneFrames > 0) {
 						int goneLeft = stk.goneFrames;
 						float goneProg = 1.0f - static_cast<float>(goneLeft) / kStakeRespawnFrames;
@@ -3202,6 +3206,9 @@ namespace ExactSampleAlternateBattle {
 								if (stakes[i].goneFrames > 0) {
 									continue;   // 外れた杭は狙えない
 								}
+								if (ExactPlayerBattle::GripOnlyTarget() >= 0 && i != ExactPlayerBattle::GripOnlyTarget()) {
+									continue;   // 杭を1本だけに絞っている間、他の杭は狙えない(見た目は残す)
+								}
 								if (hasExclude == true && i == exIdx) {
 									continue;
 								}
@@ -3803,7 +3810,7 @@ namespace ExactSampleAlternateBattle {
 						}
 					}
 
-					// 抜けた杭を元に戻す(デバッグ用)
+					// 杭を初期状態に戻す(デバッグ用)
 					if (keys[DIK_R] != 0 && preKeys[DIK_R] == 0) {
 						ResetStakes();
 					}
@@ -3934,7 +3941,7 @@ namespace ExactSampleAlternateBattle {
 						Stake& stk = stakes[si];
 						int px = RoundPx(stk.pos.x) - kTileSize / 2;
 						int py = RoundPx(stk.pos.y) - kTileSize / 2;
-						// 外れた杭の跡:薄い杭の影 + 点線の輪 + リポップまでの残り秒数を、元の場所に重ねて出す
+						// 外れた杭の跡:薄い杭の影 + 点線の輪 + リポップまでの残り秒数を杭の位置に重ねて出す
 						if (stk.goneFrames > 0) {
 							int goneLeft = stk.goneFrames;
 							float goneProg = 1.0f - static_cast<float>(goneLeft) / kStakeRespawnFrames;
@@ -4562,6 +4569,8 @@ namespace ExactPlayerBattle {
 	}
 	void SetGripPriorityTarget(int index) { gripPriorityTarget = index; }
 	int GripPriorityTarget() { return gripPriorityTarget; }
+	void SetGripOnlyTarget(int index) { gripOnlyTarget = index; }
+	int GripOnlyTarget() { return gripOnlyTarget; }
 	void SetMovingAnchorCount(int count) { movingAnchorCount = count > 0 ? count : 0; }
 	int BossAnchorStart() { return bossAnchorStart; }
 	void SetStartX(float x) { startX = x; }
@@ -4578,6 +4587,7 @@ namespace ExactPlayerBattle {
 		ExactSampleNonAlternateBattle::kFloorY = enabled ? 1016.0f : 656.0f;
 		skyMode = false; // ステージを切り替えるたびに空中モードは解除される
 		gripPriorityTarget = -1;
+		gripOnlyTarget = -1;
 		scriptedInput = false;
 	}
 	// 床と天井をなくす(雲ステージ用)。SetLargeArenaの後に呼ぶこと。
@@ -4610,6 +4620,7 @@ namespace ExactPlayerBattle {
 		skyMode = false;
 		movingAnchorCount = 0;
 		gripPriorityTarget = -1;
+		gripOnlyTarget = -1;
 		scriptedInput = false;
 		scriptedHoldL = false;
 		drawHidden = false;
