@@ -138,7 +138,15 @@ enum class TextureType {
 	TentacleGuideJ,
 	TentacleGuideK,
 
-		FinishRushGuide,
+	FinishRushGuide,
+
+
+	ControllerGuideBody,
+	ControllerGuideStick,
+	ControllerGuideButtonA,
+	ControllerGuideButtonX,
+	ControllerGuideButtonL,
+	ControllerGuideButtonR,
 
 	//===============
 	//Gameover

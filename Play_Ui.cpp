@@ -120,22 +120,48 @@ static FinishRushGuide finishRushGuide;
 
 #pragma endregion
 
+#pragma region データ: ControllerGuide
+
+static const int kControllerTextureLimit = 6;
+
+class ControllerGuide {
+public:
+	void Init();
+	void Update();
+	void Draw();
+
+private:
+	Vector2 pos_ = { 1140, 90 };
+	Vector2 size_ = { 200, 200 };
+
+	int alpha_ = 190;
+
+	Texture controllerTexture[kControllerTextureLimit] = {};
+
+};
+static ControllerGuide controllerGuide;
+
+#pragma endregion
+
 void InitPlayUi(void) {
 	playerHpGauge.Init();
 	bossHpGauge.Init();
 	finishRushGuide.Init();
+	controllerGuide.Init();
 }
 
 void UpdatePlayUi(void) {
 	playerHpGauge.Update();
 	bossHpGauge.Update();
 	finishRushGuide.Update();
+	controllerGuide.Update();
 }
 
 void DrawPlayUi(void) {
 	finishRushGuide.Draw();
 	playerHpGauge.Draw();
 	bossHpGauge.Draw();
+	controllerGuide.Draw();
 }
 
 #pragma region 関数: PlayerHpGauge
@@ -354,8 +380,40 @@ void TriggerFinishRushGuide(Vector2 pos) {
 /// </summary>
 /// <param name=""></param>
 void BreakFinishRushGuide(void) {
-	finishRushGuide.Trigger({0, 0}, false);
+	finishRushGuide.Trigger({ 0, 0 }, false);
 }
 
+
+#pragma endregion
+
+#pragma region 関数: ControllerGuide
+
+void ControllerGuide::Init(void) {
+
+#pragma region コントローラ
+	controllerTexture[0] = GetTexture(TextureType::ControllerGuideBody);
+	controllerTexture[1] = GetTexture(TextureType::ControllerGuideStick);
+	controllerTexture[2] = GetTexture(TextureType::ControllerGuideButtonA);
+	controllerTexture[3] = GetTexture(TextureType::ControllerGuideButtonX);
+	controllerTexture[4] = GetTexture(TextureType::ControllerGuideButtonL);
+	controllerTexture[5] = GetTexture(TextureType::ControllerGuideButtonR);
+
+#pragma endregion
+}
+
+void ControllerGuide::Update(void) {
+
+}
+
+void ControllerGuide::Draw(void) {
+	for (int i = 0; i < kControllerTextureLimit; i++) {
+		Texture texture = controllerTexture[i];
+		texture.color = (texture.color & 0xFFFFFF00) | alpha_;
+
+		DrawTextureAsUI(texture, pos_, size_, 0.0f);
+	}
+
+
+}
 
 #pragma endregion

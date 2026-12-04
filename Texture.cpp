@@ -156,6 +156,13 @@ void InitTexture(void) {
 
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/finish_rush_guide.png"), { 512, 512 }, {7}, 3, 0, WHITE },
 
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_body.png"), { 200, 200 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_stick.png"), { 200, 200 }, {0}, 8, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_a.png"), { 200, 200 }, {0}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_x.png"), { 200, 200 }, {0}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_l.png"), { 200, 200 }, {0}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_r.png"), { 200, 200 }, {0}, 2, 0, WHITE },
+
 		//===============
 		//Gameover
 		//===============
