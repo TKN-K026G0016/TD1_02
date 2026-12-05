@@ -56,9 +56,15 @@ void InitSe(void) {
 
 		{Novice::LoadAudio("./resources/audio/se/boss/frog.wav"), 1.0f},
 
+		//Tutorial
+		{Novice::LoadAudio("./resources/audio/se/tutorial/wakaba_combine.wav"), 1.0f},
+
 		//Result
 		{Novice::LoadAudio("./resources/audio/se/result/clear_jingle.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/result/drumroll.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/result/count_up_score.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/result/bonus.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/result/rank_up.wav"), 1.0f},
 
 	};
 

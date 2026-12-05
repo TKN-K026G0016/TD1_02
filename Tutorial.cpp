@@ -12,6 +12,7 @@
 #include "GripPathMath.h"
 #include "TextureLoad.h"
 #include "Texture.h"
+#include "Se.h"
 #include <Novice.h>
 #include <dinput.h>
 #include <cmath>
@@ -874,9 +875,19 @@ namespace {
         cPreDecide = decideHold;
 
         if (cDecided < 0 && cT >= kConfirmInputT) {
-            if (goLeft) cChoice = 0;
-            if (goRight) cChoice = 1;
-            if (decidePress) { cDecided = cChoice; cOutT = 0; }
+            if (goLeft) { 
+                cChoice = 0; 
+                PlaySe(SeType::MoveCursor);
+            }
+
+            if (goRight) { 
+                cChoice = 1; 
+                PlaySe(SeType::MoveCursor);
+            }
+            if (decidePress) { 
+                cDecided = cChoice; cOutT = 0; 
+                PlaySe(SeType::Confirm);
+            }
         }
         cCursorX += ((cChoice == 0 ? kConfirmYesX : kConfirmNoX) - cCursorX) * 0.3f;
         if (cDecided >= 0 && ++cOutT >= kConfirmOutFrames) {
@@ -884,10 +895,14 @@ namespace {
                 inConfirm = false;
                 transT = kTransHalf; transNext = 0;
                 preNextHold = true;                    // 押しっぱなしで最初のセリフを飛ばさない
+
             }
             else Finish();                             // いいえ: 本編へ
         }
-        if (curKeys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) Finish();
+        if (curKeys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) {
+            Finish();
+            PlaySe(SeType::Confirm);
+        };
     }
 
     void DrawConfirm() {
@@ -904,10 +919,14 @@ namespace {
         const float wcy = kWakabaY + kWakabaH * 0.5f;
         DrawSpr(texWakabaL, 640.0f - offX - kWakabaW * 0.5f, wcy, kWakabaW, kWakabaH, 1.0f, 1.0f, 0xFFFFFFFF);
         DrawSpr(texWakabaR, 640.0f + offX + kWakabaW * 0.5f, wcy, kWakabaW, kWakabaH, 1.0f, 1.0f, 0xFFFFFFFF);
-        if (cT >= kWakabaInFrames && cT < kWakabaInFrames + 5 && cDecided < 0) {   // 合体した時に光る
+        if (cT >= kWakabaInFrames && cT < kWakabaInFrames + 5 && cDecided < 0) {   // 合体した時に光る(音)
             Novice::SetBlendMode(kBlendModeAdd);
             Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00u | static_cast<unsigned int>(70.0f * (1.0f - (cT - kWakabaInFrames) / 5.0f)), kFillModeSolid);
             Novice::SetBlendMode(kBlendModeNormal);
+
+            if (!CheckIsPlayingSe(SeType::WakabaCombine)) {
+                PlaySe(SeType::WakabaCombine);
+            }
         }
         const unsigned int aAll = static_cast<unsigned int>(255.0f * alphaAll);
         if (cT >= kConfirmTextT) {

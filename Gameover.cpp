@@ -5,6 +5,7 @@
 #include "ExactPlayerBattle.h"
 #include "StageBattle.h"
 #include "RenderCameraDraw.h"
+#include "Se.h"
 
 #include <Novice.h>
 #include <cmath>
@@ -149,6 +150,11 @@ void UpdateGameOver(void) {
 	}
 	blackRate = rate;
 
+	//爆発したらSEを鳴らす
+	if (frame == kScatterStart) {
+		PlaySe(SeType::DeadPlayer);
+	}
+
 	// 光の弾になったら、プレイヤーは描かない
 	if (frame >= kScatterStart) {
 		playerHidden = true;
@@ -164,15 +170,21 @@ void UpdateGameOver(void) {
 			if (selected < 0) {
 				selected = 2;
 			}
+
+			PlaySe(SeType::MoveCursor);
 		}
 		if (CheckInputAction(InputAction::SelectDown)) {
 			selected++;
 			if (selected > 2) {
 				selected = 0;
 			}
+			PlaySe(SeType::MoveCursor);
 		}
 		if (CheckInputAction(InputAction::Confirm)) {
 			decided = true;
+
+			PlaySe(SeType::Confirm);
+
 			PlaySe(SeType::Sample);
 			ChangeModeFade(ModeFade::FadeOut);
 			if (selected == 0) {

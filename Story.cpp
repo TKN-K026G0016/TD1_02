@@ -9,6 +9,7 @@
 #include "Camera.h"
 #include "AssetEditor.h"
 #include "ExactPlayerBattle.h"
+#include "Se.h"
 #include <Novice.h>
 #include <algorithm>
 #include <cmath>
@@ -347,7 +348,7 @@ void StepOnce() {
         hintPrevPad = padNow;
     }
     const bool skipEdge = SkipPressed();
-    if (!w.tutorial && skipEdge && cur && cur->IsRunning()) { SetSkipping(true); skipHintT = 0; }
+    if (!w.tutorial && skipEdge && cur && cur->IsRunning()) { SetSkipping(true); skipHintT = 0; PlaySe(SeType::Confirm); }
     if (IsSkipping()) {
         // 最後まで一気に進める(フェードや移動も含めて終わらせてから通常再生へ戻す)
         for (int i = 0; i < 4000 && cur && cur->IsRunning() && !w.tutorial; ++i) {

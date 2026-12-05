@@ -698,6 +698,14 @@ namespace CloudRuntime {
 		// 張り付きカエルは攻撃が終わっても進める(最後のカエルが剥がれたら消える)
 		if (frogsOn) {
 			frogT++;
+
+			// 各カエルが画面に到達（張り付いた）瞬間にSEを再生
+			for (int i = 0; i < kFrogNum; i++) {
+				if (frogT == i * kFrogStagger + 20) {
+					PlaySe(SeType::Frog);
+				}
+			}
+
 			if (frogT >= kFrogEndFrames) {
 				frogsOn = false;
 			}

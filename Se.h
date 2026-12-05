@@ -48,9 +48,15 @@ enum class SeType {
 
 	Frog,
 
+	//Tutorial
+	WakabaCombine,
+
 	//Result
 	ClearJingle,
 	DrumRoll,
+	CountUpScore,
+	BonusScore,
+	RankUp,
 
 	Count
 };
