@@ -10,6 +10,8 @@
 #include "AssetEditor.h"
 #include "BossHelpers.h"
 #include "ExactPlayerBattle.h"
+#include "Effect.h"
+#include "Se.h"
 #include <Novice.h>
 #include <algorithm>
 #include <cmath>
