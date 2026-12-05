@@ -78,6 +78,11 @@ void StageBattle::Reset(StageId stage) {
 // IMGUI無効ビルドでもステージ2の保存値を読めるよう、共通ヘルパーは外側に置く。
 
 
+#pragma region データ: 落下ダメージ
+
+static constexpr int kPitDamage = 20;
+
+#pragma endregion
 
 // ------------------------------------------------------------------------
 // 【関数】InitStage()
@@ -171,6 +176,18 @@ void StageBattle::Update(const char* liveKeys) {
         ResetStageBattle(GetStageId());
         return;
     }
+
+    //落下でのダメージ
+    {
+        const auto snap = ExactPlayerBattle::GetSnapshot();
+        if (snap.fellInPit) {
+            PortalPlayer& player = battleContext.arena.GetPlayer();
+           ;
+
+            player.TakeDamage(kPitDamage, player.GetPosition());
+        }
+    }
+
     {
         StageCollision::Rect worldColliders[StageCollision::kMaxRects]{};
         int used = MiniUnityEditor::CollectSolidColliders(int(GetStageId()), worldColliders, StageCollision::kMaxRects);
