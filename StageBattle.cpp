@@ -34,6 +34,7 @@
 #include "Scene_Manager.h"
 #include "ScoreSystem.h"
 #include "Story.h"
+#include "Play_Ui.h"
 
 #include "Effect.h"
 
@@ -69,6 +70,9 @@ void StageBattle::Reset(StageId stage) {
     SetBossMashCamera(false, 640.0f, 360.0f);
     SetCameraFollowY(360.0f);
     InitGameOver();
+
+    TriggerPeelOffGuide(0, false);
+    TriggerPeelOffGuide(1, false);
 }
 
 // IMGUI無効ビルドでもステージ2の保存値を読めるよう、共通ヘルパーは外側に置く。
@@ -386,4 +390,36 @@ void StageBattle::Update(const char* liveKeys) {
     // 時間制のみでは残りHPをゲームオーバー条件に使用しない。
     if (!GameHudEditor::UsesHp())
         player.SetCurrentHpForEditor(player.GetMaxHp());
+    
+    //引き剝がしガイド
+    {
+        const auto snap = ExactPlayerBattle::GetSnapshot();
+        const int fixedCount = ExactPlayerBattle::BossAnchorStart();
+        static int prevScrewGrip[2] = { -1, -1 };
+
+        for (int h = 0; h < 2; ++h) {
+            int attachedGrip = -1;
+            const int gripIdx = snap.handGripIndex[h];
+
+            if (snap.handAttached[h] && gripIdx >= fixedCount) {
+                const int partIdx = gripIdx - fixedCount;
+                if (battleContext.arena.ScrewExists(partIdx)) {
+                    attachedGrip = gripIdx;
+                    SetPeelOffGuidePos(h, battleContext.arena.GetScrewWorldPosition(partIdx));
+                    SetPeelOffGuideRadius(h, battleContext.arena.GetScrewRequiredTension(partIdx));
+                }
+            }
+
+            if (attachedGrip >= 0) {
+                if (prevScrewGrip[h] != attachedGrip) {
+                    TriggerPeelOffGuide(h, true);
+                }
+            } else {
+                if (prevScrewGrip[h] >= 0) {
+                    TriggerPeelOffGuide(h, false);
+                }
+            }
+            prevScrewGrip[h] = attachedGrip;
+        }
+    }
 }

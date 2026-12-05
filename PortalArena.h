@@ -51,6 +51,11 @@ public:
     void SetCustomScrew(int target, Vector2 p, bool enabled) { if (PeelEditor::CustomTarget(target)) { customPoints_[target - PeelEditor::kCustomFirst] = p;customEnabled_[target - PeelEditor::kCustomFirst] = enabled; } }
     void DrawCustomScrews() const;
     void SetBossExtraTargets(const Vector2 points[kExtraBossPoints], const bool enabled[kExtraBossPoints]);
+
+    float GetScrewRequiredTension(int partIndex) const {
+        return armorTension_.RequiredTension(partIndex);
+    }
+
 private:
     int ActiveAnchorCount() const;
     Vector2 AnchorPosition(int index) const;

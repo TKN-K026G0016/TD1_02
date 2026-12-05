@@ -1,6 +1,7 @@
 #include "ExactPlayerBattle.h"
 #include "GameOver.h"
 #include "Effect.h"
+#include "Play_Ui.h"
 #include "RenderCameraDraw.h"
 #include "CameraBackgroundTuning.h"
 #include "BossCloud.h"
@@ -26,6 +27,7 @@ namespace CloudRuntime {
 
 		// 引きはがし演出
 		DrawEffectAsBG();
+		DrawPlayUiAsBackground();
 
 		// 杭は、ラウンド1・2と同じ共通プレイヤー(ExactPlayerBattle)が、プレイヤーと一緒に描く(下のプレイヤー描画を参照)
 		camera.Set(RenderCamera::Grip);

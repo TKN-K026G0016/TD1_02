@@ -158,6 +158,7 @@ enum class TextureType {
 	KeyboardGuideK,
 	KeyboardGuideI,
 
+	PeelOffGuide,
 
 	//===============
 	//Gameover

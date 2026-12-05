@@ -150,11 +150,61 @@ static ControllerGuide controllerGuide;
 
 #pragma endregion
 
+#pragma region データ: PeelOffGuide
+
+static constexpr int kPeelOffGuideLimit = 2;
+
+static constexpr unsigned int kPeelOffGuideColor[kPeelOffGuideLimit] = { RED, GREEN };
+
+class PeelOffGuide {
+public:
+
+	void Init();
+	void Update();
+	void Draw();
+
+	void ChangeTargetRadius(float targetRadius);
+	void ChangePos(Vector2 pos);
+	void Trigger(bool enable);
+
+	void ChangeColor(unsigned int color);
+
+private:
+	//表示フラグ
+	bool isAlive_ = false;
+	//展開フラグ
+	bool isExpand_ = false;
+
+	Vector2 pos_ = {};
+	
+	float radius_ = 0.0f;
+	float startRadius_ = 0.0f;
+	float targetRadius_ = 0.0f;
+
+	float easingT_ = 0.0f;
+	float easingSpeed_ = 0.08f;
+	EasingMode easingMode_ = EasingMode::EaseOut;
+
+	unsigned int color_ = WHITE;
+
+	//透明度
+	int alpha_ = 50;
+
+	Texture texture_ = {};
+};
+static PeelOffGuide peelOffGuide[2];
+
+#pragma endregion
+
 void InitPlayUi(void) {
 	playerHpGauge.Init();
 	bossHpGauge.Init();
 	finishRushGuide.Init();
 	controllerGuide.Init();
+	for (int i = 0; i < kPeelOffGuideLimit; i++) {
+		peelOffGuide[i].ChangeColor(kPeelOffGuideColor[i]);
+		peelOffGuide[i].Init();
+	}
 }
 
 void UpdatePlayUi(void) {
@@ -162,6 +212,11 @@ void UpdatePlayUi(void) {
 	bossHpGauge.Update();
 	finishRushGuide.Update();
 	controllerGuide.Update();
+
+	for (int i = 0; i < kPeelOffGuideLimit; i++) {
+		peelOffGuide[i].Update();
+
+	}
 }
 
 void DrawPlayUi(void) {
@@ -169,6 +224,12 @@ void DrawPlayUi(void) {
 	playerHpGauge.Draw();
 	bossHpGauge.Draw();
 	controllerGuide.Draw();
+}
+
+void DrawPlayUiAsBackground(void) {
+	for (int i = 0; i < kPeelOffGuideLimit; i++) {
+		peelOffGuide[i].Draw();
+	}
 }
 
 #pragma region 関数: PlayerHpGauge
@@ -590,6 +651,105 @@ void ControllerGuide::Draw(void) {
 		}
 	}
 
+}
+
+#pragma endregion
+
+#pragma region 関数: PeelOffGuide
+
+void PeelOffGuide::Init(void) {
+	texture_ = GetTexture(TextureType::PeelOffGuide);
+
+	texture_.color = (color_ & 0xFFFFFF00) | alpha_;
+}
+
+void PeelOffGuide::Update(void) {
+	if (!isAlive_) return;
+
+	//展開中
+	if (isExpand_) {
+		easingT_ += easingSpeed_;
+		if (easingT_ >= 1.0f) {
+			easingT_ = 1.0f;
+		}
+	}
+	//縮小中
+	else {
+		easingT_ -= easingSpeed_;
+		if (easingT_ <= 0.0f) {
+			easingT_ = 0.0f;
+			
+			isAlive_ = false;
+		}
+	}
+
+	float easedT = CreateEasedT(easingT_, easingMode_);
+	radius_ = UpdateValueByEasing(startRadius_, targetRadius_, easedT);
+}
+
+void PeelOffGuide::Draw(void) {
+	if (!isAlive_) return;
+
+	Vector2 size = { radius_ * 2.0f, radius_ * 2.0f };
+
+	DrawTextureAsObj(texture_, pos_, size, 0.0f, false);
+}
+
+
+
+void PeelOffGuide::ChangePos(Vector2 pos) {
+	pos_ = pos;
+}
+
+void PeelOffGuide::ChangeTargetRadius(float targetRadius) {
+	targetRadius_ = targetRadius;
+}
+
+void PeelOffGuide::Trigger(bool enable) {
+	isExpand_ = enable;
+	if (enable == true) {
+		isAlive_ = true;
+		easingT_ = 0.0f;
+		startRadius_ = 0.0f;
+	} else {
+		easingT_ = 1.0f;
+		targetRadius_ = radius_;
+		easingT_ = 1.0f;
+	}
+}
+
+void PeelOffGuide::ChangeColor(unsigned int color) {
+	color_ = color;
+}
+
+/// <summary>
+/// 引き剝がしガイドの起動処理
+/// </summary>
+/// <param name="enable"></param>
+void TriggerPeelOffGuide(int index, bool enable) {
+	if (index < 0 || index >= kPeelOffGuideLimit) return;
+
+	peelOffGuide[index].Trigger(enable);
+}
+
+/// <summary>
+/// 引き剝がしガイドの位置変更処理
+/// </summary>
+/// <param name="pos"></param>
+void SetPeelOffGuidePos(int index, Vector2 pos) {
+	if (index < 0 || index >= kPeelOffGuideLimit) return;
+
+	peelOffGuide[index].ChangePos(pos);
+}
+
+/// <summary>
+/// 引き剝がしガイドの半径変更処理
+/// </summary>
+/// <param name="radius"></param>
+void SetPeelOffGuideRadius(int index, float radius) {
+	if (index < 0 || index >= kPeelOffGuideLimit) return;
+
+	peelOffGuide[index].ChangeTargetRadius(radius);
 }
 
 #pragma endregion

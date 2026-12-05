@@ -11,6 +11,7 @@
 #include "PlayerTuning.h"
 #include "Scene_Manager.h"
 #include "GameOver.h"
+
 #include <Novice.h>
 #include <Windows.h>
 #include <dinput.h>
@@ -18,11 +19,14 @@
 #include <cstdio>
 #include <algorithm>
 #include <array>
+
 #include "GameOver.h"
 #include "ScoreSystem.h"
 #include "Se.h"
+#include "Play_Ui.h"
 #include "Cutscene.h"
 #include "TextureLoad.h"
+
 #include <string>
 #include <filesystem>
 #include <fstream>
@@ -413,6 +417,9 @@ void Stage4::Init() {
             if (edTex[i] >= 0) Cutscene::GetPngSize(path.c_str(), edW[i], edH[i]);
         }
     }
+
+    TriggerPeelOffGuide(0, false);
+    TriggerPeelOffGuide(1, false);
 }
 // リザルトを閉じた後に呼ばれる(Result.cpp)。会話から再開する
 bool Stage4::IsEnding() { return s.end >= 1; }
@@ -719,6 +726,42 @@ void Stage4::Update() {
     if (arena.Update()) { Init();return; }
     auto& player = arena.GetPlayer();s.p = player.GetPosition();
     updatePatrol();
+    SyncTargets();
+
+    //引き剝がしガイド用の処理
+    {
+        const auto snap = ExactPlayerBattle::GetSnapshot();
+        constexpr int kForm4FixedGrips = 8;
+        static int prevScrewGrip4[2] = { -1, -1 };
+
+        for (int h = 0; h < 2; ++h) {
+            int attachedGrip = -1;
+
+            if (!s.cleared && !s.rushing && remaining() > 0) {
+                const int gripIdx = snap.handGripIndex[h];
+                if (snap.handAttached[h] && gripIdx >= kForm4FixedGrips && gripIdx != CoreGripIndex) {
+                    const int partIdx = gripIdx - kForm4FixedGrips;
+                    if (arena.ScrewExists(partIdx)) {
+                        attachedGrip = gripIdx;
+                        SetPeelOffGuidePos(h, arena.GetScrewWorldPosition(partIdx));
+                        SetPeelOffGuideRadius(h, arena.GetScrewRequiredTension(partIdx));
+                    }
+                }
+            }
+
+            if (attachedGrip >= 0) {
+                if (prevScrewGrip4[h] != attachedGrip) {
+                    TriggerPeelOffGuide(h, true);
+                }
+            } else {
+                if (prevScrewGrip4[h] >= 0) {
+                    TriggerPeelOffGuide(h, false);
+                }
+            }
+            prevScrewGrip4[h] = attachedGrip;
+        }
+    }
+
     SetLargeArenaCamera(true, s.p.x, s.p.y);
     ++s.frame;
     BossPartsEditor::TickAnimation();
@@ -847,6 +890,9 @@ void Stage4::Draw() {
     // 撃破後はカメラがステージ外も映すので、背景と地面は左右・下へ広く伸ばしておく
     box({ W / 2,(H - 1500.0f) * 0.5f }, W + 12000.0f, H + 4500.0f, 0x26384AFF);
     camera.Set(RenderCamera::Floor); box({ W / 2,(Floor - 3000.0f) * 0.5f }, W + 12000.0f, Floor + 3000.0f, 0x566879FF);
+
+    camera.Set(RenderCamera::Grip);
+    DrawPlayUiAsBackground();
     DrawEffectAsBG();
     camera.Set(RenderCamera::Boss);
     Vector2 drawBody = body;   // 撃破後は崩れて沈みながら震える

@@ -173,6 +173,8 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_k.png"), { 200, 200 }, {0}, 1, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_i.png"), { 200, 200 }, {0}, 1, 0, WHITE },
 
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/peel_off_guide.png"), { 256, 256 }, {0}, 1, 0, WHITE },
+
 		//===============
 		//Gameover
 		//===============
