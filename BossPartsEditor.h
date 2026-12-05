@@ -314,14 +314,33 @@ namespace BossPartsEditor {
                 }
             }
             else {
-                if (wasVisible[index] && p.clips[3].enabled) {
-                    breaking[index] = true; breakTime[index] = 0.f;
+                if (wasVisible[index] /*&& p.clips[3].enabled*/) {
+                    breaking[index] = true;
+                    breakTime[index] = 0.f;
                     breakX[index] = screenX; breakY[index] = screenY;
                 }
-                if (breaking[index] && breakTime[index] < .65f) {
-                    const float t = breakTime[index];
+                if (breaking[index] && breakTime[index] < 1.5f) {
+ /*                   const float t = breakTime[index];
                     if (RenderCamera::Visible()) {
                         DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t, groupAngle);
+                    }*/
+
+                    const float t = breakTime[index];
+                    // パーツがボスの中心より左にあれば左へ、右にあれば右へ飛び散る（反転も考慮）
+                    const float localX = flipX ? -p.x : p.x;
+                    const float dir = (localX != 0.0f) ? (localX < 0.0f ? -1.0f : 1.0f) : ((index % 2 == 0) ? -1.0f : 1.0f);
+
+                    // 放物線計算（スクリーン座標系：Yは下がプラス）
+                    const float vx = dir * 200.0f;   // 横方向への飛び散り速度
+                    const float vy = -150.0f;         // 初速（マイナス値で一度上へ少し跳ねる）
+                    const float gravity = 1000.0f;     // 重力加速度
+
+                    const float fallX = breakX[index] + vx * t;
+                    const float fallY = breakY[index] + vy * t + 0.5f * gravity * t * t;
+                    const float fallAngle = dir * 180.0f * t; // 飛び散る方向に回転
+
+                    if (RenderCamera::Visible()) {
+                        DrawPart(p, fallX, fallY, cameraZoom, flipX, 3, t, fallAngle, groupAngle);
                     }
                 }
             }
