@@ -1025,6 +1025,7 @@ void Stage4::Draw() {
     PrepareGameOverStagePlayerDraw();
     if (s.end >= 1) ExactPlayerBattle::SetDrawHidden(true);   // 撃破後は演出用の絵に差し替え
     arena.DrawPlayer();
+    arena.GetPlayer().DrawDamageHitboxGlow(s.end < 1 && !GetGameOverEffect().playerHidden);
     DrawEffectAsUI();
     if (s.end < 1) GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, kBossMaxHp, remaining(), s.maxParts, s.rushing);
     camera.Set(RenderCamera::Text);

@@ -12,6 +12,9 @@ void UpdateStory(void);
 void DrawStory(void);
 
 namespace Story {
+    // 撃破確定後、本体全体に爆発を発生させる
+    void EmitBossClearExplosions(Vector2 bossPosition);
+
     // ボス前後の演出の前に、ワールド座標の位置を渡す
     void SetActors(Vector2 playerWorld, Vector2 bossWorld);
 
@@ -23,7 +26,7 @@ namespace Story {
     void StartBoss2Post(std::function<void()> onFinish);
     bool ConsumeBoss2PreRequest();
 
-    // 第三ボス: 第二ボス後のトランジション(黒)からフェードインするだけ。明けると雲ステージ本来の登場が始まる
+    // 第三ボス: 第二ボス後の星型トランジションから開き、雲ステージ本来の登場へつなぐ
     void StartBoss3Pre(std::function<void()> onFinish);
     bool ConsumeBoss3PreRequest();
 

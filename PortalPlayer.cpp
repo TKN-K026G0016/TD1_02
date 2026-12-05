@@ -9,6 +9,7 @@
 #include "Input.h"
 #include "Se.h"
 
+#include <Novice.h>
 #include <cmath>
 using namespace PortalMath;
 
@@ -690,10 +691,28 @@ void PortalPlayer::ApplyWakeBlast(Vector2 bossPosition, float pushX, float downS
 }
 
 void PortalPlayer::DrawDamageHitboxes(bool enabled) const {
-    if (!PortalDraw::showPlayerHitbox || IsDefeated()) return;
+    if (!PortalDraw::showPlayerHitbox || IsDefeated() || GetIsFinishRush()) return;
     const unsigned int color = enabled && CanTakeDamage() ? 0x6CFF93FF : 0xB4B4B4FF;
     for (Vector2 point : DamageCenters())
         ExactPlayerBattle::DrawPlayerHitbox(point, DamageRadius(), color, UsesTentacleDamageHitboxes());
+}
+
+void PortalPlayer::DrawDamageHitboxGlow(bool visible) const {
+    const float lookBlend = ExactPlayerBattle::GetLookBlend();
+    if (!visible || GetIsFinishRush() || lookBlend <= 0.0f) return;
+
+    RenderCamera::Scope hitCamera(UsesTentacleDamageHitboxes() ? RenderCamera::Tentacle : RenderCamera::Player);
+    const float hitRadius = DamageRadius();
+    Novice::SetBlendMode(kBlendModeAdd);
+    for (Vector2 center : DamageCenters()) {
+        for (int i = 3; i >= 1; --i) {
+            PortalDraw::Circle(center, hitRadius + i * 2.0f,
+                0xFF282800u | static_cast<unsigned int>(48.0f * lookBlend));
+        }
+        PortalDraw::Circle(center, hitRadius,
+            0xFF303000u | static_cast<unsigned int>(255.0f * lookBlend));
+    }
+    Novice::SetBlendMode(kBlendModeNormal);
 }
 
 void PortalPlayer::SyncSamplePose(const ExactPlayerBattle::Snapshot& sample) {

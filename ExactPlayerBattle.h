@@ -4,6 +4,8 @@ class Boss;
 namespace ExactPlayerBattle {
 
     void SetBoss(Boss* boss);
+    float GetLookBlend();
+    void SetBattleLook(bool on);
     void SetIsFinishRush(bool enabled);
     void SetFinishRushTarget(Vector2 targetPos);
     void SetFinishRushHitCallback(void (*onHit)());

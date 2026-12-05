@@ -21,7 +21,6 @@
 #include "StageBattleContext.h"
 using namespace StageBattleInternal;
 
-namespace ExactPlayerBattle { float GetLookBlend(); }   // 戦闘の見た目への切り替え具合(0〜1)
 void SetExtraScreenOffset(float x, float y);   // Camera.cpp: 画面上のずらし(px)。撃破後の演出で、倒れた機械だけを揺らして落とす
 
 // ------------------------------------------------------------------------
@@ -66,18 +65,9 @@ void StageBattle::Draw() {
         !(battleContext.boss.IsCoasterStage() && Stage2::IsBossOffscreen(battleContext.boss))) {
         battleContext.boss.DrawBoltGauges(battleContext.arena);
     }
-    // 被弾判定(攻撃を受ける円)を赤く光らせる。演出でプレイヤーを隠している間と、ゲームオーバーの光の弾になった後は出さない
-    const float lookBlend = ExactPlayerBattle::GetLookBlend();   // イベントの見た目からフェードで出てくる
-    if (lookBlend > 0.0f && !Story::HidePlayer() && !GetGameOverEffect().playerHidden) {
-        PortalPlayer& hitPlayer = battleContext.arena.GetPlayer();
-        RenderCamera::Scope hitCamera(hitPlayer.UsesTentacleDamageHitboxes() ? RenderCamera::Tentacle : RenderCamera::Player);
-        const float hitR = PortalPlayer::DamageRadius();
-        Novice::SetBlendMode(kBlendModeAdd);
-        for (Vector2 hitCenter : hitPlayer.DamageCenters()) {
-            for (int i = 3; i >= 1; --i) PortalDraw::Circle(hitCenter, hitR + i * 2.0f, 0xFF282800u | static_cast<unsigned int>(48.0f * lookBlend));   // にじむ光
-            PortalDraw::Circle(hitCenter, hitR, 0xFF303000u | static_cast<unsigned int>(255.0f * lookBlend));                                       // 輪郭
-        }
-        Novice::SetBlendMode(kBlendModeNormal);
+    // 被弾判定を赤く光らせる。演出中とゲームオーバー後は表示しない。
+    if (!Story::HidePlayer() && !GetGameOverEffect().playerHidden) {
+        battleContext.arena.GetPlayer().DrawDamageHitboxGlow(true);
     }
     DrawEffectAsUI();
     MiniUnityEditor::DrawWorld(int(GetStageId()), 2);

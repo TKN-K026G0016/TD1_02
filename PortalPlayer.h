@@ -43,6 +43,7 @@ public:
         return { &damageBodyCenter_,1 };
     }
     void DrawDamageHitboxes(bool enabled) const;
+    void DrawDamageHitboxGlow(bool visible) const;
     Vector2 GetVelocity() const { return velocity_; }
     int GetSelectedAnchor() const { return selectedAnchor_; }
     bool IsGripping() const;

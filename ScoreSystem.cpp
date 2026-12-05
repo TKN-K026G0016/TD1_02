@@ -43,6 +43,7 @@ namespace {
     bool hudVisible = true;
     bool hudEvent = false;      // 演出中
     float hudAlpha = 1.0f;      // 左上の合計の濃さ(演出に入るとフェードアウト)
+    float popupAlpha = 1.0f;    // ワールド上の加点表示の濃さ
     bool pendingYank = false;      // PortalArena が記録した直近の剥がし方
     int  pendingFrame = -1000;
     int  tickFrame = 0;
@@ -88,6 +89,7 @@ namespace ScoreSystem {
         for (int i = 0; i < kStageSlots; ++i) { runAtStart[i] = Run{}; entered[i] = false; }
         for (auto& p : popups) p.t = -1;
         shownScore = 0.0f; hudPop = 0.0f; tickFrame = 0; pendingYank = false; hudVisible = true; reelPool = 0.0f; rushPool = 0;
+        hudEvent = false; hudAlpha = 1.0f; popupAlpha = 1.0f;
         LoadTextures();
     }
 
@@ -106,6 +108,7 @@ namespace ScoreSystem {
         for (auto& p : popups) p.t = -1;
         shownScore = static_cast<float>(run.score);
         hudVisible = true;
+        popupAlpha = 1.0f;
         pendingYank = false;
         reelPool = 0.0f;
         rushPool = 0;
@@ -242,6 +245,15 @@ namespace ScoreSystem {
     void SetHudEvent(bool onEvent) { hudEvent = onEvent; }
 
     void DrawPopups() {
+        const float popupGoal = hudEvent ? 0.0f : 1.0f;
+        popupAlpha += (popupGoal - popupAlpha) * 0.08f;
+        if (popupAlpha < 0.01f) popupAlpha = 0.0f;
+        if (popupAlpha > 0.99f && popupGoal > 0.5f) popupAlpha = 1.0f;
+        if (hudEvent && popupAlpha <= 0.0f) {
+            for (auto& popup : popups) popup.t = -1;
+        }
+        if (popupAlpha <= 0.0f) return;
+
         for (const auto& p : popups) {
             if (p.t < 0) continue;
             float sx = p.x, sy = p.y;
@@ -254,6 +266,7 @@ namespace ScoreSystem {
             const float rise = 46.0f * (1.0f - (1.0f - static_cast<float>(p.t) / kPopupLife) * (1.0f - static_cast<float>(p.t) / kPopupLife));
             int alpha = 255;
             if (p.t > kPopupLife - 20) alpha = (kPopupLife - p.t) * 255 / 20;
+            alpha = static_cast<int>(static_cast<float>(alpha) * popupAlpha);
             // 影を先に描いて読みやすくする
             DrawNumber(p.points, sx + 3.0f, sy - rise + 3.0f, scale, 0, alpha / 3);
             DrawNumber(p.points, sx, sy - rise, scale, p.row, alpha);

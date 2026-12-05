@@ -107,14 +107,21 @@ void UpdateStage() {
     const bool f7Now = liveKeys[DIK_F7] != 0;
     const bool spaceNow = liveKeys[DIK_SPACE] != 0;
     const bool debugNext = f7Now && !f7Prev;
-    // クリア表示は出さない。撃破してクリア状態になったら、少し置いて撃破後の演出が自動で始まる(Spaceで早送りも可)
-    const bool clearedNow = StageBattle::IsCleared() && (currentStage == StageId::Copter || currentStage == StageId::Coaster);
-    if (clearedNow) ++clearWait; else clearWait = 0;
-    const bool clearNext = clearedNow && ((spaceNow && !spacePrev) || clearWait >= 60);
     f7Prev = f7Now;
     spacePrev = spaceNow;
-    // 会話・演出中は戦闘を止める(演出側がSpaceを使うので、次ステージ判定より前に置く)
+    // 会話・演出中は戦闘とクリア待機タイマーを止める。
     if (Story::UpdateOverlay()) return;
+    // クリア表示は出さない。撃破してクリア状態になったら、少し置いて撃破後の演出が自動で始まる(Spaceで早送りも可)
+    const bool clearedNow = StageBattle::IsCleared() && (currentStage == StageId::Copter || currentStage == StageId::Coaster);
+    if (clearedNow) {
+        ++clearWait;
+        if (clearWait % 6 == 0) {
+            Story::EmitBossClearExplosions(StageBattleInternal::battleContext.boss.GetPosition());
+        }
+    } else {
+        clearWait = 0;
+    }
+    const bool clearNext = clearedNow && ((spaceNow && !spacePrev) || clearWait >= 60);
     const bool nextStage = debugNext || clearNext;
     if (clearNext && currentStage == StageId::Coaster) {
         // 撃破演出の待機中にボスが落下しているため、イベント開始直前の位置を渡す。
@@ -182,8 +189,8 @@ void DrawStage() {
     case StageId::Cloud: DrawCloudStage(); break;
     case StageId::Form4: Stage4::Draw(); break;
     }
-    ScoreSystem::DrawPopups();
     ScoreSystem::SetHudEvent(Story::IsPlaying() || (currentStage == StageId::Form4 && Stage4::IsEnding()));   // 演出中はスコアをフェードアウト
+    ScoreSystem::DrawPopups();
     ScoreSystem::DrawHud();
 }
 

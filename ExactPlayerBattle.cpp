@@ -4702,6 +4702,7 @@ namespace ExactPlayerBattle {
 
 		isFinishRush = enabled;
 		::SetIsFinishRush(enabled);
+		SetBattleLook(!enabled);
 
 		if (enabled) {
 			dataFinishRush.attackTimer.Reset();

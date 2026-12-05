@@ -276,8 +276,10 @@ void StageBattle::Update(const char* liveKeys) {
     if (battleContext.stageCleared) return;
     if (battleContext.boss.IsDefeated()) {
         if (battleContext.clearDelayFrames == 0) {
-
             Story::SetActors(player.GetPosition(), battleContext.boss.GetPosition());
+        }
+        if (battleContext.clearDelayFrames % 6 == 0) {
+            Story::EmitBossClearExplosions(battleContext.boss.GetPosition());
         }
         battleContext.boss.Update(); // コプターの撃破時落下は最後まで見せる
         if (++battleContext.clearDelayFrames >= 45) {
