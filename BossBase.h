@@ -255,6 +255,9 @@ public:
 	TackleForm2Side GetTackleForm2Side(void) const;
 	Vector2* GetTackleForm2StartPos(void) const;
 
+	bool GetIsForm2Flipped(void) const {
+		return coasterStage_ && state_ != BossState::TackleHorizonForm2 && GetNowHoveringSide() == HoveringSide::Right;
+	};
 
 #pragma endregion
 

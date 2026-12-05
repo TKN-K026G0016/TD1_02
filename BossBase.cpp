@@ -120,6 +120,30 @@ static constexpr int kTackleForm2DurationTime = 120;
 
 #pragma endregion
 
+#pragma region データ: Form2反転時のネジ座標
+
+struct Form2FlippedScrewOffsets {
+	// 装甲ネジ（plate 1〜3 に対応。index 0 は未使用）
+	Vector2 partGrips[BossStage1::kArmorPlates] = {
+		{    0.0f,    0.0f }, // 0: 本体（未使用）
+		{  190.0f,  10.0f }, // 1: 装甲1（反転時の相対X, Y）
+		{    -10.0f,  -60.0f }, // 2: 装甲2
+		{ -234.5f,  30.5f }  // 3: 装甲3
+	};
+
+	// アクセサリーネジ（index 0〜4 に対応。index 5 は目なので未使用）
+	Vector2 accessoryGrips[Boss::kAccessoryGripCount] = {
+		{  -147.7f,  154.8f }, // 0: アクセサリー1
+		{  108.0f,   18.0f }, // 1: アクセサリー2
+		{ -129.0f,   25.0f }, // 2: アクセサリー3
+		{ -130.0f,  -73.0f }, // 3: アクセサリー4
+		{  -51.0f, -115.0f }, // 4: アクセサリー5
+		{    0.0f,    4.0f }  // 5: 目（未使用）
+	};
+};
+static constexpr Form2FlippedScrewOffsets kForm2FlippedScrews;
+
+#pragma endregion
 
 // オブジェクトを使い始めるときに値を初期状態へ戻す。リトライ時にも重要。
 void Boss::Initialize(Vector2 spawnPos) {
@@ -208,16 +232,52 @@ bool Boss::IsArmorAttached(int plate) const {
 /// <param name="plate"></param>
 /// <returns></returns>
 Vector2 Boss::GetArmorGripPoint(int plate) const {
+
 	if (plate < 0 || plate >= BossStage1::kArmorPlates) return position_;
-	if (plate > 0) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[plate - 1]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
+
+	// Form2反転時はあらかじめ設定した専用相対座標を使用
+	if (GetIsForm2Flipped()) {
+		return {
+			position_.x + kForm2FlippedScrews.partGrips[plate].x,
+			position_.y + kForm2FlippedScrews.partGrips[plate].y
+		};
+	}
+
+	if (plate > 0) {
+		const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[plate - 1];
+		if (s.customPosition) return { position_.x + s.x, position_.y + s.y };
+	}
 	return { position_.x + battleSettings_.partGrips[plate].x,
 		position_.y + battleSettings_.partGrips[plate].y };
+
+	//if (plate < 0 || plate >= BossStage1::kArmorPlates) return position_;
+	//if (plate > 0) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[plate - 1]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
+	//return { position_.x + battleSettings_.partGrips[plate].x,
+	//	position_.y + battleSettings_.partGrips[plate].y };
 }
 Vector2 Boss::GetAccessoryGripPoint(int index) const {
+
 	if (index < 0 || index >= kAccessoryGripCount) return position_;
-	if (index < kAccessoryGripCount - 1) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[index + 3]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
+
+	// Form2反転時はあらかじめ設定した専用相対座標を使用
+	if (GetIsForm2Flipped()) {
+		return {
+			position_.x + kForm2FlippedScrews.accessoryGrips[index].x,
+			position_.y + kForm2FlippedScrews.accessoryGrips[index].y
+		};
+	}
+
+	if (index < kAccessoryGripCount - 1) {
+		const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[index + 3];
+		if (s.customPosition) return { position_.x + s.x, position_.y + s.y };
+	}
 	return { position_.x + battleSettings_.accessoryGrips[index].x,
 		position_.y + battleSettings_.accessoryGrips[index].y };
+
+	//if (index < 0 || index >= kAccessoryGripCount) return position_;
+	//if (index < kAccessoryGripCount - 1) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[index + 3]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
+	//return { position_.x + battleSettings_.accessoryGrips[index].x,
+	//	position_.y + battleSettings_.accessoryGrips[index].y };
 }
 bool Boss::AllAccessoriesRemoved() const {
 	for (int i = 0; i < kAccessoryGripCount - 1; ++i)
