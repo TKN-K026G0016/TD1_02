@@ -50,11 +50,28 @@ void InitSe(void) {
 		{Novice::LoadAudio("./resources/audio/se/player/dead.wav"), 1.0f},
 
 		//Boss
+		{Novice::LoadAudio("./resources/audio/se/boss/down.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/boss/arm.mp3"), 0.5f},
+		{Novice::LoadAudio("./resources/audio/se/boss/shoot_obj.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/boss/reflect_gyro.wav"), 1.0f},
 
 		{Novice::LoadAudio("./resources/audio/se/boss/fly_cutter.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/boss/pass_form2.wav"), 1.0f},
 
 		{Novice::LoadAudio("./resources/audio/se/boss/frog.wav"), 1.0f},
+
+		//Stage
+		{Novice::LoadAudio("./resources/audio/se/stage/ready.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/stage/go.wav"), 1.0f},
+
+		//Event
+		{Novice::LoadAudio("./resources/audio/se/event/scene_change.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/event/message_skip.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/event/voice_player.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/event/voice_boss.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/event/warning_jingle.wav"), 1.0f},
 
 		//Tutorial
 		{Novice::LoadAudio("./resources/audio/se/tutorial/wakaba_combine.wav"), 1.0f},

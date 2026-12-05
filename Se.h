@@ -42,11 +42,27 @@ enum class SeType {
 	DeadPlayer,
 
 	//Boss
+	BossDown,
+
+	MoveArm,
+	ShootObj,
+	ReflectGyro,
 
 	FlyCutter,
 	PassForm2,
 
 	Frog,
+
+	//Stage
+	Ready,
+	Go,
+
+	//Event
+	SceneChange,
+	MessageSkip,
+	VoicePlayer,
+	VoiceBoss,
+	WarningEventJingle,
 
 	//Tutorial
 	WakabaCombine,

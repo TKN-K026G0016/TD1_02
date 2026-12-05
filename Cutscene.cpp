@@ -9,6 +9,8 @@
 #include <fstream>
 #include <map>
 
+#include "Se.h"
+
 namespace Cutscene {
 
 Anchors anchors;
@@ -315,6 +317,14 @@ void DrawCurtain(float amount) {
 // 星型ブラインドを描画する。amountは0で開き、1で閉じる。
 void DrawBlinds(float amount) {
     amount = Clamp01(amount);
+
+    static float prevAmount = 0.0f;
+    // 完全に開いた状態(0.0f)から閉じ始めた瞬間だけ1回鳴らす
+    if (prevAmount <= 0.0f && amount > 0.0f) {
+        PlaySe(SeType::SceneChange);
+    }
+    prevAmount = amount;
+
     if (amount <= 0.001f) return;
 
     static bool loaded = false;

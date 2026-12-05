@@ -241,6 +241,8 @@ void Boss::UpdateToy() {
                 toyPosition_.x = Clamp(toyPosition_.x, left, right);
                 toyVelocity_.x = -std::copysign(speed * 0.65f, toyVelocity_.x);
                 ShakeCamera(3.0f, 5);
+
+                PlaySe(SeType::ReflectGyro);
             }
         }
         else {
@@ -269,6 +271,11 @@ void Boss::UpdateToy() {
     toyPosition_.y = startY + (toyAimY_ - startY) * extend +
         BossStage1::kYoYoHeightWave * std::sin(2.0f * pi * t) * extend;
     if (stateFrame_ >= battleSettings_.yoyoDuration) ChangeState(BossState::Idle);
+
+    if (!CheckIsPlayingSe(SeType::FlyCutter)) {
+        PlaySe(SeType::FlyCutter);
+    }
+
 }
 
 /// <summary>

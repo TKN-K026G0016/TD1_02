@@ -1151,6 +1151,8 @@ void Boss::ChangeState(BossState next) {
 			// 最初はアームと同じ位置に玩具を置く
 			toyPosition_ = armPosition_;
 
+			PlaySe(SeType::MoveArm);
+
 		}
 
 		visual_.SetMode(BossVfxMode::Warning);
@@ -1189,7 +1191,11 @@ void Boss::ChangeState(BossState next) {
 	case BossState::ArmorImpact:
 		// 【激突】機体が一瞬潰れる。追加パーティクルなしで画面揺れを強める。
 		visual_.OnImpact(position_);
-		ShakeCamera(11.0f, 14);
+		//ShakeCamera(11.0f, 14);
+
+		PlaySe(SeType::BossDown);
+		ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
+
 		break;
 	case BossState::ArmorStun:
 		//mashCount_ = 0; // 毎回の連打タイムでリセット
@@ -1302,6 +1308,9 @@ void Boss::ChangeState(BossState next) {
 		}
 
 		ShakeCamera(2.5f, 4); // 手から放り投げる反動
+
+		PlaySe(SeType::ShootObj);
+
 		break;
 	}
 

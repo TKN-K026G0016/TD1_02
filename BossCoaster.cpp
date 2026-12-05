@@ -19,6 +19,7 @@ using PortalMath::Dist2;
 using PortalMath::Approach;
 
 #include "Effect.h"
+#include "Se.h"
 #include "Input.h"
 
 #pragma region 足場関連(Stageに移すかも)
@@ -407,12 +408,16 @@ void Boss::DecideTackleSide(void) {
     //背景演出の生成
     CreateTackleForm2Background(ToInt(tackleManager.nowSide));
 
+    PlaySe(SeType::PassForm2);
+
     tackleManager.tackleTimer.Reset();
 }
 
 
 void Boss::WarpToTackleStartPos(void) {
     position_ = tackleManager.startTacklePos[ToInt(tackleManager.nowSide)];
+
+    PlaySe(SeType::PassForm2);
 }
 
 /// <summary>
