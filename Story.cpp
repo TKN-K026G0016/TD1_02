@@ -8,8 +8,8 @@
 #include "TextureLoad.h"
 #include "Camera.h"
 #include "AssetEditor.h"
+#include "BossHelpers.h"
 #include "ExactPlayerBattle.h"
-#include "Se.h"
 #include <Novice.h>
 #include <algorithm>
 #include <cmath>
@@ -90,6 +90,7 @@ struct World {
     Bg bg = Bg::Black;
     bool tutorial = false;
     float curtain = 0, white = 0, black = 0, blinds = 0;
+    float blindsFadeSpeed = 0.03f;
     // クロールと引きはがし
     bool crawlOn = false, crawlDone = false, paper = false, peeling = false, peelDone = false;
     float crawlFront = 0, note = 0, peelT = 0, peelShake = 0;
@@ -149,6 +150,7 @@ Sequence seqOpening, seqPre, seqPost, seqPre2, seqPost2, seqPre4;
 Sequence* cur = nullptr;
 bool lingerBlack = false;
 std::function<void()> afterFade;   // 黒フェードが明けてから呼ぶ(ROUND演出の開始)
+std::function<void()> afterBlinds; // 星型ブラインドが開ききってから呼ぶ
 bool holdPlayer = false;   // 第一ボス前の演出のあと、戦闘の最初の1フレームまで、演出側のプレイヤー絵を出し続ける(本物の位置が決まるまでの間)
 bool overlay = false, lingerWhite = false, lingerBlinds = false, pendingPre = false, pendingPre2 = false, pendingPre3 = false;
 Vector2 gPlayerScreen = { 420.0f, 610.0f }, gBossScreen = { 860.0f, 210.0f };
@@ -227,6 +229,31 @@ void SpawnBurst(Vector2 o, int n) {
         j.on = true;
     }
     w.junkMode = 2;
+}
+void EmitBossExplosionBurst(Vector2 center, float screenOffsetY = 0.0f) {
+    const float halfWidth = RenderCamera::stage == 1
+        ? BossHelpers::Stage2VisualHalfWidth()
+        : BossStage1::kBossWidth * 0.5f;
+    const float halfHeight = RenderCamera::stage == 1
+        ? BossHelpers::Stage2VisualHalfHeight()
+        : BossStage1::kBossHeight * 0.5f;
+    const float zoom = GetCameraZoom();
+    Vector2i screenCenter;
+    {
+        RenderCamera::Scope camera(RenderCamera::Attack);
+        screenCenter = PortalDraw::ToScreen(center);
+    }
+    screenCenter.y += static_cast<int>(screenOffsetY);
+    const float screenHalfWidth = halfWidth * zoom;
+    const float screenHalfHeight = halfHeight * zoom;
+    if (screenCenter.x + screenHalfWidth < 0.0f || screenCenter.x - screenHalfWidth > 1280.0f ||
+        screenCenter.y + screenHalfHeight < 0.0f || screenCenter.y - screenHalfHeight > 720.0f) return;
+
+    center.y -= screenOffsetY / zoom;
+    for (int i = 0; i < 2; ++i) {
+        CreateExplosionEffect({ center.x + RandR(-halfWidth * 0.85f, halfWidth * 0.85f),
+            center.y + RandR(-halfHeight * 0.75f, halfHeight * 0.75f) }, TypeDrawEffect::Obj);
+    }
 }
 void UpdateJunk() {
     if (w.junkMode == 1) {
@@ -829,6 +856,7 @@ void BuildPost(std::function<void()> fin) {
     s.Frames(80, [](float k) {
         const float z = GetCameraZoom();
         w.bossOff = { std::sin(w.animFrame * 1.9f) * 8.0f * (1.0f - k), k * 1000.0f };
+        if (w.animFrame % 8 == 0) EmitBossExplosionBurst(gBossWorld, w.bossOff.y);
         float reveal = (k - 0.3f) / 0.4f;   // 機械が下がるにつれて目玉が現れる
         if (reveal < 0.0f) reveal = 0.0f;
         if (reveal > 1.0f) reveal = 1.0f;
@@ -956,6 +984,7 @@ void BuildPost2(std::function<void()> fin) {
     s.Frames(80, [](float k) {
         const float z = GetCameraZoom();
         w.bossOff = { std::sin(w.animFrame * 1.9f) * 8.0f * (1.0f - k), k * 1000.0f };
+        if (w.animFrame % 8 == 0) EmitBossExplosionBurst(gBossWorld, w.bossOff.y);
         float reveal = (k - 0.3f) / 0.4f;
         if (reveal < 0.0f) reveal = 0.0f;
         if (reveal > 1.0f) reveal = 1.0f;
@@ -1000,12 +1029,13 @@ void BuildPost2(std::function<void()> fin) {
         }, Ease::Out);
     s.Do([] { w.playerOn = false; w.squash = 0.0f; w.playerAlpha = 1.0f; });
     s.Tween(&w.gateAOpen, 0.0f, 12, Ease::In);
-    s.Tween(&w.blinds, 1.0f, 30, Ease::InOut);
+    s.Tween(&w.blinds, 1.0f, 60, Ease::InOut);
     s.Wait(6);
     s.OnFinish([fin] {
         SetCameraZoomOverride(1.0f);
         w.hidePlayer = false; w.playerOn = false; w.junkMode = 0; w.gpOn = false; w.stakeN = 0; w.rocketOn = false; w.rocketCoil = false;
-        pendingPre3 = true;   // 次のステージ3開始時にフェードインする
+        w.blindsFadeSpeed = 1.0f / 60.0f;
+        pendingPre3 = true;   // 次のステージ3開始時に星型ブラインドを開く
         lingerBlinds = true;
         if (fin) fin();
         });
@@ -1070,8 +1100,12 @@ void BuildPre4(std::function<void()> fin) {
 void BeginOverlay(bool keepBlinds = false) {
     LoadTextures();
     const float blinds = w.blinds;
+    const float blindsFadeSpeed = w.blindsFadeSpeed;
     w = World{};
-    if (keepBlinds) w.blinds = blinds;   // 前の演出のトランジションを引き継ぐ
+    if (keepBlinds) {
+        w.blinds = blinds;   // 前の演出のトランジションを引き継ぐ
+        w.blindsFadeSpeed = blindsFadeSpeed;
+    }
     w.bg = Bg::Stage;
     w.playerScreen = gPlayerScreen;
     w.bossScreen = gBossScreen;
@@ -1079,6 +1113,7 @@ void BeginOverlay(bool keepBlinds = false) {
     overlay = true;
     lingerWhite = lingerBlinds = lingerBlack = false;
     afterFade = nullptr;
+    afterBlinds = nullptr;
     BubbleReset();
     ResetInput();
 }
@@ -1145,6 +1180,10 @@ static void ProjectActors() {
     gBossScreen = { (float)b.x, (float)b.y };
 }
 
+void EmitBossClearExplosions(Vector2 bossPosition) {
+    EmitBossExplosionBurst(bossPosition);
+}
+
 void SetActors(Vector2 playerWorld, Vector2 bossWorld) {
     gPlayerWorld = playerWorld;
     gBossWorld = bossWorld;
@@ -1191,8 +1230,16 @@ bool UpdateOverlay() {
         return true;
     }
     if (lingerWhite) { w.white -= 0.025f; if (w.white <= 0.0f) { w.white = 0.0f; lingerWhite = false; } }
-    if (lingerBlinds) { w.blinds -= 0.03f; if (w.blinds <= 0.0f) { w.blinds = 0.0f; lingerBlinds = false; } }
-    if (!lingerWhite && !lingerBlinds) overlay = false;
+    if (lingerBlinds) {
+        w.blinds -= w.blindsFadeSpeed;
+        if (w.blinds <= 0.0f) { w.blinds = 0.0f; lingerBlinds = false; }
+    }
+    if (!lingerWhite && !lingerBlinds) {
+        overlay = false;
+        std::function<void()> f = std::move(afterBlinds);
+        afterBlinds = nullptr;
+        if (f) f();
+    }
     return false;
 }
 
@@ -1211,16 +1258,17 @@ void DrawOverlay() {
 }
 
 void StartBoss3Pre(std::function<void()> onFinish) {
-    // 会話・イベントは無し。第二ボス後のトランジション(真っ黒)からフェードインするだけ
-    BeginOverlay();
+    // 第2ボス後に閉じた星型ブラインドを開き、雲ステージへつなぐ
+    BeginOverlay(true);
     cur = nullptr;
     skipHintT = 0;
-    w.black = 1.0f;
-    lingerBlack = true;
-    afterFade = [onFinish = std::move(onFinish)] {
+    w.blinds = 1.0f;
+    w.blindsFadeSpeed = 1.0f / 60.0f;
+    lingerBlinds = true;
+    afterBlinds = [onFinish = std::move(onFinish)] {
         SetCameraZoomOverride(0.0f);
         if (onFinish) onFinish();
-        };   // 倍率を等倍に保ったままフェードし、明けた後は通常カメラへ戻す
+        };
 }
 
 void StartBoss4Pre(std::function<void()> onFinish) {

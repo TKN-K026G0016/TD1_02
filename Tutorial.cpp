@@ -19,8 +19,6 @@
 #include <cstdio>
 #include <cstring>
 
-namespace ExactPlayerBattle { void SetBattleLook(bool on); }   // 戦闘の見た目の切り替え(チュートリアル中はOFF)
-
 namespace {
 
     // ------------------------------------------------------------------

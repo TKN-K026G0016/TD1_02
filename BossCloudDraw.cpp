@@ -288,6 +288,7 @@ namespace CloudRuntime {
 			PrepareGameOverStagePlayerDraw();
 			DrawEffectAsObj();
 			ExactPlayerBattle::Draw();
+			playerCombat.DrawDamageHitboxGlow(!isClear && !GetGameOverEffect().playerHidden);
 			playerCombat.DrawDamageHitboxes(!isClear);
 			DrawEffectAsUI();
 		}
