@@ -956,6 +956,8 @@ namespace ExactSampleNonAlternateBattle {
 				if (jumpPress == true && jumpReady == true) {
 					player.Velocity.y = -PlayerTuning::values.jumpPower;
 					jumpReady = false;
+
+					PlaySe(SeType::Jump);
 				}
 				if (jumpHold == false && preJumpHold == true) {
 					if (player.Velocity.y < -PlayerTuning::values.jumpCut) {
@@ -1283,6 +1285,8 @@ namespace ExactSampleNonAlternateBattle {
 					ts.gatePos.y = player.pos.y + ts.gateOffset.y;
 					ts.t.phase = static_cast<float>(rand() % 628) / 100.0f;
 					isOut[h] = true;
+
+					PlaySe(SeType::ShootTenacle);
 				}
 
 				//重力・移動処理
@@ -3391,6 +3395,8 @@ namespace ExactSampleAlternateBattle {
 						ts.gatePos.y = player.pos.y + ts.gateOffset.y;
 						ts.t.phase = static_cast<float>(rand() % 628) / 100.0f;
 						isOut[h] = true;
+
+						PlaySe(SeType::ShootTenacle);
 					}
 
 					// プレイヤー(重力)

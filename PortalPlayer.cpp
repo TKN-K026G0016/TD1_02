@@ -7,6 +7,7 @@
 
 #include "Effect.h"
 #include "Input.h"
+#include "Se.h"
 
 #include <cmath>
 using namespace PortalMath;
@@ -667,6 +668,8 @@ bool PortalPlayer::TakeDamage(int damage, Vector2 source) {
 
     //Effect
     CreatePlayerDamageEffect(position_, TypeDrawEffect::Obj);
+
+    PlaySe(SeType::DamagePlayer);
 
     return true;
 }

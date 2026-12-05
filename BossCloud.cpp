@@ -855,7 +855,7 @@ namespace CloudRuntime {
 						CreatePieceEffect(peelPos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 					}
 					CreateCircleEffect(peelPos, 300.0f, 0.05f, RED, TypeDrawEffect::Obj);
-					PlaySe(SeType::BreakPartsByPeelOff);
+					PlaySe(SeType::BreakPartsByPeelOff1);
 					TriggerHitStopEffect(0);
 				}
 				else {
@@ -1042,7 +1042,7 @@ namespace CloudRuntime {
 					CreatePieceEffect(sunPos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 				}
 				CreateCircleEffect(sunPos, 300.0f, 0.05f, RED, TypeDrawEffect::Obj);
-				PlaySe(SeType::BreakPartsByPeelOff);
+				PlaySe(SeType::BreakPartsByPeelOff1);
 				TriggerHitStopEffect(0);
 			}
 		}
@@ -1081,7 +1081,7 @@ namespace CloudRuntime {
 				// 四散時に爆発・揺れ・効果音を再生
 				CreateExplosionEffect({ kClearCenterX, kWindowHeight - kClearCenterY }, TypeDrawEffect::Obj);
 				ShakeCamera(12.0f, 20);
-				PlaySe(SeType::BreakPartsByPeelOff);
+				PlaySe(SeType::BreakPartsByPeelOff1);
 				for (int i = 0; i < kScatterNum; i++) {
 					float ang = (i + (rand() % 100) / 100.0f) * 2.0f * kPi / kScatterNum;
 					float spd = kScatterSpeedMin + (kScatterSpeedMax - kScatterSpeedMin) * ((rand() % 100) / 100.0f);

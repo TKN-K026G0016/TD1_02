@@ -556,13 +556,27 @@ void UpdateImpl() {
 	case Phase::Menu: {
 		++menuT;
 		if (menuT >= kMenuReady && canInput) {
-			if (CheckInputAction(InputAction::SelectLeft)) { selected = 0; }
-			if (CheckInputAction(InputAction::SelectRight)) { selected = 1; }
+			if (CheckInputAction(InputAction::SelectLeft)) { 
+				selected = 0; 
+
+				PlaySe(SeType::MoveCursor);
+
+			}
+			if (CheckInputAction(InputAction::SelectRight)) { 
+				selected = 1; 
+
+				PlaySe(SeType::MoveCursor);
+			}
 			if (CheckInputAction(InputAction::Confirm)) {
 				chosen = selected;
 				difficulty = (chosen == 0) ? Difficulty::Normal : Difficulty::Hard;
 
-				//PlaySe(SeType::Sample); //効果音（仮）
+				if (chosen == 0) {
+					PlaySe(SeType::GameStartJingle);
+				}
+				else {
+					PlaySe(SeType::Confirm);
+				}
 
 				phase = Phase::Pick;
 				pickT = 0;

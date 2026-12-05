@@ -15,18 +15,42 @@ enum class SeType {
 	Sample,
 
 	//Menu
+	Confirm,
+	Cancel,
+	MoveCursor,
+
+	GameStartJingle,
+
+	Pause,
 
 	//Player
 
+	Jump,
+
+	ShootTenacle,
+	TentacleJump,
+
 	WingScrew,
 	BreakPartsByWing,
-	BreakPartsByPeelOff,
-
+	BreakPartsByPeelOff1,
+	BreakPartsByPeelOff2,
 	HitFinishRush,
+
+	DamagePlayer,
+	RecoveryPlayer,
+	AlarmPlayer,
+	DeadPlayer,
 
 	//Boss
 
-	//Enemy
+	FlyCutter,
+	PassForm2,
+
+	Frog,
+
+	//Result
+	ClearJingle,
+	DrumRoll,
 
 	Count
 };

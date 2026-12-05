@@ -131,7 +131,9 @@ public:
 				}
 
 				//Se
-				PlaySe(SeType::WingScrew);
+				if (!CheckIsPlayingSe(SeType::WingScrew)) {
+					PlaySe(SeType::WingScrew);
+				}
 
 				//===================
 				//ゆるませでの破壊処理
@@ -194,7 +196,8 @@ public:
 				StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
 
 				//Se
-				PlaySe(SeType::BreakPartsByPeelOff);
+				PlaySe(SeType::BreakPartsByPeelOff1);
+				PlaySe(SeType::BreakPartsByPeelOff2);
 
 #pragma region 衝撃処理
 
@@ -283,7 +286,8 @@ public:
 			ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
 			StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
 
-			PlaySe(SeType::BreakPartsByPeelOff);
+			PlaySe(SeType::BreakPartsByPeelOff1);
+			PlaySe(SeType::BreakPartsByPeelOff2);
 			success_ = true;
 			resultFrames_ = 60;
 		}

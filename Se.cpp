@@ -23,18 +23,42 @@ void InitSe(void) {
 		{Novice::LoadAudio("./resources/common/fanfare.wav"), 1.0f},
 
 		//Menu
+		{Novice::LoadAudio("./resources/audio/se/menu/confirm.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/menu/cancel.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/menu/move_cursor.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/menu/game_start.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/menu/pause.wav"), 1.0f},
 
 		//Player
 
-		{Novice::LoadAudio("./resources/audio/se/player/wind_screw.wav"), 0.4f},
-		{Novice::LoadAudio("./resources/audio/se/player/break_by_wing.wav"), 1.0f},
-		{Novice::LoadAudio("./resources/audio/se/player/break_by_peel_off.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/player/jump.wav"), 1.0f},
 
+		{Novice::LoadAudio("./resources/audio/se/player/shoot_tentacle.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/player/grip_jump.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/player/wind_screw.wav"), 0.4f},
+		{Novice::LoadAudio("./resources/audio/se/player/break_by_wind.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/player/peel_off_3.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/player/peel_off_2.wav"), 0.5f},
 		{Novice::LoadAudio("./resources/audio/se/player/hit_finish_rush.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/player/damage.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/player/recovery.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/player/warning_alarm.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/player/dead.wav"), 1.0f},
 
 		//Boss
 
-		//Enemy
+		{Novice::LoadAudio("./resources/audio/se/boss/fly_cutter.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/boss/pass_form2.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/boss/frog.wav"), 1.0f},
+
+		//Result
+		{Novice::LoadAudio("./resources/audio/se/result/clear_jingle.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/result/drumroll.wav"), 1.0f},
 
 	};
 

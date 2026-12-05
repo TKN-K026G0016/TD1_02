@@ -3,6 +3,7 @@
 #include "scene_manager.h"
 #include "Stage.h"
 #include "common.h"
+#include "Se.h"
 
 #include <Novice.h>
 #include <cmath>
@@ -143,6 +144,9 @@ void InitPause(void) {
 	cursorX = menuX[0] - 56.0f;
 	cursorY = menuY[0] + 38.0f;
 	selPunch = 0.0f;
+
+	PlaySe(SeType::Pause);
+
 }
 
 
@@ -162,29 +166,41 @@ void UpdatePause(void) {
 	if (state == PauseMode::Paused && !decided && GetNowModeFade() == ModeFade::Standby) {
 		if (CheckInputAction(InputAction::SelectUp)) {
 			selected = (selected + 2) % 3;
+
+			PlaySe(SeType::MoveCursor);
+
 			selPunch = 1.0f;
 		}
 		if (CheckInputAction(InputAction::SelectDown)) {
 			selected = (selected + 1) % 3;
 			selPunch = 1.0f;
+
+			PlaySe(SeType::MoveCursor);
 		}
 		if (CheckInputAction(InputAction::Confirm)) {
 			if (selected == 0) {
 				// 再開: 閉じるアニメーションのあとゲームへ
 				state = PauseMode::Closing;
 				stateTime = 0.0f;
+
+				PlaySe(SeType::Cancel);
+
 			}
 			else if (selected == 1) {
 				// リスタート: フェードアウト後、今いるボス部屋を最初から
 				decided = true;
 				ChangeModeFade(ModeFade::FadeOut);
 				ChangeFadeTarget(FadeTarget::Continue);
+
+				PlaySe(SeType::Confirm);
 			}
 			else {
 				// タイトルへ: フェードアウト後にタイトルへ
 				decided = true;
 				ChangeModeFade(ModeFade::FadeOut);
 				ChangeFadeTarget(FadeTarget::Title);
+
+				PlaySe(SeType::Confirm);
 			}
 		}
 	}
