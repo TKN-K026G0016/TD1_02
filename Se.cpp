@@ -57,9 +57,13 @@ void InitSe(void) {
 		{Novice::LoadAudio("./resources/audio/se/boss/reflect_gyro.wav"), 1.0f},
 
 		{Novice::LoadAudio("./resources/audio/se/boss/fly_cutter.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/boss/missile_search.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/boss/pass_form2.wav"), 1.0f},
 
 		{Novice::LoadAudio("./resources/audio/se/boss/frog.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/boss/thunder.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/boss/search.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/boss/explosion.wav"), 1.0f},
 
 		//Stage
 		{Novice::LoadAudio("./resources/audio/se/stage/ready.wav"), 1.0f},
@@ -71,6 +75,8 @@ void InitSe(void) {
 		{Novice::LoadAudio("./resources/audio/se/event/message_skip.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/event/voice_player.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/event/voice_boss.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/event/fusion_obj.mp3"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/event/warning_jingle.wav"), 1.0f},
 
 		//Tutorial

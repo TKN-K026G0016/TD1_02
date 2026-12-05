@@ -416,6 +416,9 @@ namespace CloudRuntime {
 				stretchT = 0; // 子雲を出す
 				stretchDir = 1.0f;
 			}
+			if (timer == 95) {
+				PlaySe(SeType::Thunder);
+			}
 			if (timer >= 140) {
 				attack = 0;
 			}
@@ -423,6 +426,17 @@ namespace CloudRuntime {
 
 		// ===== 2:奥へ→危険マーク→手前に突撃→上へ消える→奥からフェードで戻る =====
 		else if (attack == 2) {
+
+#pragma region Se再生
+
+			if (timer >= 45 && timer < 105) {
+				if (!CheckIsPlayingSe(SeType::SearchAlarm)) {
+					PlaySe(SeType::SearchAlarm);
+				}
+			}
+
+#pragma endregion
+
 			if (timer < 45) {
 				// 奥へ(小さくなる)。位置は雲のふわふわのまま
 				bossScale = Lerp(1.0f, 0.35f, EaseInOut(timer / 45.0f));
@@ -444,6 +458,8 @@ namespace CloudRuntime {
 				if (timer == 135) {
 					fromX = bossX;
 					fromY = bossY;
+
+					PlaySe(SeType::PassForm2);
 				}
 				float e = EaseIn((timer - 135) / 20.0f);
 				bossScale = Lerp(0.35f, 2.2f, e);
@@ -517,6 +533,8 @@ namespace CloudRuntime {
 					shock = true;
 					stretchT = 0; // 雷を落とす
 					stretchDir = 1.0f;
+
+					PlaySe(SeType::Thunder);
 				}
 			}
 			else if (timer < 350) {

@@ -8,6 +8,7 @@
 #include "Camera.h"
 #include "BossCombatEditorSettings.h"
 #include <cmath>
+#include "Se.h"
 
 class Stage2Gimmicks {
 public:
@@ -68,6 +69,11 @@ public:
                 missiles_[i].age = 0;
                 missiles_[i].life = 190;
                 missiles_[i].active = true;
+
+                //ミサイルの発射SE
+                PlaySe(SeType::ShootObj);
+                PlaySe(SeType::MissileSearch);
+
                 break;
             }
         }

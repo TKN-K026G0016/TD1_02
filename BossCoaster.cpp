@@ -475,6 +475,9 @@ void Boss::BreakCoaster(void) {
             CreatePieceEffect(pos, kPieceColor, TypePieceEffect::S, TypeDrawEffect::Obj);
         }
 
+        PlaySe(SeType::BreakPartsByPeelOff1);
+        PlaySe(SeType::Explosion);
+
         //穴を生成
         ExactPlayerBattle::SetCenterPit(true, kPitHalfWidth);
 
@@ -546,6 +549,9 @@ void Boss::UpdateStage2Special() {
     // ミサイル・カッターの生成/当たり判定はStage2Gimmicks側で同期更新。
     const int total = stage2SpecialMode_ == 1 ? 200 :
         40 + Stage2Tuning::values.cutterDuration + 25;
+
+
+
     if (stateFrame_ >= total) { stage2SpecialMode_ = 0; ChangeState(BossState::Recovery); }
 }
 

@@ -49,9 +49,13 @@ enum class SeType {
 	ReflectGyro,
 
 	FlyCutter,
+	MissileSearch,
 	PassForm2,
 
 	Frog,
+	Thunder,
+	SearchAlarm,
+	Explosion,
 
 	//Stage
 	Ready,
@@ -62,6 +66,7 @@ enum class SeType {
 	MessageSkip,
 	VoicePlayer,
 	VoiceBoss,
+	FusionBossToObj,
 	WarningEventJingle,
 
 	//Tutorial

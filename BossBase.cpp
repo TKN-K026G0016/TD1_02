@@ -1256,6 +1256,8 @@ void Boss::ChangeState(BossState next) {
 		dataReturn.easingT = 0.0f;
 		position_ = dataReturn.firstPos;
 
+		PlaySe(SeType::FusionBossToObj);
+
 		break;
 	}
 
