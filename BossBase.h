@@ -53,6 +53,7 @@ enum class BossState {
 	FrameInForm2,
 	FrameOutForm2,
 	BreakStageForm2,
+	BounceCutter,
 
 
 	//攻撃(Form2)
@@ -74,6 +75,7 @@ enum class BossAttack {
 	TackleHorizonForm2,
 	TackleVerticalForm2,
 	BreakCoaster,
+	BounceCutter,
 
 	None
 };
@@ -418,6 +420,7 @@ private:
 	void TackleVerticalForm2();
 	void BreakCoaster();
 	void UpdateStage2Special();
+	void UpdateBounceCutter();
 
 #pragma endregion
 

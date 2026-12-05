@@ -22,6 +22,7 @@ using PortalMath::Approach;
 #include "Input.h"
 #include "Play_Ui.h"
 #include "Se.h"
+#include "BossArms.h"
 #include "ScoreSystem.h"
 #include <cmath>
 #include <algorithm>
@@ -656,6 +657,11 @@ int Boss::TryHitPlayer(std::span<const Vector2> playerPositions, float playerRad
 
 #pragma endregion
 
+	const int cutterDamage = TryHitBounceCutter(playerPositions, playerRadius, hitSource);
+	if (cutterDamage > 0) {
+		return cutterDamage;
+	}
+
 	const bool dangerous = state_ == BossState::Rush ||
 		(state_ == BossState::Press &&
 			(pressPhase_ == PressPhase::Dive || pressPhase_ == PressPhase::Impact));
@@ -1096,6 +1102,11 @@ void Boss::Update() {
 	}
 	case BossState::BreakCoaster: {
 		BreakCoaster();
+
+		break;
+	}
+	case BossState::BounceCutter: {
+		UpdateBounceCutter();
 
 		break;
 	}

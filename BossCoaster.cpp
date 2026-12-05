@@ -18,6 +18,8 @@ using PortalMath::Abs;
 using PortalMath::Dist2;
 using PortalMath::Approach;
 
+#include "BossArms.h"
+
 #include "Effect.h"
 #include "Se.h"
 #include "Input.h"
@@ -107,8 +109,23 @@ static TackleManager tackleManager;
 
 #pragma region データ: 攻撃選出
 
-//前回の攻撃(0:突進(ヨコ)　1:突進(タテ) 2:カッター 3: ミサイル)
+//前回の攻撃(0:突進(ヨコ)　1:突進(タテ) 2:反射カッター 3: ミサイル)
 static int preAttackNum = -1;
+
+#pragma endregion
+
+#pragma region データ: BounceCutter
+
+struct DataBounceCutter {
+	Vector2 shootPos = {};
+
+	int shootTime = 60;
+
+	int nextModeTime = 260;
+
+	Vector2 shootVec = { -1,1 };
+};
+static DataBounceCutter dataBounceCutter;
 
 #pragma endregion
 
@@ -137,8 +154,10 @@ void Boss::ChooseAttackStage2() {
 	} else if (randomNum == 1) {
 		nextAttack_ = BossAttack::TackleVerticalForm2;
 	} else if (randomNum == 2) {
-		stage2SpecialMode_ = 2;
-		ChangeState(BossState::Stage2Special);
+		ChangeState(BossState::BounceCutter);
+
+		//stage2SpecialMode_ = 2;
+		//ChangeState(BossState::Stage2Special);
 	} else {
 		stage2SpecialMode_ = 1;
 		ChangeState(BossState::Stage2Special);
@@ -299,7 +318,7 @@ void Boss::UpdateFlightStage2() {
 
 #pragma endregion
 
-#pragma region 関数: 攻撃関係
+#pragma region 関数: タックル関係
 
 void Boss::DecideTackleSide(void) {
 
@@ -420,6 +439,26 @@ void Boss::BreakCoaster(void) {
 
 		//舞い降りるように戻ってくる
 		ChangeState(BossState::FrameInForm2);
+	}
+}
+
+#pragma endregion
+
+#pragma region 関数: カッター関係
+
+void Boss::UpdateBounceCutter(void) {
+	if (stateFrame_ == dataBounceCutter.shootTime) {
+		Vector2 shootVec = dataBounceCutter.shootVec;
+		if(dataHovering.hoveringSide != HoveringSide::Right){
+			shootVec.x *= -1;
+		}
+
+		ShootBounceCutter(AddVector2(position_, dataBounceCutter.shootPos), { shootVec });
+	}
+
+	if (stateFrame_ >= dataBounceCutter.nextModeTime) {
+		stateFrame_ = 0;
+		ChangeState(BossState::Idle);
 	}
 }
 

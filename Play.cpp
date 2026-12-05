@@ -10,7 +10,7 @@
 #include "Play_Ui.h"
 #include "CloudStage.h"
 #include "GameOver.h"
-#include "Boss_Arms.h"
+#include "BossArms.h"
 #include <Novice.h>
 
 static bool Pause(void) {
