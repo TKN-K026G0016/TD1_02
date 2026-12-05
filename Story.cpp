@@ -2,6 +2,9 @@
 #include "Cutscene.h"
 #include "Tutorial.h"
 #include "Scene_Manager.h"
+#include "Bgm.h"
+#include "Effect.h"
+#include "Se.h"
 #include "PortalDraw.h"
 #include "RenderCamera.h"
 #include "Texture.h"
@@ -293,6 +296,7 @@ void UpdatePeel() {
         w.paperVy = -10.0f;
         w.paperVr = -0.03f;
         w.peelShake = 26.0f;
+        PlayBgmFade(BgmType::OpeningPeel, 0.04f);   // 背景が吹き飛ばされる瞬間にBGM変更
     }
     if (w.paperHit) {
         w.paperVy += kPeelGravity;
@@ -688,6 +692,7 @@ void BuildOpening() {
         w.paper = true;
         w.crawlOn = true;
         w.crawlFront = 0;
+        PlayBgmFade(BgmType::Opening);   // 画像(説明文)が流れ始める: チュートリアルBGMから切り替え
         });
     s.Wait(25);
     s.Tween(&w.curtain, 0.0f, 60, Ease::InOut);
@@ -721,6 +726,7 @@ void BuildOpening() {
 
     // おまんじゅうを開ける → 黒い煙 → 黒い目玉
     s.Wait(15);
+    s.Do([] { ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f); });   // 箱を開けたところでフェードして無音に
     s.Tween(&w.lid, 1.0f, 30, Ease::Out);
     s.Do([] { w.smokeOn = true; EmitSmoke(kBox, 6); });   // 煙は場面が変わる(落下)まで出し続ける
     s.Wait(45);
@@ -729,6 +735,7 @@ void BuildOpening() {
     s.Do([] {
         w.smokeTarget = { kBox.x, kBox.y - 85.0f };
         w.eyeOn = true; w.eyeFloat = false; w.eye = w.smokeTarget; w.eyeScale = 0.4f; w.eyeAlpha = 0.0f;
+        PlayBgmFade(BgmType::OpeningEye);   // 黒丸が出てきたところで新しいBGM
         });
     s.Frames(70, [](float k) {
         w.smokeGather = Clamp01(k * 2.5f);
@@ -812,7 +819,7 @@ void BuildPre(std::function<void()> fin) {
         w.player.y = L(w.gateA.y, w.playerScreen.y, k);
         if (k < 0.4f) w.playerAlpha = k / 0.4f; else w.playerAlpha = 1.0f;
         }, Ease::In);
-    s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; Shake(4.0f, 6); });
+    s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; Shake(4.0f, 6); ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f); });   // 着地: ここでBGMをフェードして無音に
     s.Tween(&w.gateAOpen, 0.0f, 20, Ease::In);
     s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; w.playerAlpha = 1.0f; });   // 本物のプレイヤー(同じ位置)に戻すまで、演出の絵をそのまま出し続ける
     s.Wait(10);
@@ -825,7 +832,7 @@ void BuildPre(std::function<void()> fin) {
     s.Wait(15);
     s.Say("pre_02");
     s.Say("pre_03");
-    // ゴミの塊を集めて画面を白く(メタトンEX風)
+    // ゴミの塊を集めて画面を白く
     s.Do([] { InitGather(); });
     s.Frames(170, [](float k) {
         w.gather = k;
@@ -1128,6 +1135,7 @@ void InitStory(void) {
     w = World{};
     overlay = false;
     BubbleReset();
+    ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.03f);   // チュートリアル最初の選択は無音(タイトルのBGMが残っていてもフェードで止める)
     BuildOpening();
     seqOpening.LoadTextures();   // このシーンで使うセリフ画像をここで読み込む
     seqOpening.Start();

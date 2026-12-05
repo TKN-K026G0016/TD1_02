@@ -4,6 +4,7 @@
 #include "AssetEditor.h"
 #include "Cutscene.h"
 #include "Scene_Manager.h"
+#include "Bgm.h"
 #include <Novice.h>
 #include <dinput.h>
 #include <cmath>
@@ -78,6 +79,7 @@ void InitEnding(void) {
     skyTex = TextureLoad::Optional("./resources/texture/ending/sky.png");
     t = 0; scroll = 0.0f; playerX = kPlayerX; fadeStarted = false; skipPrev = false;
     Cutscene::ResetInput();
+    PlayBgmFade(BgmType::Ending);   // エンディングのBGM(エピローグのBGMから切り替え)
 }
 
 void UpdateEnding(void) {
@@ -96,6 +98,7 @@ void UpdateEnding(void) {
     }
     if ((skipEdge || t >= kSkyStart + kSkyLen + kSkyHold) && !fadeStarted && GetNowModeFade() == ModeFade::Standby) {
         fadeStarted = true;
+        ChangeModeBgmFade(ModeBgmFade::FadeOut);   // おしまい: BGMもフェードアウト
         ChangeModeFade(ModeFade::FadeOut);   // フェードアウトしておしまい(Tabスキップもここへ。終わったらタイトルへ)
         ChangeFadeTarget(FadeTarget::Title);
     }

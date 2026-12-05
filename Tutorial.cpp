@@ -13,6 +13,7 @@
 #include "TextureLoad.h"
 #include "Texture.h"
 #include "Se.h"
+#include "Bgm.h"
 #include <Novice.h>
 #include <dinput.h>
 #include <cmath>
@@ -893,6 +894,7 @@ namespace {
                 inConfirm = false;
                 transT = kTransHalf; transNext = 0;
                 preNextHold = true;                    // 押しっぱなしで最初のセリフを飛ばさない
+                PlayBgmFade(BgmType::Tutorial);            // 「はい」: ここからチュートリアルBGM(最初の選択までは無音)
 
             }
             else Finish();                             // いいえ: 本編へ

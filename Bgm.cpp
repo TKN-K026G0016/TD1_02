@@ -32,9 +32,11 @@ struct BGMFader {
 	float fadeSpeed = 0.01f;
 	float fadeOutSpeed = 0.005f;
 
-	Timer waitPlayTimer{ 120 };
+	Timer waitPlayTimer{ 15 };   // フェードアウトが終わってから次の曲が始まるまでの間(フレーム)
 };
 BGMFader bgmFader;
+
+static void StartBgm(BgmType type);
 
 static void BgmFade(void) {
 	switch (bgmFader.nowMode) {
@@ -60,14 +62,28 @@ static void BgmFade(void) {
 			//しばらく時間をおく
 			bgmFader.waitPlayTimer.CountUp();
 			if (bgmFader.waitPlayTimer.IsReady()) {
-				//音声を切替
-				bgmVolume = bgmVolumeMax;
-				PlayBgm(nextType);
-
 				bgmFader.waitPlayTimer.Reset();
-				bgmFader.nowMode = ModeBgmFade::Standby;
+				//次の曲を無音から始めて、フェードインさせる
+				bgmVolume = 0.0f;
+				StartBgm(nextType);
+				if (nextType == BgmType::None) {
+					bgmVolume = bgmVolumeMax;
+					bgmFader.nowMode = ModeBgmFade::Standby;
+				}
+				else {
+					bgmFader.nowMode = ModeBgmFade::FadeIn;
+				}
 			}
 		}
+		break;
+	}
+	case ModeBgmFade::FadeIn: {
+		bgmVolume += bgmFader.fadeSpeed;
+		if (bgmVolume >= bgmVolumeMax) {
+			bgmVolume = bgmVolumeMax;
+			bgmFader.nowMode = ModeBgmFade::Standby;
+		}
+		Novice::SetAudioVolume(playHandle, bgmVolume * bgms[ToInt(currentType)].volume);
 		break;
 	}
 	}
@@ -79,6 +95,17 @@ void InitBgm(void) {
 
 		//sample
 		{Novice::LoadAudio("./resources/common/mokugyo.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/title.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/tutorial.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/opening.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/opening_peel.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/opening_eye.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/stage.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/result_drum.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/result_final.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/epilogue.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/ending.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/gameover.wav"), 1.0f},
 	};
 
 	memcpy(bgms, temp, sizeof(bgms));
@@ -88,25 +115,57 @@ void UpdateBgm(void) {
 	BgmFade();
 }
 
+static void StartBgm(BgmType type) {
+	//今の曲を止める
+	if (playHandle != -1) {
+		Novice::StopAudio(playHandle);
+		playHandle = -1;
+	}
+	currentType = type;
+	if (type == BgmType::None) {
+		return;
+	}
+	playHandle = Novice::PlayAudio(bgms[ToInt(type)].aHandle, true, bgms[ToInt(type)].volume * bgmVolume);
+}
+
 void PlayBgm(BgmType type) {
 	//同じBGMの場合スキップ
 	if (currentType == type) {
 		return;
 	}
 
-	//Noneが指定されたら、曲を停止
-	if (type == BgmType::None) {
-		Novice::StopAudio(playHandle);
-		currentType = type;
+	//曲が切り替わるので、途中だったフェードと音量は戻す
+	bgmVolume = bgmVolumeMax;
+	bgmFader.nowMode = ModeBgmFade::Standby;
+	StartBgm(type);
+}
+
+void PlayBgmFade(BgmType type, float speed) {
+	const float sp = (speed > 0.0f) ? speed : 0.02f;
+
+	//すでに切り替え中なら、行き先だけ更新
+	if (bgmFader.nowMode == ModeBgmFade::FadeAndChange) {
+		nextType = type;
+		return;
+	}
+	//同じ曲が流れている(フェードアウト中は除く)なら何もしない
+	if (currentType == type && bgmFader.nowMode != ModeBgmFade::FadeOut) {
 		return;
 	}
 
-	//違うBGMの場合、いったん曲を変更
-	if (playHandle != -1) {
-		Novice::StopAudio(playHandle);
+	bgmFader.fadeSpeed = sp;
+	if (currentType == BgmType::None) {
+		//何も流れていない: 無音から始めてフェードイン
+		bgmVolume = 0.0f;
+		StartBgm(type);
+		bgmFader.nowMode = ModeBgmFade::FadeIn;
 	}
-	playHandle = Novice::PlayAudio(bgms[ToInt(type)].aHandle, true, bgms[ToInt(type)].volume * bgmVolume);
-	currentType = type;
+	else {
+		//流れている: フェードアウト → 次の曲をフェードイン
+		nextType = type;
+		bgmFader.waitPlayTimer.Reset();
+		bgmFader.nowMode = ModeBgmFade::FadeAndChange;
+	}
 }
 
 void PauseBgm(void) {
@@ -117,7 +176,13 @@ void ResumeBgm(void) {
 	Novice::ResumeAudio(playHandle);
 }
 
-void ChangeModeBgmFade(ModeBgmFade mode) {
+void ChangeModeBgmFade(ModeBgmFade mode, float speed) {
+	//同じフェードが既に進んでいる時は、やり直さない(毎フレーム呼ばれても大丈夫)
+	if (bgmFader.nowMode == mode && mode != ModeBgmFade::Standby) {
+		return;
+	}
+	bgmFader.fadeSpeed = (speed > 0.0f) ? speed : 0.01f;
+	bgmFader.fadeOutSpeed = (speed > 0.0f) ? speed : 0.005f;
 	bgmFader.nowMode = mode;
 }
 

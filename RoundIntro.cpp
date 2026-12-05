@@ -1,5 +1,6 @@
 #include "RoundIntro.h"
 #include "Se.h"
+#include "Bgm.h"
 #include <Novice.h>
 #include <cmath>
 
@@ -101,7 +102,10 @@ void Update() {
         PlaySe(SeType::Go);
     }
 
-    if (++timer_ >= kIntroEnd) playing = false;
+    if (++timer_ >= kIntroEnd) {
+        playing = false;
+        PlayBgmFade(BgmType::Stage);   // ラウンド開始演出が終わったらBGM(同じ曲が流れていれば何もしない)
+    }
 }
 
 bool IsPlaying() { return playing; }

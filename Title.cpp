@@ -2,6 +2,7 @@
 #include "Input.h"
 #include "Scene_Manager.h"
 #include "Se.h"
+#include "Bgm.h"
 #include "Vector2.h"
 
 #include <Novice.h>
@@ -580,6 +581,7 @@ void UpdateImpl() {
 
 				phase = Phase::Pick;
 				pickT = 0;
+				ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.012f);   // ゲームスタート: BGMをフェードアウト(約1.4秒)
 			}
 		}
 		break;
@@ -721,6 +723,7 @@ void DrawPickTentacle(const Vector2& gp) {
 //関数
 void InitTitle(void) {
 	LoadSprites();
+	PlayBgmFade(BgmType::Title);
 	phase = Phase::Intro;
 	frame = 0;
 	introT = menuT = pickT = 0;
