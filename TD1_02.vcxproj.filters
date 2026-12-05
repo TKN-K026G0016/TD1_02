@@ -80,6 +80,9 @@
     <Filter Include="Scene\tutorial">
       <UniqueIdentifier>{6fcf4232-2b5b-4798-845a-582e59c76cdb}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Boss\Boss_Arms">
+      <UniqueIdentifier>{1b8ce66a-fa3a-4425-bed2-113278432589}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -229,6 +232,9 @@
     </ClCompile>
     <ClCompile Include="Ending.cpp">
       <Filter>Scene\cut</Filter>
+    </ClCompile>
+    <ClCompile Include="Boss_Arms.cpp">
+      <Filter>Boss\Boss_Arms</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -508,6 +514,9 @@
     </ClInclude>
     <ClInclude Include="Ending.h">
       <Filter>Scene\cut</Filter>
+    </ClInclude>
+    <ClInclude Include="Boss_Arms.h">
+      <Filter>Boss\Boss_Arms</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

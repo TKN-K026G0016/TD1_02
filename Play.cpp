@@ -10,6 +10,7 @@
 #include "Play_Ui.h"
 #include "CloudStage.h"
 #include "GameOver.h"
+#include "Boss_Arms.h"
 #include <Novice.h>
 
 static bool Pause(void) {
@@ -21,6 +22,7 @@ static bool Pause(void) {
 void InitPlay(void) {
     InitCamera();
     InitStage();
+    InitBossArms();
     UpdateCamera();
 
     InitPlayUi();
@@ -31,6 +33,7 @@ void UpdatePlay(void) {
     const bool projectActors = Story::NeedsActorProjection();
     if (projectActors) UpdateCamera();
     UpdateStage();
+    UpdateBossArms();
     if (!projectActors) UpdateCamera();
     //if (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster || GetStageId() == StageId::Cloud) UpdatePlayUi();
     UpdatePlayUi();
@@ -39,6 +42,8 @@ void UpdatePlay(void) {
 void DrawPlay(void) {
 
     DrawStage();
+
+    DrawBossArms();
 
     // 第1〜3ボスは共通のHPゲージ。最終ボスは各ステージのHP表示を使う。
     // 雲ボスは倒した後(HP0)はゲージを消す。
