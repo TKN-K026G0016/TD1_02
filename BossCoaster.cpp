@@ -490,6 +490,9 @@ void Boss::BreakCoaster(void) {
 
 #pragma endregion
 
+/// <summary>
+/// Form2の開始処理
+/// </summary>
 void Boss::StartCoasterStage() {
     coasterStage_ = true;
     isBreakCoaster = false;
@@ -500,7 +503,7 @@ void Boss::StartCoasterStage() {
     //装甲の設定
     armorPlates_ = 3;
     for (int i = 1; i < BossStage1::kArmorPlates; ++i) armorAttached_[i] = true;
-    for (int i = 0; i < kAccessoryGripCount - 1; ++i) accessoryAttached_[i] = false;
+    //for (int i = 0; i < kAccessoryGripCount - 1; ++i) accessoryAttached_[i] = false;
 
     //最初はFlameInから
     ChangeState(BossState::FrameInForm2);
