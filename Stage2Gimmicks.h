@@ -9,6 +9,8 @@
 #include "BossCombatEditorSettings.h"
 #include <cmath>
 #include "Se.h"
+#include "Effect.h"
+#include "Texture.h"
 
 class Stage2Gimmicks {
 public:
@@ -103,6 +105,12 @@ public:
             if (m.position.x < -110.0f || m.position.x > 1390.0f ||
                 m.position.y < -100.0f || m.position.y > 820.0f)
                 m.active = false;
+
+            //残像
+            if (m.life % 2 == 0) {
+                float angle = std::atan2(m.velocity.y, m.velocity.x);
+                CreateEnemyAfterimage(m.position, GetTexture(TextureType::BossForm2Missile), { 128, 128 }, angle, false);
+            }
         }
     }
 
@@ -154,25 +162,38 @@ public:
                 constexpr int kAnimInterval = 7;   // 何フレームごとに次のコマへ進むか（60fps基準）
                 // ------------------------------------------------
 
-                const int frameW = (std::max)(1, missileImage.width / kFrameCount);
-                const int frameH = missileImage.height;
-                const int animFrame = (m.age / kAnimInterval) % kFrameCount;
-                const int srcX = animFrame * frameW;
+                //const int frameW = (std::max)(1, missileImage.width / kFrameCount);
+                //const int frameH = missileImage.height;
+                //const int animFrame = (m.age / kAnimInterval) % kFrameCount;
+                //const int srcX = animFrame * frameW;
 
-                const float scale = GetCameraZoom() * AssetEditor::Scale(AssetEditor::Stage2Missile);
-                const Vector2i screen = PortalDraw::ToScreen(m.position);
-                const int dw = int(frameW * scale);
-                const int dh = int(frameH * scale);
+                //const float scale = GetCameraZoom() * AssetEditor::Scale(AssetEditor::Stage2Missile);
+                //const Vector2i screen = PortalDraw::ToScreen(m.position);
+                //const int dw = int(frameW * scale);
+                //const int dh = int(frameH * scale);
+                //const float direction = std::atan2(m.velocity.y, m.velocity.x);
+
+                //Novice::DrawSpriteRect(
+                //    screen.x - dw / 2, screen.y - dh / 2,
+                //    srcX, 0, frameW, frameH,
+                //    missileImage.handle,
+                //    scale / kFrameCount, scale,
+                //    -direction,
+                //    0xFFFFFFFF
+                //);
+
+                Texture tex = GetTexture(TextureType::BossForm2Missile);
+                tex.animNum = (m.age / kAnimInterval) % kFrameCount;
+
+                const float assetScale = AssetEditor::Scale(AssetEditor::Stage2Missile);
+                const float frameW = static_cast<float>((std::max)(1, missileImage.width / kFrameCount));
+                const float frameH = static_cast<float>(missileImage.height);
+                const Vector2 size = { frameW * assetScale, frameH * assetScale };
                 const float direction = std::atan2(m.velocity.y, m.velocity.x);
 
-                Novice::DrawSpriteRect(
-                    screen.x - dw / 2, screen.y - dh / 2,
-                    srcX, 0, frameW, frameH,
-                    missileImage.handle,
-                    scale / kFrameCount, scale,
-                    -direction,
-                    0xFFFFFFFF
-                );
+                // 残像と同じ中心基準の描画関数に統一
+                DrawTextureAsObj(tex, m.position, size, direction, false);
+
                 continue;
             }
             const float angle = std::atan2(m.velocity.y, m.velocity.x);

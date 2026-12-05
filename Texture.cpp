@@ -87,6 +87,7 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/shot.png"), { 128, 128 }, {7}, 3, 0, WHITE },
 
 		//form2
+		{ Novice::LoadTexture("./resources/texture/boss/form2/boss_new.png"), { 512, 512 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form2/boss_body.png"), { 512, 256 }, {0}, 0, 0, WHITE },
 
 		{ Novice::LoadTexture("./resources/texture/boss/form2/propeller_front.png"), { 256, 256 }, {0}, 0, 0, WHITE },

@@ -73,6 +73,7 @@ enum class TextureType {
 	BossForm1Shot,
 
 	//form2
+	BossForm2,
 	BossForm2Body,
 
 	BossForm2Propeller,

@@ -114,15 +114,19 @@ void Boss::ChooseAttackStage2() {
         return;
     }
 
-    int randomNum = GetRand(1, 3);
-    if (randomNum == 1) {
-        nextAttack_ = BossAttack::TackleHorizonForm2;
-    } else if (randomNum == 2) {
-        nextAttack_ = BossAttack::TackleVerticalForm2;
-    } else if (randomNum == 3) {
-        stage2SpecialMode_ = GetRand(1, 2); // 1: 大型ミサイル, 2: 8の字カッター
-        ChangeState(BossState::Stage2Special);
-    }
+    stage2SpecialMode_ = GetRand(1, 2); // 1: 大型ミサイル, 2: 8の字カッター
+    ChangeState(BossState::Stage2Special);
+    return;
+
+    //int randomNum = GetRand(1, 3);
+    //if (randomNum == 1) {
+    //    nextAttack_ = BossAttack::TackleHorizonForm2;
+    //} else if (randomNum == 2) {
+    //    nextAttack_ = BossAttack::TackleVerticalForm2;
+    //} else if (randomNum == 3) {
+    //    stage2SpecialMode_ = GetRand(1, 2); // 1: 大型ミサイル, 2: 8の字カッター
+    //    ChangeState(BossState::Stage2Special);
+    //}
 
     //const float x = targetPosition_ ? targetPosition_->x : 640.0f;
     //const float y = targetPosition_ ? targetPosition_->y : 300.0f;
@@ -437,6 +441,11 @@ void Boss::TackleHorzonForm2(void) {
         ChangeState(BossState::FrameInForm2);
     }
 
+    //残像
+    if (stateFrame_ % 2 == 0) {
+        CreateEnemyAfterimage(position_, GetTexture(TextureType::BossForm2), { 512, 512 }, 0.0f, false);
+    }
+
 }
 
 /// <summary>
@@ -453,6 +462,11 @@ void Boss::TackleVerticalForm2(void) {
 
         //舞い降りるように戻ってくる
         ChangeState(BossState::FrameInForm2);
+    }
+
+    //残像
+    if (stateFrame_ % 2 == 0) {
+        CreateEnemyAfterimage(position_, GetTexture(TextureType::BossForm2), { 512, 512 }, ToFloat(M_PI) / 2.0f, false);
     }
 }
 
@@ -484,6 +498,10 @@ void Boss::BreakCoaster(void) {
         ShakeCamera(kBreakCoasterShakeCameraPow, kBreakCoasterShakeCameraTime);
         StartVibration(kBreakCoasterShakeGamepadPow, kBreakCoasterShakeCameraTime);
 
+        //残像
+        if (stateFrame_ % 2 == 0) {
+            CreateEnemyAfterimage(position_, GetTexture(TextureType::BossForm2), { 512, 512 }, ToFloat(M_PI) / 2.0f, false);
+        }
     }
 
     //終了処理

@@ -237,6 +237,47 @@ static HitStopEffect hitStopEffect;
 
 #pragma endregion
 
+#pragma region データ: AfterimageEffect
+
+struct DataAfterimageEffect {
+	float easingSpeed = 0.08f;
+	EasingMode easingMode = EasingMode::EaseIn;
+
+	int alphaMax = 150;
+
+	unsigned int enemyColor = RED;
+
+};
+static DataAfterimageEffect dataAfterimageEffect;
+
+class AfterimageEffect {
+public:
+	AfterimageEffect(Vector2 pos, const Texture& texture, Vector2 size, float rotateTheta, bool isFlipX, unsigned int color);
+
+	void Update(void);
+	void Draw(void);
+
+	bool GetIsShoot(void) const;
+
+private:
+	bool isShoot_ = false;
+
+	Vector2 pos_ = {};
+	Vector2 size_ = {};
+	float rotateTheta_ = 0.0f;
+	bool isFlipX_ = false;
+
+	Texture texture_ = {};
+
+	unsigned int color_ = WHITE;
+
+	float easingT_ = 0.0f;
+	int alpha_ = dataAfterimageEffect.alphaMax;
+};
+static std::vector<AfterimageEffect> afterimageEffects;
+
+#pragma endregion
+
 #pragma region 宣言: 関数
 
 static void InitTriangleEffect(void);
@@ -283,6 +324,10 @@ static void DrawPieceEffect(void);
 static void InitHitStop(void);
 static void UpdateHitStop(void);
 
+static void InitAfterimageEffect(void);
+static void UpdateAfterimageEffect(void);
+static void DrawAfterimageEffect(void);
+
 #pragma endregion
 
 void InitEffect(void) {
@@ -304,6 +349,8 @@ void InitEffect(void) {
 	InitPieceEffect();
 
 	InitHitStop();
+
+	InitAfterimageEffect();
 }
 
 void UpdateEffect(void) {
@@ -319,6 +366,8 @@ void UpdateEffect(void) {
 
 	UpdatePieceEffect();
 	UpdateHitStop();
+
+	UpdateAfterimageEffect();
 }
 
 void DrawEffectAsBG(void) {
@@ -327,6 +376,8 @@ void DrawEffectAsBG(void) {
 	DrawTackleForm2Background();
 	DrawPeelOffBackground();
 	DrawFinishRushBackgroundEffect();
+
+	DrawAfterimageEffect();
 }
 
 void DrawEffectAsObj(void) {
@@ -1312,6 +1363,82 @@ void TriggerHitStopEffect(int time) {
 /// <returns>hitStopEffect.isHitStop</returns>
 bool GetIsHitStop(void) {
 	return hitStopEffect.isHitStop;
+}
+
+#pragma endregion
+
+#pragma region 関数: AfterimageEffect
+
+static void InitAfterimageEffect(void) {
+	afterimageEffects.clear();
+}
+
+static void UpdateAfterimageEffect(void) {
+	for (std::size_t i = 0; i < afterimageEffects.size();) {
+		afterimageEffects[i].Update();
+
+		if (!afterimageEffects[i].GetIsShoot()) {
+			afterimageEffects.erase(afterimageEffects.begin() + i);
+
+			continue;
+		}
+		i++;
+	}
+}
+
+static void DrawAfterimageEffect(void) {
+	for (std::size_t i = 0; i < afterimageEffects.size();) {
+		afterimageEffects[i].Draw();
+
+		i++;
+	}
+}
+
+/// <summary>
+/// 敵の残像エフェクト生成
+/// </summary>
+/// <param name="pos">生成座標</param>
+/// <param name="texture">テクスチャデータ</param>
+/// <param name="size">サイズ</param>
+/// <param name="rotateTheta">回転量</param>
+/// <param name="isFlipX">反転フラグ</param>
+void CreateEnemyAfterimage(Vector2 pos, const Texture& texture, Vector2 size, float rotateTheta, bool isFlipX) {
+	afterimageEffects.push_back(AfterimageEffect(pos, texture, size, rotateTheta, isFlipX, dataAfterimageEffect.enemyColor));
+}
+
+AfterimageEffect::AfterimageEffect(Vector2 pos, const Texture& texture, Vector2 size, float rotateTheta, bool isFlipX, unsigned int color) {
+	isShoot_ = true;
+
+	pos_ = pos;
+	texture_ = texture;
+	size_ = size;
+	rotateTheta_ = rotateTheta;
+	isFlipX_ = isFlipX;
+	color_ = color;
+}
+
+void AfterimageEffect::Update(void) {
+	if (!isShoot_) return;
+
+	easingT_ += dataAfterimageEffect.easingSpeed;
+	if (easingT_ >= 1.0f) {
+		easingT_ = 1.0f;
+		isShoot_ = false;
+	}
+
+	float easedT = CreateEasedT(easingT_, dataAfterimageEffect.easingMode);
+	alpha_ = UpdateValueByEasing(dataAfterimageEffect.alphaMax, kAlphaMin, easedT);
+
+}
+
+void AfterimageEffect::Draw(void) {
+	Texture texture = texture_;
+	texture.color = (color_ & 0xFFFFFF00) | alpha_;
+	DrawTextureAsObj(texture, pos_, size_, rotateTheta_, isFlipX_);
+}
+
+bool AfterimageEffect::GetIsShoot(void) const {
+	return isShoot_;
 }
 
 #pragma endregion
