@@ -18,6 +18,8 @@
 #include <cstdio>
 #include <cstring>
 
+namespace ExactPlayerBattle { void SetBattleLook(bool on); }   // 戦闘の見た目の切り替え(チュートリアル中はOFF)
+
 namespace {
 
     // ------------------------------------------------------------------
@@ -842,6 +844,7 @@ namespace {
         if (finished) return;
         finished = true;
         ExactPlayerBattle::SetStartX(420.0f);          // 本編の開始位置へ戻す
+        ExactPlayerBattle::SetBattleLook(true);        // 本編は戦闘の見た目へ(Reset後に0からフェードで切り替わる)
         ExactPlayerBattle::SetPlayerTint(0xFFFFFFFF);
         ExactPlayerBattle::SetPlayerShake(0.0f, 0.0f);
         ExactPlayerBattle::SetDrawHidden(false);
@@ -1298,6 +1301,7 @@ void Init() {
 
     ExactPlayerBattle::SetLargeArena(false);
     ExactPlayerBattle::SetAlternate(false);
+    ExactPlayerBattle::SetBattleLook(false);       // チュートリアル中は通常の見た目のまま
     ExactPlayerBattle::SetPlayerTint(0xFFFFFFFF);
     ExactPlayerBattle::SetPlayerShake(0.0f, 0.0f);
     ExactPlayerBattle::SetDrawHidden(false);

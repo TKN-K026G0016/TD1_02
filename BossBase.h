@@ -229,6 +229,7 @@ public:
 	//描画処理
 	void Draw(const PortalArena& arena) const;
 	void DrawBolts(const PortalArena& arena) const;
+	void DrawBoltGauges(const PortalArena& arena) const;
 
 #pragma endregion
 

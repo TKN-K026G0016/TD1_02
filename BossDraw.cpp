@@ -123,28 +123,50 @@ void BlinkingWarningArea(void) {
 /// <summary>
 /// ネジの描画処理
 /// </summary>
-void Boss::DrawBolts(const PortalArena& arena) const {
+void Boss::DrawBolts(const PortalArena&) const {
 	RenderCamera::Scope camera(RenderCamera::Grip);
 	for (int i = 0; i < kAccessoryGripCount; ++i) {
 		if (!IsAccessoryGripEnabled(i)) continue;
 		DrawTextureAsObj(boltTexture, GetAccessoryGripPoint(i), { 32,32 }, 0.0f, false);
-
-		//ゆるみ度ゲージ
-
-		const int screwIndex = BossBattleSettings::kArmorHooks + i;
-
-		float gaugeRate = arena.GetScrewLoose(screwIndex);
-		DrawGaugeYAsObj(boltMeterTexture, GetAccessoryGripPoint(i), { 32, 32 }, gaugeRate);
 	}
 
 	for (int i = 0; i < BossStage1::kArmorPlates; ++i) {
 		if (!IsArmorAttached(i)) continue;
-
 		DrawTextureAsObj(boltTexture, GetArmorGripPoint(i), { 32, 32 }, 0.0f, false);
+	}
+}
 
-		//ゆるみ度ゲージ
-		float gaugeRate = arena.GetScrewLoose(i);
-		DrawGaugeYAsObj(boltMeterTexture, GetArmorGripPoint(i), { 32, 32 }, gaugeRate);
+void Boss::DrawBoltGauges(const PortalArena& arena) const {
+	RenderCamera::Scope camera(RenderCamera::Grip);
+	const auto drawLooseGauge = [](Vector2 position, float looseRate) {
+		looseRate = Clamp(looseRate, 0.0f, 1.0f);
+		if (looseRate <= 0.0f) return;
+		constexpr float barWidth = 56.0f;
+		const Vector2 barCenter{ position.x, position.y + 22.0f };
+		const float hpRate = 1.0f - looseRate;
+		const unsigned int barColor = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
+		PortalDraw::Box(barCenter, barWidth + 2.0f, 7.0f, 0x000000C0u);
+		if (hpRate > 0.0f) {
+			const float fillWidth = barWidth * hpRate;
+			PortalDraw::Box({ barCenter.x - barWidth * 0.5f + fillWidth * 0.5f, barCenter.y },
+				fillWidth, 5.0f, barColor);
+		}
+	};
+
+	for (int i = 0; i < kAccessoryGripCount; ++i) {
+		if (!IsAccessoryGripEnabled(i)) continue;
+		const Vector2 position = GetAccessoryGripPoint(i);
+		const float looseRate = arena.GetScrewLoose(BossBattleSettings::kArmorHooks + i);
+		DrawGaugeYAsObj(boltMeterTexture, position, { 32, 32 }, looseRate);
+		drawLooseGauge(position, looseRate);
+	}
+
+	for (int i = 0; i < BossStage1::kArmorPlates; ++i) {
+		if (!IsArmorAttached(i)) continue;
+		const Vector2 position = GetArmorGripPoint(i);
+		const float looseRate = arena.GetScrewLoose(i);
+		DrawGaugeYAsObj(boltMeterTexture, position, { 32, 32 }, looseRate);
+		drawLooseGauge(position, looseRate);
 	}
 }
 

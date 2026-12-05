@@ -1113,10 +1113,10 @@ void DrawStory(void) {
     }
     if (w.tutorial) Tutorial::Draw();
     DrawCurtain(w.curtain);
-    DrawFade(0x000000, w.black);
-    DrawFade(0xFFFFFF, w.white);
     BubbleDraw();
     if (!w.tutorial) DrawEventHint();   // 早送り・スキップの案内は常時(チュートリアル中はTutorial側)
+    DrawFade(0x000000, w.black);
+    DrawFade(0xFFFFFF, w.white);
 }
 
 // ============================================================ オーバーレイ(ボス前後)
@@ -1203,10 +1203,10 @@ void DrawOverlay() {
     if (w.bg == Bg::Castle) DrawCastle();
     if (!w.battleFade) DrawOverlayActors();
     DrawBlinds(w.blinds);
-    DrawFade(0x000000, w.black);
-    DrawFade(0xFFFFFF, w.white);
     BubbleDraw();
     if (!w.tutorial) DrawEventHint();   // 早送り・スキップの案内は常時(チュートリアル中はTutorial側)
+    DrawFade(0x000000, w.black);
+    DrawFade(0xFFFFFF, w.white);
 }
 
 void StartBoss3Pre(std::function<void()> onFinish) {

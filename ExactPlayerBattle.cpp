@@ -126,6 +126,75 @@ namespace ExactPlayerBattle {
 	static int lastBodyQuad[8] = {};  // その4頂点(左上・右上・左下・右下のx,y)
 	static int lastBodySrc[4] = {};   // その切り出し範囲(x,y,w,h)
 
+	// 戦闘用の見た目: 本体を暗くし、白い外枠だけを光らせる
+	// イベント等の見た目から戦闘の見た目へは、lookBlend(0〜1)でフェードして切り替える
+	static bool battleLook = true;                 // falseで元の見た目に戻す
+	static float lookBlend = 0.0f;                 // 0=通常の色 / 1=戦闘の見た目
+	static const float kLookFadeFrames = 40.0f;    // 切り替えにかける時間(フレーム)
+	static const unsigned int kBattleDim = 0x90;   // 本体の明るさ(255=そのまま / 144=約56%)。外枠以外を暗く・薄くする
+
+	// 本体の描画色。ゲームオーバーの黒化(playerTint)にも掛け合わせて効く。
+	// 透明にはしない(透けると下の白い外枠が全身に見えてしまうため)。薄く見せるのは明るさで行う
+	static unsigned int BodyTint() {
+		const float dim = 1.0f - lookBlend * (1.0f - static_cast<float>(kBattleDim) / 255.0f);
+		const unsigned int r = static_cast<unsigned int>(static_cast<float>((playerTint >> 24) & 0xFF) * dim);
+		const unsigned int g = static_cast<unsigned int>(static_cast<float>((playerTint >> 16) & 0xFF) * dim);
+		const unsigned int b = static_cast<unsigned int>(static_cast<float>((playerTint >> 8) & 0xFF) * dim);
+		return (r << 24) | (g << 16) | (b << 8) | (playerTint & 0xFF);
+	}
+
+	// 白い外枠
+	// プレイヤーの絵の種類。本体の絵と外枠の絵を、この番号で対応させる
+	enum PlayerAnimState { kAnimIdle = 0, kAnimWalk, kAnimJump, kAnimFall, kAnimCount };
+
+	// 外枠スプライトのパス(idle / walk / jump / fall の順)。
+	// 1コマの大きさ・コマ数・並びは、本体の絵と同じにしておくこと(本体と同じコマ位置を切り出す)
+	static const char* const kOutlinePath[kAnimCount] = {
+		"./resources/texture/player/player_idle_outline.png",
+		"./resources/texture/player/player_walk_outline.png",
+		"./resources/texture/player/player_jump_outline.png",
+		"./resources/texture/player/player_fall_outline.png",
+	};
+
+	// 外枠スプライトのハンドル(無ければ -1)。1フレームごとにLoadTextureするとテクスチャ管理が溢れるため、初回のみ読み込む
+	static int OutlineTexture(PlayerAnimState anim) {
+		static int handles[kAnimCount] = { -1, -1, -1, -1 };
+		static bool loaded = false;
+		if (!loaded) {
+			for (int i = 0; i < kAnimCount; ++i) handles[i] = TextureLoad::Optional(kOutlinePath[i]);
+			loaded = true;
+		}
+		return (anim >= 0 && anim < kAnimCount) ? handles[anim] : -1;
+	}
+
+	// 外枠を1枚描く。本体より先に呼ぶ(本体は後から上に重なる)。フェード中は lookBlend で外枠が徐々に濃くなる
+	// drawQuad(外枠のハンドル, 色) の中で、本体と同じ位置・同じコマに外枠の絵を貼ること
+	template<class DrawFn>
+	static void DrawBodyOutline(PlayerAnimState anim, DrawFn drawQuad) {
+		if (lookBlend <= 0.0f) return;
+		const int tex = OutlineTexture(anim);
+		if (tex < 0) return;   // 絵が無ければ外枠なし
+		drawQuad(tex, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * lookBlend));
+	}
+
+	// 被弾判定
+	// 捕まっている間(handAttached)だけ、触手の先(handTip)を杭の中心へ寄せる。離すと触手の先へ戻る。
+	static float gripHitBlend[2] = {};                       // 0=触手の先 / 1=杭の中心
+	static float gripHitX[2] = {}, gripHitY[2] = {};         // 最後に捕まった杭の中心(ワールド座標・Y上向き)
+	static const float kGripHitBlendFrames = 8.0f;           // 寄せるのにかけるフレーム数
+
+	static void ApplyGripHitBlend(int hand, bool attached, bool update, float& tipX, float& tipY) {
+		if (update) {
+			gripHitBlend[hand] += ((attached && battleLook) ? 1.0f : -1.0f) / kGripHitBlendFrames;   // 通常の見た目(チュートリアル)では寄せない
+			if (gripHitBlend[hand] < 0.0f) gripHitBlend[hand] = 0.0f;
+			if (gripHitBlend[hand] > 1.0f) gripHitBlend[hand] = 1.0f;
+		}
+		const float k = gripHitBlend[hand];
+		const float e = k * k * (3.0f - 2.0f * k);   // なめらかに始まり、なめらかに止まる
+		tipX += (gripHitX[hand] - tipX) * e;
+		tipY += (gripHitY[hand] - tipY) * e;
+	}
+
 	struct PlayerSprite {
 		AssetEditor::FrameSource frame;
 		float width;
@@ -581,6 +650,7 @@ namespace ExactSampleNonAlternateBattle {
 		static int animationFrame = 0;
 		static int animationTimer = 0;
 		static int playerTex = playerIdleTex;
+		static ExactPlayerBattle::PlayerAnimState playerAnim = ExactPlayerBattle::kAnimIdle;   // 外枠スプライトの選択用
 
 
 		// 触手
@@ -1483,15 +1553,19 @@ namespace ExactSampleNonAlternateBattle {
 				// プレイヤーのアニメーション
 				if (isGround == false && player.Velocity.y < 0.0f) {
 					playerTex = playerJumpTex;
+					playerAnim = ExactPlayerBattle::kAnimJump;
 				}
 				else if (isGround == false) {
 					playerTex = playerFallTex;
+					playerAnim = ExactPlayerBattle::kAnimFall;
 				}
 				else if (player.Velocity.x != 0.0f) {
 					playerTex = playerWalkTex;
+					playerAnim = ExactPlayerBattle::kAnimWalk;
 				}
 				else {
 					playerTex = playerIdleTex;
+					playerAnim = ExactPlayerBattle::kAnimIdle;
 				}
 
 				animationTimer++;
@@ -2065,11 +2139,7 @@ namespace ExactSampleNonAlternateBattle {
 								WorldLine(cx1 + th, cy1, cx2 + th, cy2, 0x200800FFu);
 							}
 						}
-						// 耐久バー
-						int barW = kTileSize - 8;
-						unsigned int barCol = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
-						WorldBox(px + 3, py + 1, barW + 2, 7, 0.0f, 0x000000C0u, kFillModeSolid);
-						WorldBox(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
+
 					}
 				}
 
@@ -2276,6 +2346,23 @@ namespace ExactSampleNonAlternateBattle {
 					}
 				}
 
+				camera.Set(RenderCamera::Grip);
+				for (int si = 0; si < kStakeNum; ++si) {
+					Stake& stk = stakes[si];
+					if (si >= ExactPlayerBattle::BossAnchorStart()) continue;
+					if (ExactPlayerBattle::largeArena && stk.goneFrames >= 900000) continue;
+					if (ExactPlayerBattle::skyMode && stk.goneFrames > 0) continue;
+					if (stk.goneFrames > 0) continue;
+					const float hpRate = (std::clamp)(stk.hp / kStakeHpMax, 0.0f, 1.0f);
+					if (hpRate >= 1.0f) continue;
+					const int px = RoundPx(stk.pos.x) - kTileSize / 2;
+					const int py = RoundPx(stk.pos.y) - kTileSize / 2;
+					const int barW = kTileSize - 8;
+					const unsigned int barCol = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
+					WorldBox(px + 3, py + 1, barW + 2, 7, 0.0f, 0x000000C0u, kFillModeSolid);
+					WorldBox(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
+				}
+
 #pragma region 穴
 
 				//if (ExactPlayerBattle::dataFallInPit.centerPitEnabled) {
@@ -2300,13 +2387,21 @@ namespace ExactSampleNonAlternateBattle {
 						const float cx = player.pos.x + ExactPlayerBattle::playerShakeX;
 						const float drawBottomY = player.pos.y + kPlayerHalfH + ExactPlayerBattle::playerShakeY;
 						const float drawTopY = drawBottomY - drawH;
+						{
+							const int qx0 = static_cast<int>(cx - sideX), qx1 = static_cast<int>(cx + sideX);
+							const int qy0 = static_cast<int>(drawTopY), qy1 = static_cast<int>(drawBottomY);
+							ExactPlayerBattle::DrawBodyOutline(playerAnim, [&](int outlineHandle, unsigned int oc) {
+								WorldQuad(qx0, qy0, qx1, qy0, qx0, qy1, qx1, qy1,
+									frameSource.x, frameSource.y, frameSource.w, frameSource.h, outlineHandle, oc);
+							});
+						}
 						WorldQuad(
 							static_cast<int>(cx - sideX), static_cast<int>(drawTopY),
 							static_cast<int>(cx + sideX), static_cast<int>(drawTopY),
 							static_cast<int>(cx - sideX), static_cast<int>(drawBottomY),
 							static_cast<int>(cx + sideX), static_cast<int>(drawBottomY),
 							frameSource.x, frameSource.y, frameSource.w, frameSource.h,
-							playerTex, ExactPlayerBattle::playerTint);
+							playerTex, ExactPlayerBattle::BodyTint());
 						ExactPlayerBattle::lastBodyTex = RenderCamera::Visible() ? playerTex : -1;
 						ExactPlayerBattle::lastBodyQuad[0] = static_cast<int>(cx - sideX); ExactPlayerBattle::lastBodyQuad[1] = static_cast<int>(drawTopY);
 						ExactPlayerBattle::lastBodyQuad[2] = static_cast<int>(cx + sideX); ExactPlayerBattle::lastBodyQuad[3] = static_cast<int>(drawTopY);
@@ -2518,6 +2613,16 @@ namespace ExactSampleNonAlternateBattle {
 					sets[h].gripPhase != kGripUnwind) ? sets[h].gripIdx : -1;
 			snapshot.handAttached[h] = snapshot.handGripIndex[h] >= 0 &&
 				(sets[h].gripPhase == kGripHold || sets[h].gripPhase == kGripPull);
+			{   // 捕まっている間、被弾判定を杭の中心へ寄せる
+				const int gi = snapshot.handGripIndex[h];
+				if (snapshot.handAttached[h] && gi >= 0 && gi < kStakeNum) {
+					ExactPlayerBattle::gripHitX[h] = stakes[gi].pos.x;
+					ExactPlayerBattle::gripHitY[h] = static_cast<float>(kWindowHeight) - stakes[gi].pos.y;
+				}
+				float tx = snapshot.handTip[h].x, ty = snapshot.handTip[h].y;
+				ExactPlayerBattle::ApplyGripHitBlend(h, snapshot.handAttached[h], update, tx, ty);
+				snapshot.handTip[h] = { tx, ty };
+			}
 			using HandState = ExactPlayerBattle::HandState;
 			snapshot.handState[h] = !sets[h].isActive ? HandState::Stored :
 				snapshot.handAttached[h] ? HandState::Attached :
@@ -2843,6 +2948,7 @@ namespace ExactSampleAlternateBattle {
 			static int animationFrame = 0;
 			static int animationTimer = 0;
 			static int playerTex = playerIdleTex;
+			static ExactPlayerBattle::PlayerAnimState playerAnim = ExactPlayerBattle::kAnimIdle;   // 外枠スプライトの選択用
 
 
 			// 触手
@@ -3544,15 +3650,19 @@ namespace ExactSampleAlternateBattle {
 					// プレイヤーのアニメーション
 					if (isGround == false && player.Velocity.y < 0.0f) {
 						playerTex = playerJumpTex;
+						playerAnim = ExactPlayerBattle::kAnimJump;
 					}
 					else if (isGround == false) {
 						playerTex = playerFallTex;
+						playerAnim = ExactPlayerBattle::kAnimFall;
 					}
 					else if (player.Velocity.x != 0.0f) {
 						playerTex = playerWalkTex;
+						playerAnim = ExactPlayerBattle::kAnimWalk;
 					}
 					else {
 						playerTex = playerIdleTex;
+						playerAnim = ExactPlayerBattle::kAnimIdle;
 					}
 
 					animationTimer++;
@@ -4064,11 +4174,7 @@ namespace ExactSampleAlternateBattle {
 									RenderCameraDraw::Line(cx1 + th, cy1, cx2 + th, cy2, 0x200800FFu);
 								}
 							}
-							// 耐久バー
-							int barW = kTileSize - 8;
-							unsigned int barCol = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
-							RenderCameraDraw::Box(px + 3, py + 1, barW + 2, 7, 0.0f, 0x000000C0u, kFillModeSolid);
-							RenderCameraDraw::Box(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
+
 						}
 					}
 
@@ -4275,6 +4381,20 @@ namespace ExactSampleAlternateBattle {
 						}
 					}
 
+					camera.Set(RenderCamera::Grip);
+					for (int si = 0; si < kStakeNum; ++si) {
+						Stake& stk = stakes[si];
+						if (stk.goneFrames > 0) continue;
+						const float hpRate = (std::clamp)(stk.hp / kStakeHpMax, 0.0f, 1.0f);
+						if (hpRate >= 1.0f) continue;
+						const int px = RoundPx(stk.pos.x) - kTileSize / 2;
+						const int py = RoundPx(stk.pos.y) - kTileSize / 2;
+						const int barW = kTileSize - 8;
+						const unsigned int barCol = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
+						RenderCameraDraw::Box(px + 3, py + 1, barW + 2, 7, 0.0f, 0x000000C0u, kFillModeSolid);
+						RenderCameraDraw::Box(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
+					}
+
 					camera.Set(RenderCamera::Player);
 					// プレイヤー画像だけ描画倍率を1.0倍に固定する。
 					// 1コマ64x64pxの画像は、ゲーム画面でも64x64pxで表示する。
@@ -4289,13 +4409,21 @@ namespace ExactSampleAlternateBattle {
 							const float cx = player.pos.x + ExactPlayerBattle::playerShakeX;
 							const float drawBottomY = player.pos.y + kPlayerHalfH + ExactPlayerBattle::playerShakeY;
 							const float drawTopY = drawBottomY - drawH;
+							{
+								const int qx0 = static_cast<int>(cx - sideX), qx1 = static_cast<int>(cx + sideX);
+								const int qy0 = static_cast<int>(drawTopY), qy1 = static_cast<int>(drawBottomY);
+								ExactPlayerBattle::DrawBodyOutline(playerAnim, [&](int outlineHandle, unsigned int oc) {
+									RenderCameraDraw::Quad(qx0, qy0, qx1, qy0, qx0, qy1, qx1, qy1,
+										frameSource.x, frameSource.y, frameSource.w, frameSource.h, outlineHandle, oc);
+								});
+							}
 							RenderCameraDraw::Quad(
 								static_cast<int>(cx - sideX), static_cast<int>(drawTopY),
 								static_cast<int>(cx + sideX), static_cast<int>(drawTopY),
 								static_cast<int>(cx - sideX), static_cast<int>(drawBottomY),
 								static_cast<int>(cx + sideX), static_cast<int>(drawBottomY),
 								frameSource.x, frameSource.y, frameSource.w, frameSource.h,
-								playerTex, ExactPlayerBattle::playerTint);
+								playerTex, ExactPlayerBattle::BodyTint());
 							ExactPlayerBattle::lastBodyTex = playerTex;
 							ExactPlayerBattle::lastBodyQuad[0] = static_cast<int>(cx - sideX); ExactPlayerBattle::lastBodyQuad[1] = static_cast<int>(drawTopY);
 							ExactPlayerBattle::lastBodyQuad[2] = static_cast<int>(cx + sideX); ExactPlayerBattle::lastBodyQuad[3] = static_cast<int>(drawTopY);
@@ -4497,6 +4625,16 @@ namespace ExactSampleAlternateBattle {
 						sets[h].gripPhase != kGripUnwind) ? sets[h].gripIdx : -1;
 				snapshot.handAttached[h] = snapshot.handGripIndex[h] >= 0 &&
 					(sets[h].gripPhase == kGripHold || sets[h].gripPhase == kGripPull);
+				{   // 捕まっている間、被弾判定を杭の中心へ寄せる
+					const int gi = snapshot.handGripIndex[h];
+					if (snapshot.handAttached[h] && gi >= 0 && gi < kStakeNum) {
+						ExactPlayerBattle::gripHitX[h] = stakes[gi].pos.x;
+						ExactPlayerBattle::gripHitY[h] = 720.0f - stakes[gi].pos.y;
+					}
+					float tx = snapshot.handTip[h].x, ty = snapshot.handTip[h].y;
+					ExactPlayerBattle::ApplyGripHitBlend(h, snapshot.handAttached[h], update, tx, ty);
+					snapshot.handTip[h] = { tx, ty };
+				}
 				using HandState = ExactPlayerBattle::HandState;
 				snapshot.handState[h] = !sets[h].isActive ? HandState::Stored :
 					snapshot.handAttached[h] ? HandState::Attached :
@@ -4637,6 +4775,8 @@ namespace ExactPlayerBattle {
 		scriptedInput = false;
 		scriptedHoldL = false;
 		drawHidden = false;
+		lookBlend = 0.0f;
+		gripHitBlend[0] = gripHitBlend[1] = 0.0f;
 		SetIsFinishRush(false);
 		dataFinishRush = {};
 		dataFallInPit.centerPitEnabled = false;
@@ -4670,7 +4810,10 @@ namespace ExactPlayerBattle {
 	}
 	void Draw() {
 		lastBodyTex = -1;
-		if (drawHidden) { return; }
+		if (drawHidden) { lookBlend = 0.0f; return; }   // イベント中などは通常の見た目。戻ってきたら0からフェードで戦闘の見た目へ
+		lookBlend += (battleLook ? 1.0f : -1.0f) / kLookFadeFrames;
+		if (lookBlend < 0.0f) lookBlend = 0.0f;
+		if (lookBlend > 1.0f) lookBlend = 1.0f;
 		if (alternate) ExactSampleAlternateBattle::ExactBattleCommon::Frame<true>(false, true, false, nullptr, 0, current);
 		else ExactSampleNonAlternateBattle::Frame(false, true, false, nullptr, 0, current);
 
@@ -4679,6 +4822,12 @@ namespace ExactPlayerBattle {
 	void SetPlayerTint(unsigned int color) { playerTint = color; }
 	void SetPlayerShake(float x, float y) { playerShakeX = x; playerShakeY = y; }
 	void SetDrawHidden(bool hidden) { drawHidden = hidden; }
+	// 戦闘の見た目(暗い本体+白い外枠+判定の寄せ)の切り替え。falseにした瞬間に通常の見た目へ戻る(チュートリアル用)
+	void SetBattleLook(bool on) {
+		battleLook = on;
+		if (!on) { lookBlend = 0.0f; gripHitBlend[0] = gripHitBlend[1] = 0.0f; }
+	}
+	float GetLookBlend() { return lookBlend; }   // 戦闘の見た目への切り替え具合(0〜1)
 	void DrawPlayerHitbox(Vector2 center, float radius, unsigned int color, bool tentacle) {
 		if (drawHidden) return;
 		RenderCamera::Scope camera(tentacle ? RenderCamera::Tentacle : RenderCamera::Player);
@@ -4694,6 +4843,6 @@ namespace ExactPlayerBattle {
 		if (drawHidden || lastBodyTex < 0) { return; }
 		Novice::DrawQuad(lastBodyQuad[0], lastBodyQuad[1], lastBodyQuad[2], lastBodyQuad[3],
 			lastBodyQuad[4], lastBodyQuad[5], lastBodyQuad[6], lastBodyQuad[7],
-			lastBodySrc[0], lastBodySrc[1], lastBodySrc[2], lastBodySrc[3], lastBodyTex, playerTint);
+			lastBodySrc[0], lastBodySrc[1], lastBodySrc[2], lastBodySrc[3], lastBodyTex, BodyTint());
 	}
 }

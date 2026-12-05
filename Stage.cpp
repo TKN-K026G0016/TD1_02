@@ -185,7 +185,6 @@ void DrawStage() {
     ScoreSystem::DrawPopups();
     ScoreSystem::SetHudEvent(Story::IsPlaying() || (currentStage == StageId::Form4 && Stage4::IsEnding()));   // 演出中はスコアをフェードアウト
     ScoreSystem::DrawHud();
-    Story::DrawOverlay();   // ボス前後の会話・演出(最前面)
 }
 
 Vector2 GetGravityScale() { return kGravityScale; }

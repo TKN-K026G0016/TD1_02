@@ -48,4 +48,5 @@ void DrawPlay(void) {
     DrawGameOverStageOverlay();
 
     RoundIntro::Draw();
+    Story::DrawOverlay();   // 会話・トランジションをHUDとROUND表示より前面に描画
 }
