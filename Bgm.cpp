@@ -189,3 +189,16 @@ void ChangeModeBgmFade(ModeBgmFade mode, float speed) {
 void ChangeNextBgmType(BgmType type) {
 	nextType = type;
 }
+
+void SetBgmMasterVolume(float volume) {
+	if (volume < 0.0f) { volume = 0.0f; }
+	if (volume > 1.0f) { volume = 1.0f; }
+	bgmVolumeMax = volume;
+	//フェード中でなければ今の音量も合わせる(フェード中は、目標だけ変えてフェードに任せる)
+	if (bgmFader.nowMode == ModeBgmFade::Standby || bgmVolume > bgmVolumeMax) {
+		bgmVolume = bgmVolumeMax;
+	}
+	if (playHandle != -1 && currentType != BgmType::None) {
+		Novice::SetAudioVolume(playHandle, bgmVolume * bgms[ToInt(currentType)].volume);
+	}
+}

@@ -91,3 +91,9 @@ void PlaySeContinuous(SeType type);
 void StopPlayingSe(SeType type);
 
 bool CheckIsPlayingSe(SeType type);
+
+/// <summary>
+/// SE全体の音量(0〜1)。OPTIONの設定から呼ばれる
+/// </summary>
+/// <param name="volume">0.0〜1.0</param>
+void SetSeMasterVolume(float volume);

@@ -223,6 +223,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Scene_Manager.cpp" />
     <ClCompile Include="ScoreSystem.cpp" />
     <ClCompile Include="Se.cpp" />
+    <ClCompile Include="Settings.cpp" />
     <ClCompile Include="Stage.cpp" />
     <ClCompile Include="Stage1.cpp" />
     <ClCompile Include="Stage2.cpp" />
@@ -323,6 +324,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="ScoreSystem.h" />
     <ClInclude Include="ScrewManagementEditor.h" />
     <ClInclude Include="Se.h" />
+    <ClInclude Include="Settings.h" />
     <ClInclude Include="Stage.h" />
     <ClInclude Include="Stage1.h" />
     <ClInclude Include="Stage2.h" />

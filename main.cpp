@@ -4,6 +4,7 @@
 #include "texture.h"
 #include "se.h"
 #include "bgm.h"
+#include "settings.h"
 #include "tool.h"
 #include "common.h"
 #include "scene_manager.h"
@@ -51,6 +52,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	InitTexture();
 	InitSe();
 	InitBgm();
+	InitSettings();   // 音量・フルスクリーンの設定を読み込む
 	InitScene();
 
 	///
