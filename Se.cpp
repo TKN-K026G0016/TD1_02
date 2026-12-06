@@ -132,3 +132,12 @@ bool CheckIsPlayingSe(SeType type) {
 		return false;
 	}
 }
+
+/// <summary>
+/// SE全体の音量(0〜1)
+/// </summary>
+void SetSeMasterVolume(float volume) {
+	if (volume < 0.0f) { volume = 0.0f; }
+	if (volume > 1.0f) { volume = 1.0f; }
+	seVolume = volume;
+}

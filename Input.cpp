@@ -1,5 +1,6 @@
 #include "input.h"
 #include "PortalConfig.h"
+#include "Settings.h"
 #include <cstring>
 #include "vector2.h"
 
@@ -720,6 +721,10 @@ bool GetIsConnectGamePad(void) {
 /// <param name="power">強さ 0.0〜1.0</param>
 /// <param name="frames">振動するフレーム数</param>
 void StartVibration(float power, int frames) {
+	//OPTIONで振動がOFFの時は何もしない
+	if (!GetVibrationEnabled()) {
+		return;
+	}
 	if (power <= 0.0f || frames <= 0) {
 		return;
 	}

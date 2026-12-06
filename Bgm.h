@@ -82,3 +82,9 @@ void ChangeModeBgmFade(ModeBgmFade mode, float speed = 0.0f);
 /// </summary>
 /// <param name="type">次の曲</param>
 void ChangeNextBgmType(BgmType type);
+
+/// <summary>
+/// BGM全体の音量(0〜1)。OPTIONの設定から呼ばれる。再生中のBGMにもすぐ反映される
+/// </summary>
+/// <param name="volume">0.0〜1.0</param>
+void SetBgmMasterVolume(float volume);
