@@ -1,3 +1,4 @@
+
 #pragma once
 #include "RenderCameraDraw.h"
 // ボス1～4共通の軽量パーツ配置エディター。
@@ -191,8 +192,7 @@ namespace BossPartsEditor {
                     std::istringstream extra(remains);
                     if (!(extra >> p.collisionType >> p.colliderScale >> p.contactDamage)) {
                         p.collisionType = 0; p.colliderScale = 1.f; p.contactDamage = 5;
-                    }
-                    else if (extra >> p.spin) {
+                    } else if (extra >> p.spin) {
                         if (!std::isfinite(p.spin)) p.spin = 0.f;
                         p.spin = (std::max)(-1440.f, (std::min)(1440.f, p.spin));
                         for (auto& c : p.clips) {
@@ -267,10 +267,11 @@ namespace BossPartsEditor {
         const float hw = w * p.scale * zoom * 0.5f;
         const float hh = h * p.scale * zoom * 0.5f;
         const float sx = flipX ? -1.f : 1.f;
-        auto corner = [&](float u, float v) {
-            const float px = u * sx * hw, py = v * hh;
-            return std::pair<int, int>(int(std::lround(x + c * px - s * py)),
-                int(std::lround(y + s * px + c * py)));
+        auto corner = [&](float u, float v)
+            {
+                const float px = u * sx * hw, py = v * hh;
+                return std::pair<int, int>(int(std::lround(x + c * px - s * py)),
+                    int(std::lround(y + s * px + c * py)));
             };
         const auto a = corner(-1.f, -1.f), b = corner(1.f, -1.f);
         const auto c2 = corner(-1.f, 1.f), d = corner(1.f, 1.f);
@@ -312,8 +313,7 @@ namespace BossPartsEditor {
                 if (RenderCamera::Visible()) {
                     DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, angle, groupAngle);
                 }
-            }
-            else {
+            } else {
                 if (wasVisible[index] && !basePart /*&& p.clips[3].enabled*/) {
                     breaking[index] = true;
                     breakTime[index] = 0.f;
@@ -482,8 +482,7 @@ namespace BossPartsEditor {
             if (ImGui::Button("このパーツを削除")) {
                 pf.parts.erase(pf.parts.begin() + selectedPart); ResetAnimation();selectedPart = -1;
             }
-        }
-        else {
+        } else {
             ImGui::TextUnformatted("左の一覧でパーツを選択してください。");
         }
         ImGui::EndGroup();
