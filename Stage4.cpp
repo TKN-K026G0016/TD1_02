@@ -1217,6 +1217,9 @@ void Stage4::Update() {
 		if (grippedEye || player.HitTestEnemy(s.detachedEyePos, 65.0f) != PortalAttackKind::None) {
 			ChangeForm4State(BossForm4State::BeHittedFinishRush);
 		}
+
+		UpdateAnimation(eyeTexture);
+
 		break;
 	}
 
@@ -1652,6 +1655,8 @@ int GetOwnerParts(int target) {
 void ChangeForm4State(BossForm4State next) {
 	s.formState = next;
 	s.formStateFrame = 0;
+
+	eyeTexture.animNum = 0;
 
 	switch (next) {
 	case BossForm4State::Battle:

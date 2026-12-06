@@ -106,12 +106,12 @@ void InitTexture(void) {
 
 
 		//form4
-		{ Novice::LoadTexture("./resources/texture/boss/form4/boss_eye.png"), { 512, 512 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form4/boss_eye_anim.png"), { 512, 512 }, {7}, 3, 0, WHITE },
 
 		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/warn_sign.png"), { 256, 256 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/explosion_bullet.png"), { 128, 128 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/napalm_bullet.png"), { 256, 256 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/napalm_flame.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/explosion_bullet.png"), { 128, 128 }, {4}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/napalm_bullet.png"), { 256, 256 }, {5}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/napalm_flame.png"), { 256, 256 }, {5}, 3, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/cutter.png"), { 256, 256 }, {0}, 0, 0, WHITE },
 
 		//MapChip

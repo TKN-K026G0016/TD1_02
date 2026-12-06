@@ -660,6 +660,7 @@ void ExplosionBullet::Update(void) {
 		pos_.y += (diff.y / disTotal) * dataExplosionBullet.moveSpeed;
 	}
 
+	UpdateAnimation(texture_);
 }
 
 void ExplosionBullet::Draw(void) {
@@ -748,12 +749,13 @@ void NapalmBullet::Move(void) {
 	}
 
 	CreateEnemyAfterimage(pos_, texture_, dataNapalmBullet.size, shootTheta_, false);
+	UpdateAnimation(texture_);
 }
 
 void NapalmBullet::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, dataNapalmBullet.size, shootTheta_, false);
 
-	DrawHitCircle(pos_, dataNapalmBullet.hitRadius, RED, true);
+	//DrawHitCircle(pos_, dataNapalmBullet.hitRadius, RED, true);
 }
 
 #pragma endregion
@@ -842,6 +844,8 @@ void NapalmFlame::Update(void) {
 
 void NapalmFlame::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, size_, 0.0f, false);
+
+	UpdateAnimation(texture_);
 
 	DrawHitCircle(pos_, hitRadius_, RED, true);
 }
