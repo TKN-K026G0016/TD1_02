@@ -1101,10 +1101,11 @@ void Stage4::Update() {
 			case 2: // 反射カッター：斜めに2発、残り2部位以下なら3発。
 				if (s.age == s.warning || s.age == s.warning + 35 || (remaining() <= 2 && s.age == s.warning + 70)) {
 					const Vector2 origin = emitter(2);
-					const Vector2 d = sub(s.locked, origin);
-					const float v = tuning.cutterSpeed * 0.70710678f;
-					const float vy = d.y < 0 ? -v : v;
-					spawn(origin, { d.x < 0 ? -v : v,s.age == s.warning + 35 ? -vy : vy }, true);
+
+					//斜め4方向に発射
+					float dirX = (GetRand(0, 1) == 0) ? -1.0f : 1.0f;
+					float dirY = (GetRand(0, 1) == 0) ? -1.0f : 1.0f;
+					ShootBounceCutterForm4(origin, { dirX, dirY });
 				}
 				if (s.age > s.warning + 80) endAttack();
 				break;
@@ -1773,4 +1774,8 @@ bool TryDamagePlayerStage4(Vector2 attackPos, float attackRadius, int damageAmou
 	}
 
 	return false;
+}
+
+Vector2 GetArenaSizeStage4(void) {
+	return { W, H };
 }

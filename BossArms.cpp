@@ -16,6 +16,7 @@
 #include <vector>
 
 Vector2 GetPlayerPosStage4(void);
+Vector2 GetArenaSizeStage4(void);
 bool TryDamagePlayerStage4(Vector2 attackPos, float attackRadius, int damageAmount);
 
 #pragma region データ: BounceCutter
@@ -174,7 +175,7 @@ private:
 	Vector2 pos_ = {};
 	float shootTheta_ = 0.0f;
 	
-	Timer createFlameTimer_{ 30 };
+	Timer createFlameTimer_{ 40 };
 
 	Texture texture_ = {};
 
@@ -195,13 +196,13 @@ static std::vector<NapalmBullet> napalmBullets;
 #pragma region データ: NapalmFlame
 
 struct DataNapalmFlame {
-	Vector2 sizeMax = { 200, 200 };
+	Vector2 sizeMax = { 180, 180 };
 	Vector2 sizeMin = { 0, 0 };
 
 	float easingSpeed = 0.08f;
 	EasingMode easingMode = EasingMode::EaseIn;
 
-	float hitRadiusMax = 90.0f;
+	float hitRadiusMax = 60.0f;
 	float hitRadiusMin = 0.0f;
 	int damage = 5;
 
@@ -238,6 +239,67 @@ static std::vector<NapalmFlame> napalmFlames;
 
 #pragma endregion
 
+#pragma region データ: BounceCutterForm4
+
+struct DataBounceCutterForm4 {
+	float hitRadius = 60;
+
+	Vector2 size = { 128, 128 };
+
+	int damage = 10;
+
+	float moveSpeed = 13.0f;
+	float rotateSpeed = ToFloat(M_PI) / 30.0f;
+
+	//バウンド関係
+	Vector2 bouncePos[2] = { {0 + hitRadius, 0 + hitRadius}, {} };
+	int bounceMax = 6;
+
+	//バウンド時の画面振動
+	float shakeCameraPow = 10.0f;
+	int shakeCameraTime = 10;
+	float shakeGamepadPow = 0.3f;
+
+
+	Texture texture = {};
+};
+static DataBounceCutterForm4 dataBounceCutterForm4;
+
+class BounceCutterForm4 {
+public:
+	BounceCutterForm4(Vector2 pos, Vector2 moveVec);
+
+	void Update(void);
+	void Draw(void);
+
+	void Move(void);
+	void BreakItSelf(void);
+
+	bool GetIsShoot(void) const;
+	Vector2 GetPos(void) const { return pos_; }
+
+private:
+	bool isShoot_ = true;
+
+	Vector2 pos_ = {};
+
+
+	//移動関係
+	Vector2 moveVec_ = {};
+	//回転関係
+	float rotateTheta_ = 0.0f;
+
+	int bounceCount_ = 0;
+
+	Timer breakTimer_{ 20 };
+
+	//テクスチャ
+	Texture texture_ = {};
+};
+static std::vector<BounceCutterForm4> bounceCutterForm4s;
+
+#pragma endregion
+
 #pragma region 宣言: 関数
 
 static void InitBounceCutter(void);
@@ -256,6 +318,10 @@ static void InitNapalmFlame(void);
 static void UpdateNapalmFlame(void);
 static void DrawNapalmFlame(void);
 
+static void InitBounceCutterForm4(void);
+static void UpdateBounceCutterForm4(void);
+static void DrawBounceCutterForm4(void);
+
 #pragma endregion
 
 void InitBossArms(void) {
@@ -265,6 +331,7 @@ void InitBossArms(void) {
 
 	InitNapalmFlame();
 	InitNapalmBullet();
+	InitBounceCutterForm4();
 }
 
 void UpdateBossArms(void) {
@@ -274,6 +341,8 @@ void UpdateBossArms(void) {
 
 	UpdateNapalmFlame();
 	UpdateNapalmBullet();
+
+	UpdateBounceCutterForm4();
 }
 
 void DrawBossArms(void) {
@@ -281,6 +350,8 @@ void DrawBossArms(void) {
 	DrawNapalmBullet();
 
 	DrawBounceCutter();
+	DrawBounceCutterForm4();
+
 	DrawExplosionBullet();
 	explosionBulletSight.Draw();
 }
@@ -446,7 +517,7 @@ void BounceCutter::BreakItSelf(void) {
 void BounceCutter::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, size_, rotateTheta_, false);
 
-	DrawHitCircle(pos_, dataBounceCutter.hitRadius, RED, true);
+	//DrawHitCircle(pos_, dataBounceCutter.hitRadius, RED, true);
 }
 
 bool BounceCutter::GetIsShoot(void) const {
@@ -668,7 +739,7 @@ void NapalmBullet::Move(void) {
 
 
 	//画面外に出たら削除する
-	const Vector2 arenaSize = ExactPlayerBattle::GetArenaSize();
+	const Vector2 arenaSize = GetArenaSizeStage4();
 	float margin = dataNapalmBullet.size.x * dataNapalmBullet.breakMargin;
 
 	if (pos_.x < -margin || pos_.x > arenaSize.x + margin
@@ -681,6 +752,8 @@ void NapalmBullet::Move(void) {
 
 void NapalmBullet::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, dataNapalmBullet.size, shootTheta_, false);
+
+	DrawHitCircle(pos_, dataNapalmBullet.hitRadius, RED, true);
 }
 
 #pragma endregion
@@ -769,6 +842,165 @@ void NapalmFlame::Update(void) {
 
 void NapalmFlame::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, size_, 0.0f, false);
+
+	DrawHitCircle(pos_, hitRadius_, RED, true);
 }
+
+#pragma endregion
+
+#pragma region 関数: BounceCutter
+
+static void InitBounceCutterForm4(void) {
+	dataBounceCutterForm4.texture = GetTexture(TextureType::BossForm4Cutter);
+
+	Vector2 arenaSize = GetArenaSizeStage4();
+	dataBounceCutterForm4.bouncePos[1] = { arenaSize.x - dataBounceCutterForm4.size.x / 2, arenaSize.y - dataBounceCutterForm4.size.y / 2 };
+
+	bounceCutterForm4s.clear();
+}
+
+static void UpdateBounceCutterForm4(void) {
+	for (std::size_t i = 0; i < bounceCutterForm4s.size();) {
+		bounceCutterForm4s[i].Update();
+
+		if (!bounceCutterForm4s[i].GetIsShoot()) {
+			bounceCutterForm4s.erase(bounceCutterForm4s.begin() + i);
+
+			continue;
+		}
+
+		i++;
+	}
+}
+
+static void DrawBounceCutterForm4(void) {
+	for (std::size_t i = 0; i < bounceCutterForm4s.size();) {
+		bounceCutterForm4s[i].Draw();
+
+		i++;
+	}
+}
+
+/// <summary>
+/// 反射カッターの射撃処理
+/// </summary>
+/// <param name="pos">射撃座標</param>
+/// <param name="velocity">射撃方向</param>
+void ShootBounceCutterForm4(Vector2 pos, Vector2 velocity) {
+	bounceCutterForm4s.push_back(BounceCutterForm4(pos, velocity));
+}
+
+BounceCutterForm4::BounceCutterForm4(Vector2 pos, Vector2 velocity) {
+	pos_ = pos;
+	moveVec_ = velocity;
+
+	texture_ = dataBounceCutterForm4.texture;
+}
+
+void BounceCutterForm4::Update(void) {
+	Move();
+	BreakItSelf();
+}
+
+void BounceCutterForm4::Move(void) {
+	//移動処理
+
+	Vector2 vec = moveVec_;
+	float vecLength = sqrtf(vec.x * vec.x + vec.y * vec.y);
+	if (vecLength != 0.0f) {
+		vec.x /= vecLength;
+		vec.y /= vecLength;
+	}
+
+	pos_.x += vec.x * dataBounceCutterForm4.moveSpeed;
+	pos_.y += vec.y * dataBounceCutterForm4.moveSpeed;
+
+	//反射処理
+	if (bounceCount_ < dataBounceCutterForm4.bounceMax) {
+
+		bool bounced = false;
+
+		if (pos_.x < dataBounceCutterForm4.bouncePos[0].x) {
+			pos_.x = dataBounceCutterForm4.bouncePos[0].x;
+			moveVec_.x *= -1;
+
+			bounced = true;
+		}
+		if (pos_.x > dataBounceCutterForm4.bouncePos[1].x) {
+			pos_.x = dataBounceCutterForm4.bouncePos[1].x;
+			moveVec_.x *= -1;
+
+			bounced = true;
+		}
+		if (pos_.y < dataBounceCutterForm4.bouncePos[0].y) {
+			pos_.y = dataBounceCutterForm4.bouncePos[0].y;
+			moveVec_.y *= -1;
+
+			bounced = true;
+		}
+		if (pos_.y > dataBounceCutterForm4.bouncePos[1].y) {
+			pos_.y = dataBounceCutterForm4.bouncePos[1].y;
+			moveVec_.y *= -1;
+
+			bounced = true;
+		}
+
+		if (bounced) {
+			bounceCount_++;
+
+			//衝突SE
+			PlaySe(SeType::ReflectGyro);
+
+			ShakeCamera(dataBounceCutterForm4.shakeCameraPow, dataBounceCutterForm4.shakeCameraTime);
+			StartVibration(dataBounceCutterForm4.shakeGamepadPow, dataBounceCutterForm4.shakeCameraTime);
+		}
+
+	}
+
+
+	//回転処理
+	rotateTheta_ += dataBounceCutterForm4.rotateSpeed;
+
+	//SE
+	if (!CheckIsPlayingSe(SeType::FlyCutter)) {
+		PlaySe(SeType::FlyCutter);
+	}
+
+	//残像
+	CreateEnemyAfterimage(pos_, texture_, dataBounceCutterForm4.size, rotateTheta_, false);
+
+#pragma region 当たり判定
+
+	TryDamagePlayerStage4(pos_, dataBounceCutterForm4.hitRadius, dataBounceCutterForm4.damage);
+
+#pragma endregion
+
+}
+
+void BounceCutterForm4::BreakItSelf(void) {
+	if (bounceCount_ < dataBounceCutterForm4.bounceMax) return;
+
+	//画面外に出ていたら
+	if ((pos_.x < dataBounceCutterForm4.bouncePos[0].x || pos_.x > dataBounceCutterForm4.bouncePos[1].x)
+		|| (pos_.y < dataBounceCutterForm4.bouncePos[0].y || pos_.y > dataBounceCutterForm4.bouncePos[1].y)) {
+
+		breakTimer_.CountUp();
+		if (breakTimer_.IsReady()) {
+			isShoot_ = false;
+		}
+	}
+
+}
+
+void BounceCutterForm4::Draw(void) {
+	DrawTextureAsObj(texture_, pos_, dataBounceCutterForm4.size, rotateTheta_, false);
+
+	//DrawHitCircle(pos_, dataBounceCutterForm4.hitRadius, RED, true);
+}
+
+bool BounceCutterForm4::GetIsShoot(void) const {
+	return isShoot_;
+}
+
 
 #pragma endregion

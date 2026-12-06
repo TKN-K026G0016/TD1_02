@@ -17,3 +17,5 @@ void ShootExplosionBullet(Vector2 shootPos);
 
 void CreateNapalmFlame(Vector2 pos);
 void ShootNapalmBullet(Vector2 shootPos, float shootTheta);
+
+void ShootBounceCutterForm4(Vector2 pos, Vector2 velocity);
