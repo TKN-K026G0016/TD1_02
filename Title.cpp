@@ -143,8 +143,8 @@ namespace {
 
 	struct Sprites {
 		bool loaded = false;
-		Spr bgTitle, bgNext, logo[5], armor, gp, bead, plate[2], getReady, hint;
-		Spr optBg, optDeco, optPanel, optTitle, optRow, optLabel[kOptRows], optTrack, optFill, optKnob, optOff, optOn, optDigits, optHint;   // オプション画面
+		Spr hintPad, bgTitle, bgNext, logo[5], armor, gp, bead, plate[2], getReady, hint;
+		Spr optBg, optDeco, optPanel, optTitle, optRow, optLabel[kOptRows], optHintPad, optTrack, optFill, optKnob, optOff, optOn, optDigits, optHint;   // オプション画面
 		int tentacleTex = -1;            // 本編の触手の画像
 	};
 	Sprites spr;
@@ -169,6 +169,7 @@ namespace {
 		for (int i = 0; i < 2; ++i) { spr.plate[i] = LoadSpr(kPlateFile[i], 420.0f, 92.0f); }
 		// オプション画面の画像(仮絵は resources/texture/title/opt_*.png)
 		spr.hint = LoadSpr("hint.png", 460.0f, 36.0f);
+		spr.hintPad = LoadSpr("hint_pad.png", 460.0f, 36.0f);   // コントローラー接続中のヒント
 		spr.optBg = LoadSpr("opt_bg.png", 1280.0f, 720.0f);
 		spr.optDeco = LoadSpr("opt_deco.png", 600.0f, 600.0f);
 		spr.optPanel = LoadSpr("opt_panel.png", 960.0f, 480.0f);
@@ -186,6 +187,7 @@ namespace {
 		spr.optOn = LoadSpr("opt_toggle_on.png", 140.0f, 56.0f);
 		spr.optDigits = LoadSpr("opt_digits.png", 280.0f, 40.0f);
 		spr.optHint = LoadSpr("opt_hint.png", 640.0f, 36.0f);
+		spr.optHintPad = LoadSpr("opt_hint_pad.png", 640.0f, 36.0f);   // コントローラー接続中のヒント
 		spr.tentacleTex = Novice::LoadTexture(kTentacleTex);
 	}
 
@@ -967,7 +969,7 @@ namespace {
 		}
 
 		if (active && optT >= kOptOpenGuard) {                                                           // 操作のヒント
-			DrawSpr(spr.optHint, 640.0f, 682.0f, 640.0f, 36.0f, 0.0f, Alpha(kWhite, 0.6f + 0.4f * std::sin(frame * 0.08f)));
+			DrawSpr(GetIsConnectGamePad() ? spr.optHintPad : spr.optHint, 640.0f, 682.0f, 640.0f, 36.0f, 0.0f, Alpha(kWhite, 0.6f + 0.4f * std::sin(frame * 0.08f)));
 		}
 	}
 
@@ -1029,7 +1031,7 @@ void DrawTitle(void) {
 			gpOnScreen = ToSheet(g.x, g.y);            // 紙と一緒に震えているGPの位置
 		}
 		if (phase == Phase::Menu && menuT >= kMenuReady) {          // 操作のヒント(ゆっくり点滅)
-			DrawSpr(spr.hint, 640.0f, 660.0f, 460.0f, 36.0f, 0.0f, Alpha(kWhite, 0.5f + 0.5f * std::sin(frame * 0.08f)));
+			DrawSpr(GetIsConnectGamePad() ? spr.hintPad : spr.hint, 640.0f, 660.0f, 460.0f, 36.0f, 0.0f, Alpha(kWhite, 0.5f + 0.5f * std::sin(frame * 0.08f)));
 		}
 	}
 

@@ -662,11 +662,13 @@ void Stage4::Init() {
 	}
 	for (int i = 0; i < 6; ++i) {
 		const Cutscene::LineMeta& meta = Cutscene::GetLineMeta(kEdKey[i]);
-		edW[i] = meta.w; edH[i] = meta.h;
+		edW[i] = meta.w; edH[i] = meta.h;   // 画像がない場合のフォールバック
+		const std::string path = std::string("./resources/texture/cutscene/line/") + kEdKey[i] + ".png";
 		if (edTex[i] < 0) {
-			const std::string path = std::string("./resources/texture/cutscene/line/") + kEdKey[i] + ".png";
 			edTex[i] = TextureLoad::Optional(path.c_str());
-			if (edTex[i] >= 0) Cutscene::GetPngSize(path.c_str(), edW[i], edH[i]);
+		}
+		if (edTex[i] >= 0) {
+			Cutscene::GetPngSize(path.c_str(), edW[i], edH[i]);   // ロード済みでも毎回実寸を取得(tsvの値で上書きされるのを防ぐ)
 		}
 	}
 

@@ -58,6 +58,10 @@ namespace Cutscene {
             float reveal = 0.0f;
         } b;
         constexpr int kOpenT = 8, kCloseT = 5;
+        // 「次へ」ボタンのスプライト(元画像は正方形 kNextButtonSrc px、表示サイズは kNextButtonDraw px)
+        const char kNextButtonPath[] = "./resources/texture/cutscene/button_a.png";
+        constexpr int kNextButtonSrc = 64;
+        constexpr int kNextButtonDraw = 28;
 
         struct BoxStyle { unsigned int border, fill; };
         BoxStyle StyleOf(Speaker s) {
@@ -273,8 +277,18 @@ namespace Cutscene {
         else {
             GameViewport::ScreenPrintf((int)l + 14, (int)t + 11, "[%s.png missing]", b.key.c_str());
         }
-        if (b.reveal >= (float)b.meta.w && (b.age / 20) % 2 == 0)   // 「次へ」の点滅
-            GameViewport::DrawTriangle((int)r - 24, (int)bt - 16, (int)r - 10, (int)bt - 16, (int)r - 17, (int)bt - 7, Col(st.border, 0xFF), kFillModeSolid);
+        if (b.reveal >= (float)b.meta.w && (b.age / 20) % 2 == 0) {   // 「次へ」の点滅
+            static int btnTex = -2;
+            if (btnTex == -2) btnTex = TextureLoad::Optional(kNextButtonPath);
+            if (btnTex >= 0) {
+                const int bx0 = (int)r - 10 - kNextButtonDraw, by0 = (int)bt - 6 - kNextButtonDraw;
+                GameViewport::DrawQuad(bx0, by0, bx0 + kNextButtonDraw, by0, bx0, by0 + kNextButtonDraw, bx0 + kNextButtonDraw, by0 + kNextButtonDraw,
+                    0, 0, kNextButtonSrc, kNextButtonSrc, btnTex, 0xFFFFFFFF);
+            }
+            else {
+                GameViewport::DrawTriangle((int)r - 24, (int)bt - 16, (int)r - 10, (int)bt - 16, (int)r - 17, (int)bt - 7, Col(st.border, 0xFF), kFillModeSolid);
+            }
+        }
     }
 
     //共通描画
