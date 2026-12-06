@@ -26,6 +26,7 @@
 #include "Play_Ui.h"
 #include "Cutscene.h"
 #include "TextureLoad.h"
+#include "Texture.h"
 
 #include <string>
 #include <filesystem>
@@ -37,444 +38,533 @@
 void SetCameraZoomOverride(float zoom);   // Camera.cpp: 演出でカメラを寄せる(0で解除)
 void SetLargeArenaCameraFree(bool enabled);   // Camera.cpp: trueでステージ外も映す(撃破後イベント)
 
+int GetOwnerParts(int target);
+
+#pragma region データ: テクスチャ
+
+static Texture boltTexture = {};
+static Texture boltMeterTexture = {};
+
+#pragma endregion
+
 // 第4形態の攻撃AI。プレイヤー・ネジ・カメラは共通処理。ワールドは右・上が正。
 namespace {
-    constexpr float W = 2500.0f, H = 1080.0f, Floor = 64.0f;
+	constexpr float W = 2500.0f, H = 1080.0f, Floor = 64.0f;
 
-    constexpr float AimSpeed = 0.045f;
-    constexpr int NapalmCount = 5, NapalmStep = 22;
-    constexpr int NapalmBlast = 18, NapalmEnd = 80;
-    constexpr float NapalmHalfWidth = 122.5f, FlameHeight = 80.0f;
-    constexpr int kBossMaxHp = 100;
-    constexpr Vector2 kInitialBody = { 1340.0f, Floor + 438.0f };
-    constexpr Vector2 kEyeOffset = { 204.0f, -104.0f };
-    constexpr float kPatrolLeft = 800.0f, kPatrolRight = 1840.0f;
-    constexpr int kPeelStaggerFrames = 24;
-    constexpr int kRushHitDamage = 4, kCoreDamagePerScore = 10;
-    constexpr std::array<Vector2, 4> defaultScrewOffsets = { {{227,251},{-344,-170},{535,-17},{-171,146}} };
-    constexpr std::array<Vector2, 4> emitterOffsets = { {{100,221},{-424,-149},{535,-17},{-172,375}} };
-    struct Tuning {
-        int restFrames = 65;
-        int playerMaxHp = 100;
-        float patrolSpeed = 3.2f;
-        float bulletSpeed = 19.0f;
-        float cutterSpeed = 13.0f;
-        int flameDamage = 5;
-        std::array<bool, 4> enabled = { { true, true, true, true } };
-        std::array<int, 4> warning = { { 75, 45, 45, 75 } };
-        std::array<int, 3> damage = { { 15, 8, 20 } };
+	constexpr float AimSpeed = 0.045f;
+	constexpr int NapalmCount = 5, NapalmStep = 22;
+	constexpr int NapalmBlast = 18, NapalmEnd = 80;
+	constexpr float NapalmHalfWidth = 122.5f, FlameHeight = 80.0f;
+	constexpr int kBossMaxHp = 100;
+	constexpr Vector2 kInitialBody = { 1340.0f, Floor + 438.0f };
+	constexpr Vector2 kEyeOffset = { 204.0f, -104.0f };
+	constexpr float kPatrolLeft = 800.0f, kPatrolRight = 1840.0f;
+	constexpr int kPeelStaggerFrames = 24;
+	constexpr int kRushHitDamage = 4, kCoreDamagePerScore = 10;
+	constexpr std::array<Vector2, 4> defaultScrewOffsets = { {{227,251},{-344,-170},{535,-17},{-171,146}} };
+	constexpr std::array<Vector2, 4> emitterOffsets = { {{100,221},{-424,-149},{535,-17},{-172,375}} };
+	struct Tuning {
+		int restFrames = 65;
+		int playerMaxHp = 100;
+		float patrolSpeed = 3.2f;
+		float bulletSpeed = 19.0f;
+		float cutterSpeed = 13.0f;
+		int flameDamage = 5;
+		std::array<bool, 4> enabled = { { true, true, true, true } };
+		std::array<int, 4> warning = { { 75, 45, 45, 75 } };
+		std::array<int, 3> damage = { { 15, 8, 20 } };
 
-        bool Valid() const {
-            return restFrames >= 0 && restFrames <= 300 && playerMaxHp >= 1 && playerMaxHp <= 1000 &&
-                std::isfinite(patrolSpeed) && patrolSpeed >= 0.0f && patrolSpeed <= 15.0f &&
-                std::isfinite(bulletSpeed) && bulletSpeed >= 1.0f && bulletSpeed <= 60.0f &&
-                std::isfinite(cutterSpeed) && cutterSpeed >= 1.0f && cutterSpeed <= 50.0f &&
-                flameDamage >= 0 && flameDamage <= 100 &&
-                std::all_of(warning.begin(), warning.end(), [](int value) { return value >= 1 && value <= 180; }) &&
-                std::all_of(damage.begin(), damage.end(), [](int value) { return value >= 0 && value <= 100; });
-        }
-    };
-    Tuning tuning;
-    Vector2 body = kInitialBody;
-    Vector2 eye = { kInitialBody.x, kInitialBody.y + 5.0f };
-    float patrolDirection = -1.0f;
-    std::array<Vector2, 4> partPos{};
-    constexpr std::array<Vector2, 8> gpPos = { {{150,400},{450,750},{800,500},{1050,980},{1450,980},{1850,1000},{2300,960},{2400,720}} };
-    // 撃破後イベント
-    constexpr float kOrbR = 55.0f;     // 黒丸の半径
-    constexpr float kBarH = 56.0f;     // 黒帯の高さ
-    constexpr float kOrbBlowSpin = 0.9f;                 // 黒丸の回転速度
-    constexpr unsigned int kKoBackColor = 0xD9561AFF;    // K.O.背景色
-    constexpr int kSpeedLineInFrames = 12;               // 集中線の表示時間
-    constexpr float kSpeedLineFromScale = 2.6f;          // 集中線の開始倍率
-    // 地面が画面上のscreenYに映るカメラ位置
-    inline float GroundCamY(float z, float screenY) { return Floor + (screenY - 360.0f) / z; }
-    constexpr unsigned int kRubbleColor[3] = { 0x59636EFF, 0x3B434CFF, 0x7A6A5AFF };
-    const char* const kEdKey[6] = { "ed_01", "ed_02", "ed_03", "ed_04", "ed_05", "ed_06" };
-    struct Debris { Vector2 p{}, v{}; float rot = 0.0f, vr = 0.0f, w = 0.0f, h = 0.0f; unsigned int color = 0; int shape = 0; bool on = false, landed = false; };
-    struct Shot { Vector2 p{}, v{}; int life = 0; bool cutter = false; int owner = -1; };
-    struct State {
-        Vector2 p = { 420,128 }, aim = { 420,128 }, locked = {};
-        std::array<int, 4> parts = { {1,1,1,1} }; std::array<bool, 8> gp = { {true,true,true,true,true,true,true,true} };
-        std::array<Shot, 96> shots{}; int bossHp = kBossMaxHp, frame = 0, attack = -1, age = 0, next = 0, removed = -1, repair = -1;
-        int rest = 90, repairWait = 0, repairAge = 0, warning = 0, stagger = 0;
-        bool rushing = false;
-        bool custom[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
-        int maxParts = 0;
-        bool cleared = false;
-        int clearWait = 0;
+		bool Valid() const {
+			return restFrames >= 0 && restFrames <= 300 && playerMaxHp >= 1 && playerMaxHp <= 1000 &&
+				std::isfinite(patrolSpeed) && patrolSpeed >= 0.0f && patrolSpeed <= 15.0f &&
+				std::isfinite(bulletSpeed) && bulletSpeed >= 1.0f && bulletSpeed <= 60.0f &&
+				std::isfinite(cutterSpeed) && cutterSpeed >= 1.0f && cutterSpeed <= 50.0f &&
+				flameDamage >= 0 && flameDamage <= 100 &&
+				std::all_of(warning.begin(), warning.end(), [](int value) { return value >= 1 && value <= 180; }) &&
+				std::all_of(damage.begin(), damage.end(), [](int value) { return value >= 0 && value <= 100; });
+		}
+	};
+	Tuning tuning;
+	Vector2 body = kInitialBody;
+	Vector2 eye = { kInitialBody.x, kInitialBody.y + 5.0f };
+	float patrolDirection = -1.0f;
+	std::array<Vector2, 4> partPos{};
+	constexpr std::array<Vector2, 8> gpPos = { {{150,400},{450,750},{800,500},{1050,980},{1450,980},{1850,1000},{2300,960},{2400,720}} };
+	// 撃破後イベント
+	constexpr float kOrbR = 55.0f;     // 黒丸の半径
+	constexpr float kBarH = 56.0f;     // 黒帯の高さ
+	constexpr float kOrbBlowSpin = 0.9f;                 // 黒丸の回転速度
+	constexpr unsigned int kKoBackColor = 0xD9561AFF;    // K.O.背景色
+	constexpr int kSpeedLineInFrames = 12;               // 集中線の表示時間
+	constexpr float kSpeedLineFromScale = 2.6f;          // 集中線の開始倍率
+	// 地面が画面上のscreenYに映るカメラ位置
+	inline float GroundCamY(float z, float screenY) { return Floor + (screenY - 360.0f) / z; }
+	constexpr unsigned int kRubbleColor[3] = { 0x59636EFF, 0x3B434CFF, 0x7A6A5AFF };
+	const char* const kEdKey[6] = { "ed_01", "ed_02", "ed_03", "ed_04", "ed_05", "ed_06" };
+	struct Debris { Vector2 p{}, v{}; float rot = 0.0f, vr = 0.0f, w = 0.0f, h = 0.0f; unsigned int color = 0; int shape = 0; bool on = false, landed = false; };
+	struct Shot { Vector2 p{}, v{}; int life = 0; bool cutter = false; int owner = -1; };
 
-        // 撃破後イベント
-        // end: 0=戦闘 1=崩壊 2=リザルト 3=会話 4=K.O. 5=撃墜 6=白フェード 7=エンディング
-        int end = 0, endT = 0, talk = 0, hitStop = 0, anim = 0, burstT = -1, orbHit = 0;
-        // orbMode: 0=機内 1=上昇 2=落下 3=着地 4=被弾 5=非表示 6=撃墜
-        int orbMode = 0;
-        Vector2 orbP = {}, orbV = {};
-        float orbRot = 0.0f, orbSide = 1.0f, orbLandX = 1000.0f, baseX = 1000.0f;
-        Vector2 playerP = {};            // 演出中の主人公(足元・ワールド座標)
-        float playerVy = 0.0f, playerPunch = 0.0f, dashFrom = 0.0f, dashTo = 0.0f;
-        float crumble = 0.0f, bars = 0.0f, white = 0.0f, flash = 0.0f, burstX = 640.0f, burstY = 360.0f;
-        int psx = 0, psy = 0, psw = 64, psh = 64;   // 主人公の絵の切り出し
-        float pds = 1.0f;                           // 主人公の絵の倍率
-        std::array<Debris, 64> debris{};
-        int debrisNext = 0;
-    };
-    State s;
-    PortalArena arena;
-    std::vector<BossPartsEditor::Part> defaultArt;
-    int orbTex = -1;
-    int orbFallTex = -1;              // 落ちてくる/目を回して座る黒丸(別スプライト)
-    int starTex = -1;                 // 目を回す時の頭上の星(スプライト)
-    int starW = 64, starH = 64;
-    // 撃破後イベントの演出スプライト(resources/texture/cutscene/fx/)
-    int fxKoTex = -1, fxExpTex = -1, fxRaysTex = -1, fxSpeedTex = -1, fxRingTex = -1, fxFlareTex = -1, fxGlowTex = -1, fxDebrisTex = -1, fxRingBlackTex = -1;
-    int koW = 900, koH = 380;
-    // 演出用の使い捨てスプライト: 0=爆発(8コマ) 1=衝撃リング 2=閃光(十字の星)
-    struct Fx { int kind = 0; Vector2 p{}; float scale = 1.0f; int t = 0, life = 1; bool on = false; };
-    std::array<Fx, 40> fx{};
-    int fxNext = 0;
-    void SpawnFx(int kind, Vector2 p, float scale, int life) {
-        Fx& f = fx[fxNext];
-        fxNext = (fxNext + 1) % static_cast<int>(fx.size());
-        f.kind = kind; f.p = p; f.scale = scale; f.t = 0; f.life = life; f.on = true;
-    }
-    int LoadFxTex(const char* name) {
-        return TextureLoad::Optional((std::string("./resources/texture/cutscene/fx/") + name).c_str());
-    }
-    int edTex[6] = { -1, -1, -1, -1, -1, -1 };
-    int edW[6] = {}, edH[6] = {};
-    bool endSkipPrev = false;
-constexpr int GripArmLink = 10;
-    constexpr int CoreGripIndex = 8 + BossBattleSettings::kArmorHooks + PortalArena::kExtraBossPoints - 1;
-    constexpr int partLink(int weapon) { return weapon == 3 ? GripArmLink : weapon + 1; }
-    Vector2 onBoss(Vector2 offset) { return { body.x + offset.x, body.y + offset.y }; }
-    Vector2 emitter(int weapon) { return onBoss(emitterOffsets[weapon]); }
-    Vector2 eyePosition() { return onBoss(kEyeOffset); }
 
-    void loadDefaultArt() {
-        if (defaultArt.empty()) {
-            struct Piece { const char* name; const char* file; float x, y; int link; float scale = 1.0f; };
-            const Piece pieces[] = {
-                { "排気管", "form4/boss_box5.png", 169,122,-1 },
-                { "GP引き抜き・巻き直しアーム", "form4/part_beam.png", -180,152,partLink(3) },
-                { "ナパーム砲", "form4/part_napalm.png", 202,220,partLink(0) },
-                { "上部フレーム", "form4/boss_box4.png", 127,71,-1 },
-                { "連射砲・上部", "form4/boss_box3.png", -271,36,partLink(1) },
-                { "カッター支持アーム", "form4/boss_cutter_arm.png", 485,-10,partLink(2) },
-                { "本体", "form4/boss_body.png", 0,-290,-1 },
-                { "左側フレーム", "form4/boss_box2.png", -154,-99,-1 },
-                { "右側フレーム", "form4/boss_box1.png", 216,-116,-1 },
-                { "左履帯", "form4/boss_caterpiller.png", -352,-356,-1 },
-                { "右履帯", "form4/boss_caterpiller.png", 351,-356,-1 },
-                { "連射砲・下部", "form4/part_cannon.png", -338,-218,partLink(1) },
-                { "反射カッター", "form2/arms/cutter2.png", 535,-17,partLink(2),1.65f },
-                { "目", "form4/boss_eye.png", 261,-83,-1 },
-            };
-            for (const Piece& piece : pieces) {
-                BossPartsEditor::Part part;
-                part.name = piece.name;
-                part.x = piece.x;
-                part.y = piece.y;
-                part.layer = static_cast<int>(defaultArt.size());
-                part.link = piece.link;
-                part.scale = piece.scale;
-                BossPartsEditor::SetImage(part, std::string("./resources/texture/boss/") + piece.file);
-                defaultArt.push_back(std::move(part));
-            }
-        }
 
-        auto& profile = BossPartsEditor::profiles[3];
-        if (profile.parts.empty()) {
-            profile.parts = defaultArt;
-            profile.enabled = true;
-        }
-    }
+	struct State {
+		Vector2 p = { 420,128 }, aim = { 420,128 }, locked = {};
 
-    bool linkedPartVisible(int link) {
-        if (link >= 100) {
-            const int id = link - 100;
-            return PeelEditor::CustomTarget(id) && s.custom[id - PeelEditor::kCustomFirst];
-        }
-        if (link >= 1 && link <= 3) return s.parts[link - 1] > 0;
-        if (link == GripArmLink) return s.parts[3] > 0;
-        return true;
-    }
+		//パーツごとの残りネジを設定
+		std::array<int, 4> parts = { {0,0,0,0} };
+		//ID1~4ネジ単体の生存フラグ
+		std::array<bool, 4> isBaseScrewAlive = { {false, false, false, false} };
 
-    float clamp(float x, float lo, float hi) { return (std::max)(lo, (std::min)(hi, x)); }
-    Vector2 sub(Vector2 a, Vector2 b) { return { a.x - b.x,a.y - b.y }; }
-    float len(Vector2 a) { return std::sqrt(a.x * a.x + a.y * a.y); }
-    Vector2 unit(Vector2 a) { float d = len(a);return d > 0.001f ? Vector2{ a.x / d,a.y / d } : Vector2{ 1,0 }; }
-    int sx(float x) { return PortalDraw::ToScreen({ x,0.0f }).x; }
-    int sy(float y) { return PortalDraw::ToScreen({ 0.0f,y }).y; }
-    int sc(float x) { return PortalDraw::Scale(x); }
-    void line(Vector2 a, Vector2 b, unsigned int c) { if (!RenderCamera::Visible())return; Novice::DrawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), c); }
-    void circle(Vector2 p, float r, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; Novice::DrawEllipse(sx(p.x), sy(p.y), sc(r), sc(r), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
-    void box(Vector2 p, float w, float h, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; Novice::DrawBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
-    bool damage(int n, Vector2 source) {
-        if (!GameHudEditor::UsesHp()) return false;
-        return arena.GetPlayer().TakeDamage(n, source);
-    }
-    void spawn(Vector2 p, Vector2 v, bool cutter) {
-        if (cutter) { p.x = clamp(p.x, 34, W - 34); p.y = clamp(p.y, Floor + 34, H - 34); }
-        for (auto& b : s.shots)if (!b.life) { b = { p,v,cutter ? 480 : 180,cutter,cutter ? 2 : 1 };return; }
-    }
-    float napalmX(int i) { return clamp(s.locked.x - 400, 125, 1375) + 250.0f * i; }
-    int remaining() { int n = 0;for (int hp : s.parts)if (hp > 0)++n;for (bool a : s.custom)if (a)++n;return n; }
-    bool canRemoveGrip() { return std::count(s.gp.begin(), s.gp.end(), true) > 3; }
-    bool usableAttack(int i) {
-        if (s.parts[i] <= 0) return false;
-        if (i != 3) return true;
-        if (!canRemoveGrip()) return false;
-        for (int id = 0; id < static_cast<int>(gpPos.size()); ++id)
-            if (arena.IsForm4GripAvailable(id)) return true;
-        return false;
-    }
-    void endAttack() { s.attack = -1; s.age = 0; s.removed = -1; s.rest = tuning.restFrames; }
-    void updatePatrol() {
-        if (s.stagger > 0) { --s.stagger; return; }
-        if (remaining() == 0 || tuning.patrolSpeed <= 0.0f) return;
-        const float speed = tuning.patrolSpeed * (s.attack >= 0 ? 0.65f : 1.0f);
-        const float next = body.x + speed * patrolDirection;
-        const float previousX = body.x;
-        body.x = clamp(next, kPatrolLeft, kPatrolRight);
-        if (next <= kPatrolLeft || next >= kPatrolRight) patrolDirection = -patrolDirection;
-        const float deltaX = body.x - previousX;
-        eye.x += deltaX;
-        for (Vector2& part : partPos) part.x += deltaX;
-    }
-    void stopPart(int i) {
-        if (s.attack == i) endAttack();
-        for (auto& b : s.shots) if (b.owner == i) b.life = 0;
-        if (i == 3 || s.repair == i + 1) { s.repair = -1; s.repairAge = 0; }
-    }
-    // 前フレームからの移動線分も調べ、高速弾がプレイヤーをすり抜けないようにする。
-    bool hitSegment(Vector2 a, Vector2 b, float radius) {
-        const Vector2 d = sub(b, a);
-        for (Vector2 center : arena.GetPlayer().DamageCenters()) {
-            const Vector2 toward = sub(center, a);
-            const float t = clamp((toward.x * d.x + toward.y * d.y) / (d.x * d.x + d.y * d.y + 0.0001f), 0, 1);
-            if (len(sub(center, { a.x + d.x * t, a.y + d.y * t })) <= radius + PortalPlayer::DamageRadius()) return true;
-        }
-        return false;
-    }
-    void updateShots() {
-        for (auto& b : s.shots) {
-            if (b.life <= 0) continue;
-            --b.life;
-            const Vector2 previous = b.p;
-            b.p.x += b.v.x; b.p.y += b.v.y;
-            if (b.cutter) {
-                // 余った移動距離まで反射し、壁際で止まらないようにする。
-                constexpr float r = 34;
-                if (b.p.x < r) { b.p.x = 2 * r - b.p.x; b.v.x = -b.v.x; }
-                else if (b.p.x > W - r) { b.p.x = 2 * (W - r) - b.p.x; b.v.x = -b.v.x; }
-                if (b.p.y < Floor + r) { b.p.y = 2 * (Floor + r) - b.p.y; b.v.y = -b.v.y; }
-                else if (b.p.y > H - r) { b.p.y = 2 * (H - r) - b.p.y; b.v.y = -b.v.y; }
-            }
-            if (b.life && GameHudEditor::UsesHp() && arena.GetPlayer().CanTakeDamage() &&
-                hitSegment(previous, b.p, b.cutter ? 34.0f : 10.0f) &&
-                damage(tuning.damage[b.cutter ? 2 : 1], b.p) && !b.cutter) b.life = 0;
-            if (!b.cutter && (b.p.x < 0 || b.p.x > W || b.p.y < Floor || b.p.y > H)) b.life = 0;
-        }
-    }
-    void updateRepair() {
-        if (s.repairWait > 0) --s.repairWait;
-        const auto& cfg = BossCombatEditor::values;
-        if (!cfg.repairEnabled || s.parts[3] <= 0) { s.repair = -1; return; }
-        if (s.attack >= 0) return;
-        if (s.repair < 0 && s.repairWait == 0) {
-            float best = 0.0f;
-            for (int id = 1; id < PeelEditor::kTargetCount; ++id) {
-                if (id == 9 || !arena.ScrewExists(id) || (id > 4 && !PeelEditor::CustomTarget(id))) continue;
-                const float loosen = arena.GetPartLoosen(id);
-                if (loosen >= cfg.repairThreshold && loosen > best) { best = loosen; s.repair = id; }
-            }
-            if (s.repair >= 0) s.repairAge = 0;
-        }
-        if (s.repair >= 0) {
-            // 最初の30Fは予兆。巻き直し中は別の攻撃を開始しない。
-            ++s.repairAge;
-            if (s.repairAge > 30) arena.TightenScrew(s.repair, cfg.repairPerFrame);
-            if (!arena.ScrewExists(s.repair) || arena.GetPartLoosen(s.repair) <= 0.0f ||
-                s.repairAge >= 30 + cfg.repairDuration) {
-                s.repair = -1; s.repairAge = 0; s.repairWait = cfg.repairCooldown;
-            }
-        }
-    }
-    void hitCoreInRush() {
-        if (s.bossHp <= 0) return;
-        const Vector2 target = eyePosition();
-        const int damageBefore = kBossMaxHp - s.bossHp;
-        s.bossHp = (std::max)(0, s.bossHp - kRushHitDamage);
-        const int damageAfter = kBossMaxHp - s.bossHp;
-        if (damageAfter / kCoreDamagePerScore > damageBefore / kCoreDamagePerScore)
-            ScoreSystem::AddRush(ScoreSystem::kCoreHit, target.x, target.y + 90.0f);   // ラッシュ中は表示をまとめる
-        const Vector2 impact = { target.x + static_cast<float>(GetRand(-27, 27)),
-            target.y + static_cast<float>(GetRand(-27, 27)) };
-        CreateFinishRushHitEffect(impact, TypeDrawEffect::Obj);
-        ScoreSystem::AddRush(ScoreSystem::kRushHit, target.x, target.y + 90.0f);   // 1発ごとに加点
-        PlaySe(SeType::HitFinishRush);
-        ShakeCamera(s.bossHp > 0 ? 5.0f : 12.0f, s.bossHp > 0 ? 7 : 18);
-    }
-    void startCoreRush(Vector2 target) {
-        s.rushing = true;
-        ExactPlayerBattle::SetFinishRushTarget(target);
-        ExactPlayerBattle::SetFinishRushHitCallback(hitCoreInRush);
-        ExactPlayerBattle::SetIsFinishRush(true);
-        SetBossMashCamera(true, target.x, target.y);
-        TriggerFinishRushScreenEffect(true);
-    }
-    void stopCoreRush() {
-        s.rushing = false;
-        ExactPlayerBattle::SetIsFinishRush(false);
-        ExactPlayerBattle::SetFinishRushHitCallback(nullptr);
-        ExactPlayerBattle::RequestReleaseAllGrips();
-        TriggerFinishRushScreenEffect(false);
-        SetBossMashCamera(false, 640.0f, 360.0f);
-    }
+		std::array<bool, 8> gp = { {true,true,true,true,true,true,true,true} };
+
+		std::array<Shot, 96> shots{}; int bossHp = kBossMaxHp, frame = 0, attack = -1, age = 0, next = 0, removed = -1, repair = -1;
+		int rest = 90, repairWait = 0, repairAge = 0, warning = 0, stagger = 0;
+		bool rushing = false;
+		bool custom[PeelEditor::kTargetCount - PeelEditor::kCustomFirst]{};
+		int maxParts = 0;
+		bool cleared = false;
+		int clearWait = 0;
+
+		// 撃破後イベント
+		// end: 0=戦闘 1=崩壊 2=リザルト 3=会話 4=K.O. 5=撃墜 6=白フェード 7=エンディング
+		int end = 0, endT = 0, talk = 0, hitStop = 0, anim = 0, burstT = -1, orbHit = 0;
+		// orbMode: 0=機内 1=上昇 2=落下 3=着地 4=被弾 5=非表示 6=撃墜
+		int orbMode = 0;
+		Vector2 orbP = {}, orbV = {};
+		float orbRot = 0.0f, orbSide = 1.0f, orbLandX = 1000.0f, baseX = 1000.0f;
+		Vector2 playerP = {};            // 演出中の主人公(足元・ワールド座標)
+		float playerVy = 0.0f, playerPunch = 0.0f, dashFrom = 0.0f, dashTo = 0.0f;
+		float crumble = 0.0f, bars = 0.0f, white = 0.0f, flash = 0.0f, burstX = 640.0f, burstY = 360.0f;
+		int psx = 0, psy = 0, psw = 64, psh = 64;   // 主人公の絵の切り出し
+		float pds = 1.0f;                           // 主人公の絵の倍率
+		std::array<Debris, 64> debris{};
+		int debrisNext = 0;
+	};
+	State s;
+	PortalArena arena;
+	std::vector<BossPartsEditor::Part> defaultArt;
+	int orbTex = -1;
+	int orbFallTex = -1;              // 落ちてくる/目を回して座る黒丸(別スプライト)
+	int starTex = -1;                 // 目を回す時の頭上の星(スプライト)
+	int starW = 64, starH = 64;
+	// 撃破後イベントの演出スプライト(resources/texture/cutscene/fx/)
+	int fxKoTex = -1, fxExpTex = -1, fxRaysTex = -1, fxSpeedTex = -1, fxRingTex = -1, fxFlareTex = -1, fxGlowTex = -1, fxDebrisTex = -1, fxRingBlackTex = -1;
+	int koW = 900, koH = 380;
+	// 演出用の使い捨てスプライト: 0=爆発(8コマ) 1=衝撃リング 2=閃光(十字の星)
+	struct Fx { int kind = 0; Vector2 p{}; float scale = 1.0f; int t = 0, life = 1; bool on = false; };
+	std::array<Fx, 40> fx{};
+	int fxNext = 0;
+	void SpawnFx(int kind, Vector2 p, float scale, int life) {
+		Fx& f = fx[fxNext];
+		fxNext = (fxNext + 1) % static_cast<int>(fx.size());
+		f.kind = kind; f.p = p; f.scale = scale; f.t = 0; f.life = life; f.on = true;
+	}
+	int LoadFxTex(const char* name) {
+		return TextureLoad::Optional((std::string("./resources/texture/cutscene/fx/") + name).c_str());
+	}
+	int edTex[6] = { -1, -1, -1, -1, -1, -1 };
+	int edW[6] = {}, edH[6] = {};
+	bool endSkipPrev = false;
+	constexpr int GripArmLink = 10;
+	constexpr int CoreGripIndex = 8 + BossBattleSettings::kArmorHooks + PortalArena::kExtraBossPoints - 1;
+	constexpr int partLink(int weapon) { return weapon == 3 ? GripArmLink : weapon + 1; }
+	Vector2 onBoss(Vector2 offset) { return { body.x + offset.x, body.y + offset.y }; }
+	Vector2 emitter(int weapon) { return onBoss(emitterOffsets[weapon]); }
+	Vector2 eyePosition() { return onBoss(kEyeOffset); }
+
+	void loadDefaultArt() {
+		if (defaultArt.empty()) {
+			struct Piece { const char* name; const char* file; float x, y; int link; float scale = 1.0f; };
+			const Piece pieces[] = {
+				{ "排気管", "form4/boss_box5.png", 169,122,-1 },
+				{ "GP引き抜き・巻き直しアーム", "form4/part_beam.png", -180,152,partLink(3) },
+				{ "ナパーム砲", "form4/part_napalm.png", 202,220,partLink(0) },
+				{ "上部フレーム", "form4/boss_box4.png", 127,71,-1 },
+				{ "連射砲・上部", "form4/boss_box3.png", -271,36,partLink(1) },
+				{ "カッター支持アーム", "form4/boss_cutter_arm.png", 485,-10,partLink(2) },
+				{ "本体", "form4/boss_body.png", 0,-290,-1 },
+				{ "左側フレーム", "form4/boss_box2.png", -154,-99,-1 },
+				{ "右側フレーム", "form4/boss_box1.png", 216,-116,-1 },
+				{ "左履帯", "form4/boss_caterpiller.png", -352,-356,-1 },
+				{ "右履帯", "form4/boss_caterpiller.png", 351,-356,-1 },
+				{ "連射砲・下部", "form4/part_cannon.png", -338,-218,partLink(1) },
+				{ "反射カッター", "form2/arms/cutter2.png", 535,-17,partLink(2),1.65f },
+				{ "目", "form4/boss_eye.png", 261,-83,-1 },
+			};
+			for (const Piece& piece : pieces) {
+				BossPartsEditor::Part part;
+				part.name = piece.name;
+				part.x = piece.x;
+				part.y = piece.y;
+				part.layer = static_cast<int>(defaultArt.size());
+				part.link = piece.link;
+				part.scale = piece.scale;
+				BossPartsEditor::SetImage(part, std::string("./resources/texture/boss/") + piece.file);
+				defaultArt.push_back(std::move(part));
+			}
+		}
+
+		auto& profile = BossPartsEditor::profiles[3];
+		if (profile.parts.empty()) {
+			profile.parts = defaultArt;
+			profile.enabled = true;
+		}
+	}
+
+	bool linkedPartVisible(int link) {
+		if (link >= 100) {
+			const int id = link - 100;
+			return PeelEditor::CustomTarget(id) && s.custom[id - PeelEditor::kCustomFirst];
+		}
+		if (link >= 1 && link <= 3) return s.parts[link - 1] > 0;
+		if (link == GripArmLink) return s.parts[3] > 0;
+		return true;
+	}
+
+	float clamp(float x, float lo, float hi) { return (std::max)(lo, (std::min)(hi, x)); }
+	Vector2 sub(Vector2 a, Vector2 b) { return { a.x - b.x,a.y - b.y }; }
+	float len(Vector2 a) { return std::sqrt(a.x * a.x + a.y * a.y); }
+	Vector2 unit(Vector2 a) { float d = len(a);return d > 0.001f ? Vector2{ a.x / d,a.y / d } : Vector2{ 1,0 }; }
+	int sx(float x) { return PortalDraw::ToScreen({ x,0.0f }).x; }
+	int sy(float y) { return PortalDraw::ToScreen({ 0.0f,y }).y; }
+	int sc(float x) { return PortalDraw::Scale(x); }
+	void line(Vector2 a, Vector2 b, unsigned int c) { if (!RenderCamera::Visible())return; Novice::DrawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), c); }
+	void circle(Vector2 p, float r, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; Novice::DrawEllipse(sx(p.x), sy(p.y), sc(r), sc(r), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
+	void box(Vector2 p, float w, float h, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; Novice::DrawBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
+	bool damage(int n, Vector2 source) {
+		if (!GameHudEditor::UsesHp()) return false;
+		return arena.GetPlayer().TakeDamage(n, source);
+	}
+	void spawn(Vector2 p, Vector2 v, bool cutter) {
+		if (cutter) { p.x = clamp(p.x, 34, W - 34); p.y = clamp(p.y, Floor + 34, H - 34); }
+		for (auto& b : s.shots)if (!b.life) { b = { p,v,cutter ? 480 : 180,cutter,cutter ? 2 : 1 };return; }
+	}
+	float napalmX(int i) { return clamp(s.locked.x - 400, 125, 1375) + 250.0f * i; }
+	int remaining() {
+		int n = 0;
+		for (int hp : s.parts) if (hp > 0) ++n;
+		for (int i = 0; i < static_cast<int>(std::size(s.custom)); ++i) {
+			if (s.custom[i] && GetOwnerParts(PeelEditor::kCustomFirst + i) < 0) ++n; // 独立したカスタムネジのみ加算
+		}
+		return n;
+	}
+	bool canRemoveGrip() { return std::count(s.gp.begin(), s.gp.end(), true) > 3; }
+	bool usableAttack(int i) {
+		if (s.parts[i] <= 0) return false;
+		if (i != 3) return true;
+		if (!canRemoveGrip()) return false;
+		for (int id = 0; id < static_cast<int>(gpPos.size()); ++id)
+			if (arena.IsForm4GripAvailable(id)) return true;
+		return false;
+	}
+	void endAttack() { s.attack = -1; s.age = 0; s.removed = -1; s.rest = tuning.restFrames; }
+	void updatePatrol() {
+		if (s.stagger > 0) { --s.stagger; return; }
+		if (remaining() == 0 || tuning.patrolSpeed <= 0.0f) return;
+		const float speed = tuning.patrolSpeed * (s.attack >= 0 ? 0.65f : 1.0f);
+		const float next = body.x + speed * patrolDirection;
+		const float previousX = body.x;
+		body.x = clamp(next, kPatrolLeft, kPatrolRight);
+		if (next <= kPatrolLeft || next >= kPatrolRight) patrolDirection = -patrolDirection;
+		const float deltaX = body.x - previousX;
+		eye.x += deltaX;
+		for (Vector2& part : partPos) part.x += deltaX;
+	}
+	void stopPart(int i) {
+		if (s.attack == i) endAttack();
+		for (auto& b : s.shots) if (b.owner == i) b.life = 0;
+		if (i == 3 || s.repair == i + 1) { s.repair = -1; s.repairAge = 0; }
+	}
+	// 前フレームからの移動線分も調べ、高速弾がプレイヤーをすり抜けないようにする。
+	bool hitSegment(Vector2 a, Vector2 b, float radius) {
+		const Vector2 d = sub(b, a);
+		for (Vector2 center : arena.GetPlayer().DamageCenters()) {
+			const Vector2 toward = sub(center, a);
+			const float t = clamp((toward.x * d.x + toward.y * d.y) / (d.x * d.x + d.y * d.y + 0.0001f), 0, 1);
+			if (len(sub(center, { a.x + d.x * t, a.y + d.y * t })) <= radius + PortalPlayer::DamageRadius()) return true;
+		}
+		return false;
+	}
+	void updateShots() {
+		for (auto& b : s.shots) {
+			if (b.life <= 0) continue;
+			--b.life;
+			const Vector2 previous = b.p;
+			b.p.x += b.v.x; b.p.y += b.v.y;
+			if (b.cutter) {
+				// 余った移動距離まで反射し、壁際で止まらないようにする。
+				constexpr float r = 34;
+				if (b.p.x < r) { b.p.x = 2 * r - b.p.x; b.v.x = -b.v.x; } else if (b.p.x > W - r) { b.p.x = 2 * (W - r) - b.p.x; b.v.x = -b.v.x; }
+				if (b.p.y < Floor + r) { b.p.y = 2 * (Floor + r) - b.p.y; b.v.y = -b.v.y; } else if (b.p.y > H - r) { b.p.y = 2 * (H - r) - b.p.y; b.v.y = -b.v.y; }
+			}
+			if (b.life && GameHudEditor::UsesHp() && arena.GetPlayer().CanTakeDamage() &&
+				hitSegment(previous, b.p, b.cutter ? 34.0f : 10.0f) &&
+				damage(tuning.damage[b.cutter ? 2 : 1], b.p) && !b.cutter) b.life = 0;
+			if (!b.cutter && (b.p.x < 0 || b.p.x > W || b.p.y < Floor || b.p.y > H)) b.life = 0;
+		}
+	}
+	void updateRepair() {
+		if (s.repairWait > 0) --s.repairWait;
+		const auto& cfg = BossCombatEditor::values;
+		if (!cfg.repairEnabled || s.parts[3] <= 0) { s.repair = -1; return; }
+		if (s.attack >= 0) return;
+		if (s.repair < 0 && s.repairWait == 0) {
+			float best = 0.0f;
+			for (int id = 1; id < PeelEditor::kTargetCount; ++id) {
+				if (id == 9 || !arena.ScrewExists(id) || (id > 4 && !PeelEditor::CustomTarget(id))) continue;
+				const float loosen = arena.GetPartLoosen(id);
+				if (loosen >= cfg.repairThreshold && loosen > best) { best = loosen; s.repair = id; }
+			}
+			if (s.repair >= 0) s.repairAge = 0;
+		}
+		if (s.repair >= 0) {
+			// 最初の30Fは予兆。巻き直し中は別の攻撃を開始しない。
+			++s.repairAge;
+			if (s.repairAge > 30) arena.TightenScrew(s.repair, cfg.repairPerFrame);
+			if (!arena.ScrewExists(s.repair) || arena.GetPartLoosen(s.repair) <= 0.0f ||
+				s.repairAge >= 30 + cfg.repairDuration) {
+				s.repair = -1; s.repairAge = 0; s.repairWait = cfg.repairCooldown;
+			}
+		}
+	}
+	void hitCoreInRush() {
+		if (s.bossHp <= 0) return;
+		const Vector2 target = eyePosition();
+		const int damageBefore = kBossMaxHp - s.bossHp;
+		s.bossHp = (std::max)(0, s.bossHp - kRushHitDamage);
+		const int damageAfter = kBossMaxHp - s.bossHp;
+		if (damageAfter / kCoreDamagePerScore > damageBefore / kCoreDamagePerScore)
+			ScoreSystem::AddRush(ScoreSystem::kCoreHit, target.x, target.y + 90.0f);   // ラッシュ中は表示をまとめる
+		const Vector2 impact = { target.x + static_cast<float>(GetRand(-27, 27)),
+			target.y + static_cast<float>(GetRand(-27, 27)) };
+		CreateFinishRushHitEffect(impact, TypeDrawEffect::Obj);
+		ScoreSystem::AddRush(ScoreSystem::kRushHit, target.x, target.y + 90.0f);   // 1発ごとに加点
+		PlaySe(SeType::HitFinishRush);
+		ShakeCamera(s.bossHp > 0 ? 5.0f : 12.0f, s.bossHp > 0 ? 7 : 18);
+	}
+	void startCoreRush(Vector2 target) {
+		s.rushing = true;
+		ExactPlayerBattle::SetFinishRushTarget(target);
+		ExactPlayerBattle::SetFinishRushHitCallback(hitCoreInRush);
+		ExactPlayerBattle::SetIsFinishRush(true);
+		SetBossMashCamera(true, target.x, target.y);
+		TriggerFinishRushScreenEffect(true);
+	}
+	void stopCoreRush() {
+		s.rushing = false;
+		ExactPlayerBattle::SetIsFinishRush(false);
+		ExactPlayerBattle::SetFinishRushHitCallback(nullptr);
+		ExactPlayerBattle::RequestReleaseAllGrips();
+		TriggerFinishRushScreenEffect(false);
+		SetBossMashCamera(false, 640.0f, 360.0f);
+	}
+
+	/// <summary>
+	/// ネジの描画処理
+	/// </summary>
+	/// <param name="targetId"></param>
+	/// <param name="pos"></param>
+	void DrawScrew(int targetId, Vector2 pos) {
+		DrawTextureAsObj(boltTexture, pos, { 32, 32 }, 0.0f, false);
+
+		float gaugeRate = arena.GetPartLoosen(targetId);
+		DrawGaugeYAsObj(boltMeterTexture, pos, { 32, 32 }, gaugeRate);
+	}
+
 }
 // 共通のネジID 1～4は武装、9は弱点の目。車体中央の接続枠0は無効。
 static void SyncTargets() {
-    Vector2 armor[BossBattleSettings::kArmorHooks] = {
-        {},partPos[0],partPos[1],partPos[2]
-    };
-    bool enabled[BossBattleSettings::kArmorHooks] = {
-        false,s.parts[0] > 0,s.parts[1] > 0,s.parts[2] > 0
-    };
-    Vector2 extra[PortalArena::kExtraBossPoints] = { partPos[3],{},{},{},{},eyePosition() };
-    bool ex[PortalArena::kExtraBossPoints] = { s.parts[3] > 0,false,false,false,false,remaining() == 0 };
-    arena.SetBossArmorTargets(armor, enabled);
-    arena.SetBossExtraTargets(extra, ex);
-    for (int id = 5; id <= PeelEditor::RuntimeCount(3); ++id) {
-        const int target = PeelEditor::TargetId(3, id);
-        const auto& screw = PeelEditor::runtime[3].screws[id - 1];
-        arena.SetCustomScrew(target, onBoss({ screw.x,screw.y }), s.custom[target - PeelEditor::kCustomFirst]);
-    }
+	Vector2 armor[BossBattleSettings::kArmorHooks] = {
+		{},partPos[0],partPos[1],partPos[2]
+	};
+
+	bool enabled[BossBattleSettings::kArmorHooks] = {
+		false, s.isBaseScrewAlive[0], s.isBaseScrewAlive[1], s.isBaseScrewAlive[2]
+	};
+	Vector2 extra[PortalArena::kExtraBossPoints] = { partPos[3],{},{},{},{},eyePosition() };
+
+	bool ex[PortalArena::kExtraBossPoints] = { s.isBaseScrewAlive[3],false,false,false,false,remaining() == 0 };
+
+
+	arena.SetBossArmorTargets(armor, enabled);
+	arena.SetBossExtraTargets(extra, ex);
+	for (int id = 5; id <= PeelEditor::RuntimeCount(3); ++id) {
+		const int target = PeelEditor::TargetId(3, id);
+		const auto& screw = PeelEditor::runtime[3].screws[id - 1];
+		arena.SetCustomScrew(target, onBoss({ screw.x,screw.y }), s.custom[target - PeelEditor::kCustomFirst]);
+	}
 }
 static void PeelPart(int target, PortalPlayer& player) {
-    const bool weaponTarget = target >= 1 && target <= 4;
-    if (weaponTarget ? s.parts[target - 1] <= 0 :
-        (!PeelEditor::CustomTarget(target) || !s.custom[target - PeelEditor::kCustomFirst])) return;
+	const bool weaponTarget = target >= 1 && target <= 4;
+	if (weaponTarget ? !s.isBaseScrewAlive[target - 1] :
+		(!PeelEditor::CustomTarget(target) || !s.custom[target - PeelEditor::kCustomFirst])) return;
 
-    const Vector2 point = arena.GetScrewWorldPosition(target);
-    ScoreSystem::OnScrewPeeled(point.x, point.y);
-    if (weaponTarget) {
-        s.parts[target - 1] = 0;
-        stopPart(target - 1);
-    } else {
-        s.custom[target - PeelEditor::kCustomFirst] = false;
-    }
-    if (target == 4 || s.repair == target) { s.repair = -1; s.repairAge = 0; }
-    s.stagger = kPeelStaggerFrames;
-    arena.NotifyArmorPeeled(target);
-    player.OnArmorPeeled();
-    SyncTargets();
+	const Vector2 point = arena.GetScrewWorldPosition(target);
+	ScoreSystem::OnScrewPeeled(point.x, point.y);
+
+	// 1. 剥がされたネジ単体を消す
+	if (weaponTarget) {
+		s.isBaseScrewAlive[target - 1] = false;
+	} else {
+		s.custom[target - PeelEditor::kCustomFirst] = false;
+	}
+
+	// 2. 紐づいているパーツの残りネジ数を1減らし、0になった時だけパーツを破壊する
+	const int partIdx = GetOwnerParts(target);
+	if (partIdx >= 0 && s.parts[partIdx] > 0) {
+		--s.parts[partIdx];
+		if (s.parts[partIdx] == 0) {
+			stopPart(partIdx);
+		}
+	}
+
+	if (target == 4 || s.repair == target) { s.repair = -1; s.repairAge = 0; }
+	s.stagger = kPeelStaggerFrames;
+	arena.NotifyArmorPeeled(target);
+	player.OnArmorPeeled();
+	SyncTargets();
 }
 void Stage4::Init() {
-    stopCoreRush();
-    InitEffect();
-    InitGameOver();
-    s = State{}; body = kInitialBody; eye = eyePosition(); patrolDirection = -1.0f; PeelEditor::Apply(3);
-    for (int i = 0; i < 4; ++i) {
-        const auto& screw = PeelEditor::runtime[3].screws[i];
-        s.parts[i] = PeelEditor::Enabled(3, i + 1) ? 1 : 0;
-        const Vector2 offset = screw.customPosition ? Vector2{ screw.x,screw.y } : defaultScrewOffsets[i];
-        partPos[i] = onBoss(offset);
-    }
-    for (int id = 5; id <= PeelEditor::RuntimeCount(3); ++id)
-        if (PeelEditor::Enabled(3, id)) s.custom[PeelEditor::TargetId(3, id) - PeelEditor::kCustomFirst] = true;
-    s.maxParts = remaining();arena.Initialize();arena.GetPlayer().SetMaxHp(tuning.playerMaxHp);arena.ConfigureForm4(gpPos.data());SyncTargets();
-    loadDefaultArt();
-    BossPartsEditor::selectedBoss = 3; BossPartsEditor::ResetAnimation();GameHudEditor::SelectAndReset(4);
-    SetLargeArenaCamera(true, s.p.x, s.p.y);
-    SetCameraZoomOverride(0.0f);
-    endSkipPrev = false;
-    if (orbTex < 0) orbTex = TextureLoad::Optional("./resources/texture/cutscene/black_eye.png");
-    if (orbFallTex < 0) orbFallTex = TextureLoad::Optional("./resources/texture/cutscene/black_eye_fall.png");
-    if (starTex < 0) {
-        starTex = TextureLoad::Optional("./resources/texture/cutscene/star.png");
-        if (starTex >= 0) Cutscene::GetPngSize("./resources/texture/cutscene/star.png", starW, starH);
-    }
-    SetLargeArenaCameraFree(false);
-    for (Fx& f : fx) f.on = false;
-    if (fxRaysTex < 0) {
-        fxKoTex = LoadFxTex("ko.png");
-        if (fxKoTex >= 0) Cutscene::GetPngSize("./resources/texture/cutscene/fx/ko.png", koW, koH);
-        fxRaysTex = LoadFxTex("rays.png");
-        fxSpeedTex = LoadFxTex("speedlines.png");
-        fxRingTex = LoadFxTex("ring.png");
-        fxFlareTex = LoadFxTex("flare.png");
-        fxGlowTex = LoadFxTex("glow.png");
-        fxDebrisTex = LoadFxTex("debris.png");
-        fxRingBlackTex = LoadFxTex("ring_black.png");
-    }
-    for (int i = 0; i < 6; ++i) {
-        const Cutscene::LineMeta& meta = Cutscene::GetLineMeta(kEdKey[i]);
-        edW[i] = meta.w; edH[i] = meta.h;
-        if (edTex[i] < 0) {
-            const std::string path = std::string("./resources/texture/cutscene/line/") + kEdKey[i] + ".png";
-            edTex[i] = TextureLoad::Optional(path.c_str());
-            if (edTex[i] >= 0) Cutscene::GetPngSize(path.c_str(), edW[i], edH[i]);
-        }
-    }
+	stopCoreRush();
+	InitEffect();
+	InitGameOver();
 
-    TriggerPeelOffGuide(0, false);
-    TriggerPeelOffGuide(1, false);
+	s = State{}; body = kInitialBody; eye = eyePosition(); patrolDirection = -1.0f; PeelEditor::Apply(3);
+
+#pragma region ネジの初期化
+
+	s.parts = { {0, 0, 0, 0} }; // 一旦0でリセット
+
+	//基本ネジの初期化&集計
+	for (int i = 0; i < 4; ++i) {
+		const auto& screw = PeelEditor::runtime[3].screws[i];
+		const bool alive = PeelEditor::Enabled(3, i + 1);
+		s.isBaseScrewAlive[i] = alive;
+		if (alive) {
+			s.parts[i] += 1;
+		}
+		const Vector2 offset = screw.customPosition ? Vector2{ screw.x, screw.y } : defaultScrewOffsets[i];
+		partPos[i] = onBoss(offset);
+	}
+
+	//カスタムネジの初期化&集計
+	for (int id = 5; id <= PeelEditor::RuntimeCount(3); ++id) {
+		if (PeelEditor::Enabled(3, id)) {
+			const int target = PeelEditor::TargetId(3, id);
+			s.custom[target - PeelEditor::kCustomFirst] = true;
+
+			// 紐づくパーツがあれば、そのパーツの残りネジ数を増やす
+			const int partIdx = GetOwnerParts(target);
+			if (partIdx >= 0) {
+				s.parts[partIdx] += 1;
+			}
+		}
+	}
+
+	s.maxParts = remaining();arena.Initialize();arena.GetPlayer().SetMaxHp(tuning.playerMaxHp);arena.ConfigureForm4(gpPos.data());SyncTargets();
+
+#pragma endregion
+
+#pragma region テクスチャ取得
+
+	boltTexture = GetTexture(TextureType::Bolt);
+	boltMeterTexture = GetTexture(TextureType::BoltMeter);
+
+#pragma endregion
+
+	loadDefaultArt();
+	BossPartsEditor::selectedBoss = 3; BossPartsEditor::ResetAnimation();GameHudEditor::SelectAndReset(4);
+	SetLargeArenaCamera(true, s.p.x, s.p.y);
+	SetCameraZoomOverride(0.0f);
+	endSkipPrev = false;
+	if (orbTex < 0) orbTex = TextureLoad::Optional("./resources/texture/cutscene/black_eye.png");
+	if (orbFallTex < 0) orbFallTex = TextureLoad::Optional("./resources/texture/cutscene/black_eye_fall.png");
+	if (starTex < 0) {
+		starTex = TextureLoad::Optional("./resources/texture/cutscene/star.png");
+		if (starTex >= 0) Cutscene::GetPngSize("./resources/texture/cutscene/star.png", starW, starH);
+	}
+	SetLargeArenaCameraFree(false);
+	for (Fx& f : fx) f.on = false;
+	if (fxRaysTex < 0) {
+		fxKoTex = LoadFxTex("ko.png");
+		if (fxKoTex >= 0) Cutscene::GetPngSize("./resources/texture/cutscene/fx/ko.png", koW, koH);
+		fxRaysTex = LoadFxTex("rays.png");
+		fxSpeedTex = LoadFxTex("speedlines.png");
+		fxRingTex = LoadFxTex("ring.png");
+		fxFlareTex = LoadFxTex("flare.png");
+		fxGlowTex = LoadFxTex("glow.png");
+		fxDebrisTex = LoadFxTex("debris.png");
+		fxRingBlackTex = LoadFxTex("ring_black.png");
+	}
+	for (int i = 0; i < 6; ++i) {
+		const Cutscene::LineMeta& meta = Cutscene::GetLineMeta(kEdKey[i]);
+		edW[i] = meta.w; edH[i] = meta.h;
+		if (edTex[i] < 0) {
+			const std::string path = std::string("./resources/texture/cutscene/line/") + kEdKey[i] + ".png";
+			edTex[i] = TextureLoad::Optional(path.c_str());
+			if (edTex[i] >= 0) Cutscene::GetPngSize(path.c_str(), edW[i], edH[i]);
+		}
+	}
+
+	TriggerPeelOffGuide(0, false);
+	TriggerPeelOffGuide(1, false);
+
+
+
 }
 // リザルトを閉じた後に呼ばれる(Result.cpp)。会話から再開する
 bool Stage4::IsEnding() { return s.end >= 1; }
 void Stage4::StartEndingTalk() {
-    s.end = 3; s.endT = 0; s.talk = 0; s.bars = 0.0f; s.orbMode = 3;
-    Cutscene::ResetInput();
-    Cutscene::BubbleReset();
+	s.end = 3; s.endT = 0; s.talk = 0; s.bars = 0.0f; s.orbMode = 3;
+	Cutscene::ResetInput();
+	Cutscene::BubbleReset();
 }
 
 namespace {
-    std::string TuningPath() { return AssetEditor::resourceRoot + "/stage4_battle_tuning.txt"; }
+	std::string TuningPath() { return AssetEditor::resourceRoot + "/stage4_battle_tuning.txt"; }
 }
 
 bool Stage4::SaveTuning() {
-    if (!tuning.Valid()) return false;
-    const std::string path = TuningPath();
-    const std::string temporary = path + ".tmp";
-    std::ofstream file(temporary, std::ios::trunc);
-    if (!file) return false;
-    file << "STAGE4_TUNING_V1\n" << std::setprecision(9)
-        << tuning.restFrames << ' ' << tuning.playerMaxHp << ' ' << tuning.patrolSpeed << ' '
-        << tuning.bulletSpeed << ' ' << tuning.cutterSpeed << ' ' << tuning.flameDamage << '\n';
-    for (bool enabled : tuning.enabled) file << static_cast<int>(enabled) << ' ';
-    file << '\n';
-    for (int warning : tuning.warning) file << warning << ' ';
-    file << '\n';
-    for (int damage : tuning.damage) file << damage << ' ';
-    file << '\n';
-    file.close();
-    if (!file || !MoveFileExA(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        std::remove(temporary.c_str());
-        return false;
-    }
-    return true;
+	if (!tuning.Valid()) return false;
+	const std::string path = TuningPath();
+	const std::string temporary = path + ".tmp";
+	std::ofstream file(temporary, std::ios::trunc);
+	if (!file) return false;
+	file << "STAGE4_TUNING_V1\n" << std::setprecision(9)
+		<< tuning.restFrames << ' ' << tuning.playerMaxHp << ' ' << tuning.patrolSpeed << ' '
+		<< tuning.bulletSpeed << ' ' << tuning.cutterSpeed << ' ' << tuning.flameDamage << '\n';
+	for (bool enabled : tuning.enabled) file << static_cast<int>(enabled) << ' ';
+	file << '\n';
+	for (int warning : tuning.warning) file << warning << ' ';
+	file << '\n';
+	for (int damage : tuning.damage) file << damage << ' ';
+	file << '\n';
+	file.close();
+	if (!file || !MoveFileExA(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+		std::remove(temporary.c_str());
+		return false;
+	}
+	return true;
 }
 
 bool Stage4::LoadTuning() {
-    const std::string path = TuningPath();
-    std::ifstream file(path);
-    if (!file) return !std::filesystem::exists(path);
-    std::string version;
-    Tuning candidate;
-    if (!(file >> version) || version != "STAGE4_TUNING_V1") return false;
-    if (!(file >> candidate.restFrames >> candidate.playerMaxHp >> candidate.patrolSpeed
-        >> candidate.bulletSpeed >> candidate.cutterSpeed >> candidate.flameDamage)) return false;
-    for (std::size_t i = 0; i < candidate.enabled.size(); ++i) {
-        int value = 0;
-        if (!(file >> value) || (value != 0 && value != 1)) return false;
-        candidate.enabled[i] = value != 0;
-    }
-    for (int& warning : candidate.warning) if (!(file >> warning)) return false;
-    for (int& damage : candidate.damage) if (!(file >> damage)) return false;
-    if (!candidate.Valid()) return false;
-    tuning = candidate;
-    return true;
+	const std::string path = TuningPath();
+	std::ifstream file(path);
+	if (!file) return !std::filesystem::exists(path);
+	std::string version;
+	Tuning candidate;
+	if (!(file >> version) || version != "STAGE4_TUNING_V1") return false;
+	if (!(file >> candidate.restFrames >> candidate.playerMaxHp >> candidate.patrolSpeed
+		>> candidate.bulletSpeed >> candidate.cutterSpeed >> candidate.flameDamage)) return false;
+	for (std::size_t i = 0; i < candidate.enabled.size(); ++i) {
+		int value = 0;
+		if (!(file >> value) || (value != 0 && value != 1)) return false;
+		candidate.enabled[i] = value != 0;
+	}
+	for (int& warning : candidate.warning) if (!(file >> warning)) return false;
+	for (int& damage : candidate.damage) if (!(file >> damage)) return false;
+	if (!candidate.Valid()) return false;
+	tuning = candidate;
+	return true;
 }
 
 PortalPlayer& Stage4::GetPlayer() { return arena.GetPlayer(); }
@@ -483,677 +573,717 @@ int Stage4::GetBossMaxHp() { return kBossMaxHp; }
 int& Stage4::PlayerMaxHpSetting() { return tuning.playerMaxHp; }
 
 void Stage4::Update() {
-    for (Fx& f : fx) if (f.on && ++f.t >= f.life) f.on = false;   // エフェクトを更新する
-    // 撃破後イベント
-    if (s.cleared) {
-        if (s.end == 2 || s.end == 7) return;                    // リザルト中・エンディングへ移った後
-        if (s.hitStop > 0) { --s.hitStop; return; }               // 殴った瞬間などの一瞬の停止
-        char ek[256] = {};
-        Novice::GetHitKeyStateAll(ek);
-        const bool skipNow = ek[DIK_TAB] != 0 || Novice::IsPressButton(0, kPadButton4) != 0;
-        const bool skipEdge = skipNow && !endSkipPrev;
-        endSkipPrev = skipNow;
-        ++s.endT;
-        ++s.anim;
-        s.flash *= 0.86f;
-        float camX = s.baseX, camY = 330.0f, camZ = 0.0f;         // カメラの注視点と倍率(0=通常)
-        int n = 0;
+	for (Fx& f : fx) if (f.on && ++f.t >= f.life) f.on = false;   // エフェクトを更新する
+	// 撃破後イベント
+	if (s.cleared) {
+		if (s.end == 2 || s.end == 7) return;                    // リザルト中・エンディングへ移った後
+		if (s.hitStop > 0) { --s.hitStop; return; }               // 殴った瞬間などの一瞬の停止
+		char ek[256] = {};
+		Novice::GetHitKeyStateAll(ek);
+		const bool skipNow = ek[DIK_TAB] != 0 || Novice::IsPressButton(0, kPadButton4) != 0;
+		const bool skipEdge = skipNow && !endSkipPrev;
+		endSkipPrev = skipNow;
+		++s.endT;
+		++s.anim;
+		s.flash *= 0.86f;
+		float camX = s.baseX, camY = 330.0f, camZ = 0.0f;         // カメラの注視点と倍率(0=通常)
+		int n = 0;
 
-        // 残骸を落下させる
-        for (Debris& db : s.debris) {
-            if (!db.on || db.landed) continue;
-            db.v.y -= 0.9f;
-            db.p.x += db.v.x;
-            db.p.y += db.v.y;
-            db.rot += db.vr;
-            if (db.p.x < 20.0f) { db.p.x = 20.0f; db.v.x = -db.v.x * 0.5f; }
-            if (db.p.x > W - 20.0f) { db.p.x = W - 20.0f; db.v.x = -db.v.x * 0.5f; }
-            if (db.p.y <= Floor + db.h * 0.5f) { db.p.y = Floor + db.h * 0.5f; db.landed = true; db.vr = 0.0f; }
-        }
-        // 主人公を床まで落下させる
-        if (s.playerP.y > Floor) {
-            s.playerVy -= 0.8f;
-            s.playerP.y += s.playerVy;
-            if (s.playerP.y <= Floor) { s.playerP.y = Floor; s.playerVy = 0.0f; }
-        }
-        // 主人公の描画フレームと倍率を更新する
-        {
-            const int pTex = AssetEditor::Handle(AssetEditor::PlayerIdle);
-            const int pf = (s.anim / 5) % 6;
-            s.psx = pf * 64; s.psy = 0; s.psw = 64; s.psh = 64; s.pds = 1.0f;
-            if (pTex >= 0) {
-                const AssetEditor::Slot slot = AssetEditor::PlayerSlotForHandle(pTex);
-                const AssetEditor::FrameSource fs = AssetEditor::GetFrame(slot, pf);
-                s.psx = fs.x; s.psy = fs.y; s.psw = fs.w; s.psh = fs.h;
-                s.pds = AssetEditor::Scale(slot);
-            }
-        }
-        // Tabまたはスタートで会話をスキップする
-        if (skipEdge && s.end >= 3 && s.end < 6) {
-            Cutscene::BubbleReset();
-            s.end = 6; s.endT = 0; s.orbMode = 5; s.hitStop = 0; s.burstT = -1;
-        }
+		// 残骸を落下させる
+		for (Debris& db : s.debris) {
+			if (!db.on || db.landed) continue;
+			db.v.y -= 0.9f;
+			db.p.x += db.v.x;
+			db.p.y += db.v.y;
+			db.rot += db.vr;
+			if (db.p.x < 20.0f) { db.p.x = 20.0f; db.v.x = -db.v.x * 0.5f; }
+			if (db.p.x > W - 20.0f) { db.p.x = W - 20.0f; db.v.x = -db.v.x * 0.5f; }
+			if (db.p.y <= Floor + db.h * 0.5f) { db.p.y = Floor + db.h * 0.5f; db.landed = true; db.vr = 0.0f; }
+		}
+		// 主人公を床まで落下させる
+		if (s.playerP.y > Floor) {
+			s.playerVy -= 0.8f;
+			s.playerP.y += s.playerVy;
+			if (s.playerP.y <= Floor) { s.playerP.y = Floor; s.playerVy = 0.0f; }
+		}
+		// 主人公の描画フレームと倍率を更新する
+		{
+			const int pTex = AssetEditor::Handle(AssetEditor::PlayerIdle);
+			const int pf = (s.anim / 5) % 6;
+			s.psx = pf * 64; s.psy = 0; s.psw = 64; s.psh = 64; s.pds = 1.0f;
+			if (pTex >= 0) {
+				const AssetEditor::Slot slot = AssetEditor::PlayerSlotForHandle(pTex);
+				const AssetEditor::FrameSource fs = AssetEditor::GetFrame(slot, pf);
+				s.psx = fs.x; s.psy = fs.y; s.psw = fs.w; s.psh = fs.h;
+				s.pds = AssetEditor::Scale(slot);
+			}
+		}
+		// Tabまたはスタートで会話をスキップする
+		if (skipEdge && s.end >= 3 && s.end < 6) {
+			Cutscene::BubbleReset();
+			s.end = 6; s.endT = 0; s.orbMode = 5; s.hitStop = 0; s.burstT = -1;
+		}
 
-        if (s.end >= 3) Cutscene::PollInput();   // 長押し早送りの判定用
-        if (s.end == 1) {
-            // 機体の崩壊と黒丸の落下
-            {   // 主人公とボスを画面内に収める
-                const float gap = std::fabs(body.x - s.playerP.x);
-                camZ = (std::max)(0.5f, (std::min)(1.0f, 1280.0f / (gap + 900.0f)));
-                camX = (body.x + s.playerP.x) * 0.5f;
-                camY = GroundCamY(camZ, 600.0f);
-            }
-            if (s.endT >= 175) { camX = s.baseX; camZ = 1.0f; camY = GroundCamY(camZ, 600.0f); }
-            if (s.endT < 170 && s.endT % 3 == 0) {
-                const Vector2 ep = { body.x + static_cast<float>(GetRand(-560, 560)), body.y + static_cast<float>(GetRand(-330, 330)) };
-                CreateExplosionEffect(ep, TypeDrawEffect::Obj);
-                if (s.endT % 9 == 0) ShakeCamera(10.0f, 10);
-                for (n = 0; n < 2; ++n) {
-                    Debris& db = s.debris[s.debrisNext];
-                    s.debrisNext = (s.debrisNext + 1) % 64;
-                    db.p = ep;
-                    db.v = { static_cast<float>(GetRand(-70, 70)) / 10.0f, static_cast<float>(GetRand(30, 130)) / 10.0f };
-                    db.rot = static_cast<float>(GetRand(0, 628)) / 100.0f;
-                    db.vr = static_cast<float>(GetRand(-30, 30)) / 100.0f;
-                    db.w = static_cast<float>(GetRand(14, 48));
-                    db.h = static_cast<float>(GetRand(10, 36));
-                    db.color = kRubbleColor[GetRand(0, 2)];
-                    db.shape = GetRand(0, 3);
-                    db.on = true; db.landed = false;
-                }
-            }
-            if (s.endT > 20) {
-                s.crumble = static_cast<float>(s.endT - 20) / 170.0f;
-                if (s.crumble > 1.0f) s.crumble = 1.0f;
-            }
-            if (s.endT == 60) {   // 黒丸が上昇する
-                s.orbMode = 1;
-                s.orbP = eye;
-                s.orbV = { 2.0f, 30.0f };
-                CreateExplosionEffect(eye, TypeDrawEffect::Obj);
-                ShakeCamera(26.0f, 30);
-                s.flash = 0.6f;
-            }
-            if (s.orbMode == 1) {
-                s.orbP.x += s.orbV.x;
-                s.orbP.y += s.orbV.y;
-                s.orbV.y += 1.5f;
-                s.orbRot += 0.3f;
-                if (s.orbP.y > H + 300.0f) s.orbMode = 5;
-            }
-            if (s.endT == 185) {   // 上から落ちてくる
-                s.orbMode = 2; s.orbHit = 0;
-                s.orbP = { s.orbLandX, H + 500.0f };
-                s.orbV = { 0.0f, -12.0f };
-            }
-            if (s.orbMode == 2) {
-                s.orbV.y -= 1.1f;
-                s.orbP.y += s.orbV.y;
-                s.orbRot += 0.35f;
-                if (s.orbP.y <= Floor + kOrbR) {
-                    s.orbP.y = Floor + kOrbR;
-                    ++s.orbHit;
-                    ShakeCamera(20.0f, 20);
-                    s.orbMode = 3; s.orbV = { 0.0f, 0.0f }; s.orbRot = 0.0f;   // 着地後に目を回す
-                }
-            }
-            if (s.endT >= 330) { s.end = 2; s.endT = 0; ChangeScene(Scene::Result); return; }
-        }
-        else if (s.end == 3) {
-            // 会話
-            camX = s.baseX; camZ = 1.4f; camY = GroundCamY(camZ, 570.0f);   // 会話中のカメラ位置
-            const float zoomNow = GetCameraZoom();
-            if (s.talk == 0) {
-                s.bars += 1.0f / 30.0f;
-                if (s.bars >= 1.0f) { s.bars = 1.0f; s.talk = 1; s.endT = 0; }
-            }
-            else if (s.talk >= 1 && s.talk <= 6) {   // 会話表示
-                const int li = s.talk - 1;
-                float bubbleZoom = zoomNow;
-                if (s.talk >= 4) {   // 叫びの場面では主人公に寄る
-                    camZ = s.talk == 4 ? 1.9f : (s.talk == 5 ? 2.5f : 2.8f);
-                    camX = s.playerP.x;
-                    camY = s.playerP.y + static_cast<float>(s.psh) * s.pds * 0.5f;
-                    bubbleZoom = camZ;
-                }
-                if (s.endT == 1) {
-                    Cutscene::LineMeta m = Cutscene::GetLineMeta(kEdKey[li]);
-                    m.w = edW[li]; m.h = edH[li];
-                    if (li >= 3) {
-                        m.who = Cutscene::Speaker::Player;   // 主人公のセリフ
-                        // セリフ画像を画面内に収める
-                        float fit = 1.0f;
-                        const float maxW = 1280.0f - 16.0f - 28.0f, maxH = 260.0f;
-                        if (static_cast<float>(m.w) > maxW) fit = maxW / static_cast<float>(m.w);
-                        if (static_cast<float>(m.h) * fit > maxH) fit = maxH / static_cast<float>(m.h);
-                        m.scale = fit;
-                    }
-                    Vector2 anchor = { static_cast<float>(sx(s.orbP.x)), static_cast<float>(sy(s.orbP.y)) };
-                    if (s.talk == 2) anchor = { static_cast<float>(sx(s.playerP.x)), static_cast<float>(sy(s.playerP.y)) - static_cast<float>(s.psh) * s.pds * zoomNow };
-                    if (s.talk >= 4) {   // 主人公の上にセリフを表示
-                        anchor = { 640.0f, 360.0f - static_cast<float>(s.psh) * s.pds * bubbleZoom * 0.5f };
-                        ShakeCamera(18.0f, 14); s.flash = 0.35f;   // 打撃を強調
-                    }
-                    Cutscene::BubbleOpen(edTex[li], kEdKey[li], m, true, anchor);
-                }
-                if (s.talk >= 4) {   // 叫びは最後まで表示し切ってから、少し置いて自動的に次へ
-                    static int shoutHold = 0;
-                    if (s.endT <= 1) shoutHold = 0;
-                    if (Cutscene::BubbleFullyShown()) { if (++shoutHold >= 40) Cutscene::BubbleRequestClose(); }
-                    else shoutHold = 0;
-                }
-                if (Cutscene::BubbleUpdate()) { ++s.talk; s.endT = 0; }
-            }
-            else {   // 7: 黒丸へ駆け寄って殴る(主人公と黒丸の両方が映る引き)
-                camX = s.baseX; camZ = 1.4f; camY = GroundCamY(camZ, 570.0f);
-                if (s.endT == 8) {
-                    s.dashFrom = s.playerP.x;
-                    // 黒丸にちょうど触れる位置まで(絵の余白ぶん、半幅の8割で接触とみなす)
-                    const float halfW = static_cast<float>(s.psw) * s.pds * 0.5f;
-                    s.dashTo = s.orbP.x - s.orbSide * (kOrbR + halfW * 0.8f);
-                }
-                if (s.endT > 8 && s.endT <= 17) s.playerP.x = s.dashFrom + (s.dashTo - s.dashFrom) * static_cast<float>(s.endT - 8) / 9.0f;
-                if (s.endT == 17) {   // 素手でぶん殴る
-                    s.end = 4; s.endT = 0;
-                    s.orbMode = 4;
-                    s.hitStop = 12;
-                    s.flash = 1.0f;
-                    ShakeCamera(32.0f, 30);
-                    CreateFinishRushHitEffect(s.orbP, TypeDrawEffect::Obj);
-                    SpawnFx(1, s.orbP, 0.7f, 20);
-                }
-            }
-        }
-        else if (s.end == 4) {
-            // ===== K.O.(拡大したまま見せる) =====
-            camZ = 2.0f; camX = (s.playerP.x + s.orbP.x) * 0.5f; camY = GroundCamY(camZ, 520.0f);   // 主人公と黒丸の中間
-            if (s.endT >= 80 || (s.endT >= 30 && Cutscene::Fast())) {   // 撃墜: 黒丸が斜め上へ加速して飛んでいく
-                s.end = 5; s.endT = 0;
-                s.orbMode = 6;
-                s.orbV = { s.orbSide * 22.0f, 15.0f };
-                s.burstT = -1;
-            }
-        }
-        else if (s.end == 5) {
-            // ===== 撃墜(最初の30Fはスロー。画面外に出た所で大きく光る) =====
-            camX = s.baseX; camZ = 1.3f; camY = GroundCamY(camZ, 570.0f);
-            if (s.orbMode == 6) {
-                if (s.endT >= 30 || s.endT % 2 == 0) {
-                    s.orbP.x += s.orbV.x;
-                    s.orbP.y += s.orbV.y;
-                    s.orbV.x *= 1.07f;
-                    s.orbV.y *= 1.07f;
-                    s.orbRot += kOrbBlowSpin;
-                }
-                const int scx = sx(s.orbP.x), scy = sy(s.orbP.y);
-                if (scx < -80 || scx > 1360 || scy < -80 || scy > 800) {
-                    // 画面の外側で爆発する(画面内へ押し戻さない。遠くなりすぎないよう、すぐ外の帯に収める)
-                    s.burstX = static_cast<float>(scx);
-                    if (s.burstX < -100.0f) s.burstX = -100.0f;
-                    if (s.burstX > 1380.0f) s.burstX = 1380.0f;
-                    s.burstY = static_cast<float>(scy);
-                    if (s.burstY < -100.0f) s.burstY = -100.0f;
-                    if (s.burstY > 820.0f) s.burstY = 820.0f;
-                    s.orbMode = 5; s.burstT = 0;
-                    s.hitStop = 8; s.flash = 1.0f;
-                    ShakeCamera(40.0f, 40);
-                }
-            }
-            if (s.burstT >= 0) {
-                ++s.burstT;
-                if (s.burstT >= 80) { s.end = 6; s.endT = 0; }
-            }
-        }
-        else if (s.end == 6) {
-            // ===== 白くフェードアウト → エンディングへ =====
-            camX = s.baseX; camZ = 1.0f; camY = GroundCamY(camZ, 560.0f);
-            s.white += 1.0f / 60.0f;
-            if (s.white > 1.0f) s.white = 1.0f;
-            s.bars -= 1.0f / 30.0f;
-            if (s.bars < 0.0f) s.bars = 0.0f;
-            if (s.endT >= 120) {
-                SetCameraZoomOverride(0.0f);
-                s.end = 7;
-                ChangeScene(Scene::Ending);   // エピローグを流しながらエンディングへ
-                return;
-            }
-        }
-        SetLargeArenaCamera(true, camX, camY);
-        SetCameraZoomOverride(camZ);
-        return;
-    }
-    SyncTargets();
-    if (arena.Update()) { Init();return; }
-    auto& player = arena.GetPlayer();s.p = player.GetPosition();
-    updatePatrol();
-    SyncTargets();
+		if (s.end >= 3) Cutscene::PollInput();   // 長押し早送りの判定用
+		if (s.end == 1) {
+			// 機体の崩壊と黒丸の落下
+			{   // 主人公とボスを画面内に収める
+				const float gap = std::fabs(body.x - s.playerP.x);
+				camZ = (std::max)(0.5f, (std::min)(1.0f, 1280.0f / (gap + 900.0f)));
+				camX = (body.x + s.playerP.x) * 0.5f;
+				camY = GroundCamY(camZ, 600.0f);
+			}
+			if (s.endT >= 175) { camX = s.baseX; camZ = 1.0f; camY = GroundCamY(camZ, 600.0f); }
+			if (s.endT < 170 && s.endT % 3 == 0) {
+				const Vector2 ep = { body.x + static_cast<float>(GetRand(-560, 560)), body.y + static_cast<float>(GetRand(-330, 330)) };
+				CreateExplosionEffect(ep, TypeDrawEffect::Obj);
+				if (s.endT % 9 == 0) ShakeCamera(10.0f, 10);
+				for (n = 0; n < 2; ++n) {
+					Debris& db = s.debris[s.debrisNext];
+					s.debrisNext = (s.debrisNext + 1) % 64;
+					db.p = ep;
+					db.v = { static_cast<float>(GetRand(-70, 70)) / 10.0f, static_cast<float>(GetRand(30, 130)) / 10.0f };
+					db.rot = static_cast<float>(GetRand(0, 628)) / 100.0f;
+					db.vr = static_cast<float>(GetRand(-30, 30)) / 100.0f;
+					db.w = static_cast<float>(GetRand(14, 48));
+					db.h = static_cast<float>(GetRand(10, 36));
+					db.color = kRubbleColor[GetRand(0, 2)];
+					db.shape = GetRand(0, 3);
+					db.on = true; db.landed = false;
+				}
+			}
+			if (s.endT > 20) {
+				s.crumble = static_cast<float>(s.endT - 20) / 170.0f;
+				if (s.crumble > 1.0f) s.crumble = 1.0f;
+			}
+			if (s.endT == 60) {   // 黒丸が上昇する
+				s.orbMode = 1;
+				s.orbP = eye;
+				s.orbV = { 2.0f, 30.0f };
+				CreateExplosionEffect(eye, TypeDrawEffect::Obj);
+				ShakeCamera(26.0f, 30);
+				s.flash = 0.6f;
+			}
+			if (s.orbMode == 1) {
+				s.orbP.x += s.orbV.x;
+				s.orbP.y += s.orbV.y;
+				s.orbV.y += 1.5f;
+				s.orbRot += 0.3f;
+				if (s.orbP.y > H + 300.0f) s.orbMode = 5;
+			}
+			if (s.endT == 185) {   // 上から落ちてくる
+				s.orbMode = 2; s.orbHit = 0;
+				s.orbP = { s.orbLandX, H + 500.0f };
+				s.orbV = { 0.0f, -12.0f };
+			}
+			if (s.orbMode == 2) {
+				s.orbV.y -= 1.1f;
+				s.orbP.y += s.orbV.y;
+				s.orbRot += 0.35f;
+				if (s.orbP.y <= Floor + kOrbR) {
+					s.orbP.y = Floor + kOrbR;
+					++s.orbHit;
+					ShakeCamera(20.0f, 20);
+					s.orbMode = 3; s.orbV = { 0.0f, 0.0f }; s.orbRot = 0.0f;   // 着地後に目を回す
+				}
+			}
+			if (s.endT >= 330) { s.end = 2; s.endT = 0; ChangeScene(Scene::Result); return; }
+		} else if (s.end == 3) {
+			// 会話
+			camX = s.baseX; camZ = 1.4f; camY = GroundCamY(camZ, 570.0f);   // 会話中のカメラ位置
+			const float zoomNow = GetCameraZoom();
+			if (s.talk == 0) {
+				s.bars += 1.0f / 30.0f;
+				if (s.bars >= 1.0f) { s.bars = 1.0f; s.talk = 1; s.endT = 0; }
+			} else if (s.talk >= 1 && s.talk <= 6) {   // 会話表示
+				const int li = s.talk - 1;
+				float bubbleZoom = zoomNow;
+				if (s.talk >= 4) {   // 叫びの場面では主人公に寄る
+					camZ = s.talk == 4 ? 1.9f : (s.talk == 5 ? 2.5f : 2.8f);
+					camX = s.playerP.x;
+					camY = s.playerP.y + static_cast<float>(s.psh) * s.pds * 0.5f;
+					bubbleZoom = camZ;
+				}
+				if (s.endT == 1) {
+					Cutscene::LineMeta m = Cutscene::GetLineMeta(kEdKey[li]);
+					m.w = edW[li]; m.h = edH[li];
+					if (li >= 3) {
+						m.who = Cutscene::Speaker::Player;   // 主人公のセリフ
+						// セリフ画像を画面内に収める
+						float fit = 1.0f;
+						const float maxW = 1280.0f - 16.0f - 28.0f, maxH = 260.0f;
+						if (static_cast<float>(m.w) > maxW) fit = maxW / static_cast<float>(m.w);
+						if (static_cast<float>(m.h) * fit > maxH) fit = maxH / static_cast<float>(m.h);
+						m.scale = fit;
+					}
+					Vector2 anchor = { static_cast<float>(sx(s.orbP.x)), static_cast<float>(sy(s.orbP.y)) };
+					if (s.talk == 2) anchor = { static_cast<float>(sx(s.playerP.x)), static_cast<float>(sy(s.playerP.y)) - static_cast<float>(s.psh) * s.pds * zoomNow };
+					if (s.talk >= 4) {   // 主人公の上にセリフを表示
+						anchor = { 640.0f, 360.0f - static_cast<float>(s.psh) * s.pds * bubbleZoom * 0.5f };
+						ShakeCamera(18.0f, 14); s.flash = 0.35f;   // 打撃を強調
+					}
+					Cutscene::BubbleOpen(edTex[li], kEdKey[li], m, true, anchor);
+				}
+				if (s.talk >= 4) {   // 叫びは最後まで表示し切ってから、少し置いて自動的に次へ
+					static int shoutHold = 0;
+					if (s.endT <= 1) shoutHold = 0;
+					if (Cutscene::BubbleFullyShown()) { if (++shoutHold >= 40) Cutscene::BubbleRequestClose(); } else shoutHold = 0;
+				}
+				if (Cutscene::BubbleUpdate()) { ++s.talk; s.endT = 0; }
+			} else {   // 7: 黒丸へ駆け寄って殴る(主人公と黒丸の両方が映る引き)
+				camX = s.baseX; camZ = 1.4f; camY = GroundCamY(camZ, 570.0f);
+				if (s.endT == 8) {
+					s.dashFrom = s.playerP.x;
+					// 黒丸にちょうど触れる位置まで(絵の余白ぶん、半幅の8割で接触とみなす)
+					const float halfW = static_cast<float>(s.psw) * s.pds * 0.5f;
+					s.dashTo = s.orbP.x - s.orbSide * (kOrbR + halfW * 0.8f);
+				}
+				if (s.endT > 8 && s.endT <= 17) s.playerP.x = s.dashFrom + (s.dashTo - s.dashFrom) * static_cast<float>(s.endT - 8) / 9.0f;
+				if (s.endT == 17) {   // 素手でぶん殴る
+					s.end = 4; s.endT = 0;
+					s.orbMode = 4;
+					s.hitStop = 12;
+					s.flash = 1.0f;
+					ShakeCamera(32.0f, 30);
+					CreateFinishRushHitEffect(s.orbP, TypeDrawEffect::Obj);
+					SpawnFx(1, s.orbP, 0.7f, 20);
+				}
+			}
+		} else if (s.end == 4) {
+			// ===== K.O.(拡大したまま見せる) =====
+			camZ = 2.0f; camX = (s.playerP.x + s.orbP.x) * 0.5f; camY = GroundCamY(camZ, 520.0f);   // 主人公と黒丸の中間
+			if (s.endT >= 80 || (s.endT >= 30 && Cutscene::Fast())) {   // 撃墜: 黒丸が斜め上へ加速して飛んでいく
+				s.end = 5; s.endT = 0;
+				s.orbMode = 6;
+				s.orbV = { s.orbSide * 22.0f, 15.0f };
+				s.burstT = -1;
+			}
+		} else if (s.end == 5) {
+			// ===== 撃墜(最初の30Fはスロー。画面外に出た所で大きく光る) =====
+			camX = s.baseX; camZ = 1.3f; camY = GroundCamY(camZ, 570.0f);
+			if (s.orbMode == 6) {
+				if (s.endT >= 30 || s.endT % 2 == 0) {
+					s.orbP.x += s.orbV.x;
+					s.orbP.y += s.orbV.y;
+					s.orbV.x *= 1.07f;
+					s.orbV.y *= 1.07f;
+					s.orbRot += kOrbBlowSpin;
+				}
+				const int scx = sx(s.orbP.x), scy = sy(s.orbP.y);
+				if (scx < -80 || scx > 1360 || scy < -80 || scy > 800) {
+					// 画面の外側で爆発する(画面内へ押し戻さない。遠くなりすぎないよう、すぐ外の帯に収める)
+					s.burstX = static_cast<float>(scx);
+					if (s.burstX < -100.0f) s.burstX = -100.0f;
+					if (s.burstX > 1380.0f) s.burstX = 1380.0f;
+					s.burstY = static_cast<float>(scy);
+					if (s.burstY < -100.0f) s.burstY = -100.0f;
+					if (s.burstY > 820.0f) s.burstY = 820.0f;
+					s.orbMode = 5; s.burstT = 0;
+					s.hitStop = 8; s.flash = 1.0f;
+					ShakeCamera(40.0f, 40);
+				}
+			}
+			if (s.burstT >= 0) {
+				++s.burstT;
+				if (s.burstT >= 80) { s.end = 6; s.endT = 0; }
+			}
+		} else if (s.end == 6) {
+			// ===== 白くフェードアウト → エンディングへ =====
+			camX = s.baseX; camZ = 1.0f; camY = GroundCamY(camZ, 560.0f);
+			s.white += 1.0f / 60.0f;
+			if (s.white > 1.0f) s.white = 1.0f;
+			s.bars -= 1.0f / 30.0f;
+			if (s.bars < 0.0f) s.bars = 0.0f;
+			if (s.endT >= 120) {
+				SetCameraZoomOverride(0.0f);
+				s.end = 7;
+				ChangeScene(Scene::Ending);   // エピローグを流しながらエンディングへ
+				return;
+			}
+		}
+		SetLargeArenaCamera(true, camX, camY);
+		SetCameraZoomOverride(camZ);
+		return;
+	}
+	SyncTargets();
+	if (arena.Update()) { Init();return; }
+	auto& player = arena.GetPlayer();s.p = player.GetPosition();
+	updatePatrol();
+	SyncTargets();
 
-    //引き剝がしガイド用の処理
-    {
-        const auto snap = ExactPlayerBattle::GetSnapshot();
-        constexpr int kForm4FixedGrips = 8;
-        static int prevScrewGrip4[2] = { -1, -1 };
+	//引き剝がしガイド用の処理
+	{
+		const auto snap = ExactPlayerBattle::GetSnapshot();
+		constexpr int kForm4FixedGrips = 8;
+		static int prevScrewGrip4[2] = { -1, -1 };
 
-        for (int h = 0; h < 2; ++h) {
-            int attachedGrip = -1;
+		for (int h = 0; h < 2; ++h) {
+			int attachedGrip = -1;
 
-            if (!s.cleared && !s.rushing && remaining() > 0) {
-                const int gripIdx = snap.handGripIndex[h];
-                if (snap.handAttached[h] && gripIdx >= kForm4FixedGrips && gripIdx != CoreGripIndex) {
-                    const int partIdx = gripIdx - kForm4FixedGrips;
-                    if (arena.ScrewExists(partIdx)) {
-                        attachedGrip = gripIdx;
-                        SetPeelOffGuidePos(h, arena.GetScrewWorldPosition(partIdx));
-                        SetPeelOffGuideRadius(h, arena.GetScrewRequiredTension(partIdx));
-                    }
-                }
-            }
+			if (!s.cleared && !s.rushing && remaining() > 0) {
+				const int gripIdx = snap.handGripIndex[h];
+				if (snap.handAttached[h] && gripIdx >= kForm4FixedGrips && gripIdx != CoreGripIndex) {
+					const int partIdx = gripIdx - kForm4FixedGrips;
+					if (arena.ScrewExists(partIdx)) {
+						attachedGrip = gripIdx;
+						SetPeelOffGuidePos(h, arena.GetScrewWorldPosition(partIdx));
+						SetPeelOffGuideRadius(h, arena.GetScrewRequiredTension(partIdx));
+					}
+				}
+			}
 
-            if (attachedGrip >= 0) {
-                if (prevScrewGrip4[h] != attachedGrip) {
-                    TriggerPeelOffGuide(h, true);
-                }
-            } else {
-                if (prevScrewGrip4[h] >= 0) {
-                    TriggerPeelOffGuide(h, false);
-                }
-            }
-            prevScrewGrip4[h] = attachedGrip;
-        }
-    }
+			if (attachedGrip >= 0) {
+				if (prevScrewGrip4[h] != attachedGrip) {
+					TriggerPeelOffGuide(h, true);
+				}
+			} else {
+				if (prevScrewGrip4[h] >= 0) {
+					TriggerPeelOffGuide(h, false);
+				}
+			}
+			prevScrewGrip4[h] = attachedGrip;
+		}
+	}
 
-    SetLargeArenaCamera(true, s.p.x, s.p.y);
-    ++s.frame;
-    BossPartsEditor::TickAnimation();
-    GameHudEditor::Tick(!player.IsDefeated());
-    for (int peel = player.ConsumeArmorPeelRequest(); peel >= 0; peel = player.ConsumeArmorPeelRequest())
-        PeelPart(peel, player);
-    if (s.rushing) {
-        const Vector2 target = eyePosition();
-        SetBossMashCamera(true, (s.p.x + target.x) * 0.5f, (s.p.y + target.y) * 0.5f);
-        if (s.bossHp <= 0) {
-            stopCoreRush();
-            CreateExplosionEffect(target, TypeDrawEffect::Obj);
-            s.cleared = true;
-            ScoreSystem::OnFinalClear(player.GetHp(), player.GetMaxHp());
-        } else {
-            return;
-        }
-    }
-    if (s.cleared) {
-        endAttack(); s.repair = -1;
-        for (auto& b : s.shots) b.life = 0;
-        // ---- 撃破後イベントの準備 ----
-        s.end = 1; s.endT = 0; s.flash = 1.0f;
-        ExactPlayerBattle::RequestReleaseAllGrips();
-        s.playerP = { s.p.x, s.p.y - 34.0f };            // 主人公の初期位置
-        if (s.playerP.y < Floor) s.playerP.y = Floor;
-        s.playerVy = 0.0f;
-        s.orbSide = 1.0f;                                  // 黒丸の落下位置
-        if (s.p.x > W - 520.0f) s.orbSide = -1.0f;
-        s.orbLandX = s.p.x + s.orbSide * 380.0f;
-        if (s.orbLandX < 150.0f) s.orbLandX = 150.0f;
-        if (s.orbLandX > W - 150.0f) s.orbLandX = W - 150.0f;
-        s.baseX = (s.p.x + s.orbLandX) * 0.5f;
-        s.orbP = eye; s.orbMode = 0;
-        s.dashTo = s.orbLandX - s.orbSide * 150.0f;
-        SetLargeArenaCameraFree(true);                     // 撃破後のカメラ範囲を広げる
-        ShakeCamera(16.0f, 40);
-        return;
-    }
-    if (remaining() == 0) {
-        const auto snapshot = ExactPlayerBattle::GetSnapshot();
-        const bool grippedEye = (snapshot.handGripIndex[0] == CoreGripIndex && snapshot.handAttached[0]) ||
-            (snapshot.handGripIndex[1] == CoreGripIndex && snapshot.handAttached[1]);
-        if (grippedEye || player.HitTestEnemy(eyePosition(), 65.0f) != PortalAttackKind::None)
-            startCoreRush(eyePosition());
-        return;
-    }
-    if (!GameHudEditor::UsesHp())player.SetCurrentHpForEditor(player.GetMaxHp());
-    if (player.IsDefeated() || GameHudEditor::IsTimeUp()) { ChangeScene(Scene::GameOver);return; }
-    // 攻撃用の内部目標座標。常時照準・レーザーは表示しない。
-    s.aim.x += (s.p.x - s.aim.x) * AimSpeed;s.aim.y += (s.p.y - s.aim.y) * AimSpeed;
-    if (s.stagger == 0) updateRepair();
-    if (s.attack < 0 && s.repair < 0 && s.stagger == 0 && remaining() > 0) {
-        if (s.rest > 0) --s.rest;
-        else for (int j = 0; j < 4; ++j) {
-            const int i = (s.next + j) % 4;
-            if (!tuning.enabled[i] || !usableAttack(i)) continue;
-            s.attack = i; s.warning = tuning.warning[i]; s.next = (i + 1) % 4; s.age = 0; s.locked = s.aim; s.removed = -1;
-            if (i == 3) {
-                float best = 1e9f;
-                for (int k = 0;k < 8;++k) if (arena.IsForm4GripAvailable(k)) {
-                    const float d = len(sub(gpPos[k], s.p));
-                    if (d < best) { best = d; s.removed = k; }
-                }
-            }
-            break;
-        }
-    }
-    if (s.attack >= 0) {
-        ++s.age;
-        switch (s.attack) {
-        case 0: // ナパーム：固定した落下地点を順番に攻撃し、床に炎が残る。
-            for (int i = 0;i < NapalmCount;++i) {
-                const int t = s.age - s.warning - i * NapalmStep;
-                const float x = napalmX(i);
-                const float radius = PortalPlayer::DamageRadius();
-                for (Vector2 center : player.DamageCenters()) {
-                    const float dx = std::fabs(center.x - x);
-                    if (t >= 0 && t < NapalmBlast && dx < NapalmHalfWidth + radius) {
-                        if (damage(tuning.damage[0], { x,center.y })) break;
-                    }
-                    else if (t >= NapalmBlast && t < NapalmEnd && dx < 115 + radius &&
-                        center.y - radius < Floor + FlameHeight) {
-                        if (damage(tuning.flameDamage, { x,Floor })) break;
-                    }
-                }
-            }
-            if (s.age >= s.warning + (NapalmCount - 1) * NapalmStep + NapalmEnd) endAttack();
-            break;
-        case 1: // 連射：予兆で照準を固定し、3回の連射ごとに狙い直す。
-            if (s.age >= s.warning && s.age < s.warning + 165) {
-                const int burst = (s.age - s.warning) % 55;
-                if (burst == 0) s.locked = s.aim;
-                if (burst < 36 && burst % 6 == 0) {
-                    const Vector2 origin = emitter(1);
-                    const Vector2 u = unit(sub(s.locked, origin));
-                    spawn(origin, { u.x * tuning.bulletSpeed,u.y * tuning.bulletSpeed }, false);
-                }
-            }
-            if (s.age >= s.warning + 165) endAttack();
-            break;
-        case 2: // 反射カッター：斜めに2発、残り2部位以下なら3発。
-            if (s.age == s.warning || s.age == s.warning + 35 || (remaining() <= 2 && s.age == s.warning + 70)) {
-                const Vector2 origin = emitter(2);
-                const Vector2 d = sub(s.locked, origin);
-                const float v = tuning.cutterSpeed * 0.70710678f;
-                const float vy = d.y < 0 ? -v : v;
-                spawn(origin, { d.x < 0 ? -v : v,s.age == s.warning + 35 ? -vy : vy }, true);
-            }
-            if (s.age > s.warning + 80) endAttack();
-            break;
-        case 3: // GP引き抜き：予兆中に別のGPへ逃げる。最低3点は残す。
-            if (s.age == s.warning && s.removed >= 0 && arena.IsForm4GripAvailable(s.removed) && canRemoveGrip()) {
-                s.gp[s.removed] = false;
-                arena.RemoveForm4Grip(s.removed);
-            }
-            if (s.age >= s.warning + 20) endAttack();
-            break;
-        }
-    }
-    updateShots();
+	SetLargeArenaCamera(true, s.p.x, s.p.y);
+	++s.frame;
+	BossPartsEditor::TickAnimation();
+	GameHudEditor::Tick(!player.IsDefeated());
+	for (int peel = player.ConsumeArmorPeelRequest(); peel >= 0; peel = player.ConsumeArmorPeelRequest())
+		PeelPart(peel, player);
+	if (s.rushing) {
+		const Vector2 target = eyePosition();
+		SetBossMashCamera(true, (s.p.x + target.x) * 0.5f, (s.p.y + target.y) * 0.5f);
+		if (s.bossHp <= 0) {
+			stopCoreRush();
+			CreateExplosionEffect(target, TypeDrawEffect::Obj);
+			s.cleared = true;
+			ScoreSystem::OnFinalClear(player.GetHp(), player.GetMaxHp());
+		} else {
+			return;
+		}
+	}
+	if (s.cleared) {
+		endAttack(); s.repair = -1;
+		for (auto& b : s.shots) b.life = 0;
+		// ---- 撃破後イベントの準備 ----
+		s.end = 1; s.endT = 0; s.flash = 1.0f;
+		ExactPlayerBattle::RequestReleaseAllGrips();
+		s.playerP = { s.p.x, s.p.y - 34.0f };            // 主人公の初期位置
+		if (s.playerP.y < Floor) s.playerP.y = Floor;
+		s.playerVy = 0.0f;
+		s.orbSide = 1.0f;                                  // 黒丸の落下位置
+		if (s.p.x > W - 520.0f) s.orbSide = -1.0f;
+		s.orbLandX = s.p.x + s.orbSide * 380.0f;
+		if (s.orbLandX < 150.0f) s.orbLandX = 150.0f;
+		if (s.orbLandX > W - 150.0f) s.orbLandX = W - 150.0f;
+		s.baseX = (s.p.x + s.orbLandX) * 0.5f;
+		s.orbP = eye; s.orbMode = 0;
+		s.dashTo = s.orbLandX - s.orbSide * 150.0f;
+		SetLargeArenaCameraFree(true);                     // 撃破後のカメラ範囲を広げる
+		ShakeCamera(16.0f, 40);
+		return;
+	}
+	if (remaining() == 0) {
+		const auto snapshot = ExactPlayerBattle::GetSnapshot();
+		const bool grippedEye = (snapshot.handGripIndex[0] == CoreGripIndex && snapshot.handAttached[0]) ||
+			(snapshot.handGripIndex[1] == CoreGripIndex && snapshot.handAttached[1]);
+		if (grippedEye || player.HitTestEnemy(eyePosition(), 65.0f) != PortalAttackKind::None)
+			startCoreRush(eyePosition());
+		return;
+	}
+	if (!GameHudEditor::UsesHp())player.SetCurrentHpForEditor(player.GetMaxHp());
+	if (player.IsDefeated() || GameHudEditor::IsTimeUp()) { ChangeScene(Scene::GameOver);return; }
+	// 攻撃用の内部目標座標。常時照準・レーザーは表示しない。
+	s.aim.x += (s.p.x - s.aim.x) * AimSpeed;s.aim.y += (s.p.y - s.aim.y) * AimSpeed;
+	if (s.stagger == 0) updateRepair();
+	if (s.attack < 0 && s.repair < 0 && s.stagger == 0 && remaining() > 0) {
+		if (s.rest > 0) --s.rest;
+		else for (int j = 0; j < 4; ++j) {
+			const int i = (s.next + j) % 4;
+			if (!tuning.enabled[i] || !usableAttack(i)) continue;
+			s.attack = i; s.warning = tuning.warning[i]; s.next = (i + 1) % 4; s.age = 0; s.locked = s.aim; s.removed = -1;
+			if (i == 3) {
+				float best = 1e9f;
+				for (int k = 0;k < 8;++k) if (arena.IsForm4GripAvailable(k)) {
+					const float d = len(sub(gpPos[k], s.p));
+					if (d < best) { best = d; s.removed = k; }
+				}
+			}
+			break;
+		}
+	}
+	if (s.attack >= 0) {
+		++s.age;
+		switch (s.attack) {
+		case 0: // ナパーム：固定した落下地点を順番に攻撃し、床に炎が残る。
+			for (int i = 0;i < NapalmCount;++i) {
+				const int t = s.age - s.warning - i * NapalmStep;
+				const float x = napalmX(i);
+				const float radius = PortalPlayer::DamageRadius();
+				for (Vector2 center : player.DamageCenters()) {
+					const float dx = std::fabs(center.x - x);
+					if (t >= 0 && t < NapalmBlast && dx < NapalmHalfWidth + radius) {
+						if (damage(tuning.damage[0], { x,center.y })) break;
+					} else if (t >= NapalmBlast && t < NapalmEnd && dx < 115 + radius &&
+						center.y - radius < Floor + FlameHeight) {
+						if (damage(tuning.flameDamage, { x,Floor })) break;
+					}
+				}
+			}
+			if (s.age >= s.warning + (NapalmCount - 1) * NapalmStep + NapalmEnd) endAttack();
+			break;
+		case 1: // 連射：予兆で照準を固定し、3回の連射ごとに狙い直す。
+			if (s.age >= s.warning && s.age < s.warning + 165) {
+				const int burst = (s.age - s.warning) % 55;
+				if (burst == 0) s.locked = s.aim;
+				if (burst < 36 && burst % 6 == 0) {
+					const Vector2 origin = emitter(1);
+					const Vector2 u = unit(sub(s.locked, origin));
+					spawn(origin, { u.x * tuning.bulletSpeed,u.y * tuning.bulletSpeed }, false);
+				}
+			}
+			if (s.age >= s.warning + 165) endAttack();
+			break;
+		case 2: // 反射カッター：斜めに2発、残り2部位以下なら3発。
+			if (s.age == s.warning || s.age == s.warning + 35 || (remaining() <= 2 && s.age == s.warning + 70)) {
+				const Vector2 origin = emitter(2);
+				const Vector2 d = sub(s.locked, origin);
+				const float v = tuning.cutterSpeed * 0.70710678f;
+				const float vy = d.y < 0 ? -v : v;
+				spawn(origin, { d.x < 0 ? -v : v,s.age == s.warning + 35 ? -vy : vy }, true);
+			}
+			if (s.age > s.warning + 80) endAttack();
+			break;
+		case 3: // GP引き抜き：予兆中に別のGPへ逃げる。最低3点は残す。
+			if (s.age == s.warning && s.removed >= 0 && arena.IsForm4GripAvailable(s.removed) && canRemoveGrip()) {
+				s.gp[s.removed] = false;
+				arena.RemoveForm4Grip(s.removed);
+			}
+			if (s.age >= s.warning + 20) endAttack();
+			break;
+		}
+	}
+	updateShots();
 }
 void Stage4::Draw() {
-    RenderCamera::Scope camera(RenderCamera::Background);
-    Novice::DrawBox(0, 0, 1280, 720, 0, 0x182333FF, kFillModeSolid);
-    // 撃破後はカメラがステージ外も映すので、背景と地面は左右・下へ広く伸ばしておく
-    box({ W / 2,(H - 1500.0f) * 0.5f }, W + 12000.0f, H + 4500.0f, 0x26384AFF);
-    camera.Set(RenderCamera::Floor); box({ W / 2,(Floor - 3000.0f) * 0.5f }, W + 12000.0f, Floor + 3000.0f, 0x566879FF);
+	RenderCamera::Scope camera(RenderCamera::Background);
+	Novice::DrawBox(0, 0, 1280, 720, 0, 0x182333FF, kFillModeSolid);
+	// 撃破後はカメラがステージ外も映すので、背景と地面は左右・下へ広く伸ばしておく
+	box({ W / 2,(H - 1500.0f) * 0.5f }, W + 12000.0f, H + 4500.0f, 0x26384AFF);
+	camera.Set(RenderCamera::Floor); box({ W / 2,(Floor - 3000.0f) * 0.5f }, W + 12000.0f, Floor + 3000.0f, 0x566879FF);
 
-    camera.Set(RenderCamera::Grip);
-    DrawPlayUiAsBackground();
-    DrawEffectAsBG();
-    camera.Set(RenderCamera::Boss);
-    Vector2 drawBody = body;   // 撃破後は崩れて沈みながら震える
-    if (s.end >= 1) {
-        drawBody.x += std::sin(static_cast<float>(s.anim) * 1.7f) * 14.0f * (1.0f - s.crumble);
-        drawBody.y -= s.crumble * s.crumble * 1700.0f;   // 画面の下の外まで落ち切る
-    }
-    if (!(s.end >= 1 && s.crumble >= 1.0f)) {
-        BossPartsEditor::SetMode(remaining() == 0 || s.stagger > 0 ? 2 : (s.attack >= 0 ? 1 : 0));
-        BossPartsEditor::DrawWorld(3, drawBody, false, linkedPartVisible, 0.0f, 0.0f, &defaultArt);
-    }
+	camera.Set(RenderCamera::Grip);
+	DrawPlayUiAsBackground();
+	DrawEffectAsBG();
+	camera.Set(RenderCamera::Boss);
+	Vector2 drawBody = body;   // 撃破後は崩れて沈みながら震える
+	if (s.end >= 1) {
+		drawBody.x += std::sin(static_cast<float>(s.anim) * 1.7f) * 14.0f * (1.0f - s.crumble);
+		drawBody.y -= s.crumble * s.crumble * 1700.0f;   // 画面の下の外まで落ち切る
+	}
+	if (!(s.end >= 1 && s.crumble >= 1.0f)) {
+		BossPartsEditor::SetMode(remaining() == 0 || s.stagger > 0 ? 2 : (s.attack >= 0 ? 1 : 0));
+		BossPartsEditor::DrawWorld(3, drawBody, false, linkedPartVisible, 0.0f, 0.0f, &defaultArt);
+	}
 
-    arena.DrawCustomScrews();
-    camera.Set(RenderCamera::Grip);
-    if (!s.cleared) for (int i = 0;i < 4;++i) { circle(partPos[i], 48, s.parts[i] > 0 ? 0xE5B65CFF : 0x444444FF, false);if (s.parts[i] > 0 && RenderCamera::Visible())Novice::ScreenPrintf(sx(partPos[i].x) - 12, sy(partPos[i].y) - 8, "%d: %d%%", i + 1, static_cast<int>(arena.GetPartLoosen(i + 1) * 100.0f)); }
-    if (!remaining() && !s.cleared)circle(eye, 65, 0xFF7055FF, false);
-    camera.Set(RenderCamera::Attack);
-    // 常時照準は描画しない。攻撃固有の予兆だけを表示する。
-    if (s.attack == 0 && s.age < s.warning) circle(emitter(0), 24.0f + s.age * 0.4f, 0xFA986CFF, false);
-    if (s.attack == 0)for (int i = 0;i < NapalmCount;++i) {
-        const int t = s.age - s.warning - i * NapalmStep; const float x = napalmX(i);
-        if (t < 0) { box({ x,Floor + 5.0f }, NapalmHalfWidth * 2.0f, 10.0f, 0xF4C85AFF);box({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xF4C85A66, false); }
-        else if (t < NapalmBlast) {
-            box({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xFF6335A0);box({ x,(H + Floor) / 2 }, 95.0f, H - Floor, 0xFFE2A5C0);
-            const float flashY = H - (H - Floor) * static_cast<float>(t) / NapalmBlast;
-            circle({ x,flashY }, 42.0f, 0xFFF3C8FF);
-        }
-        else if (t < NapalmEnd) { for (int j = 0;j < 7;++j) { float h = 60.0f + 20.0f * std::fabs(std::sin(static_cast<float>(s.frame) * 0.18f + static_cast<float>(j)));box({ x - 105.0f + 35.0f * static_cast<float>(j),Floor + h / 2 }, 30.0f, h, 0xFF8035A0); } }
-    }
-    if (s.attack == 1) { const Vector2 p = emitter(1);if (s.age < s.warning)circle(p, 20.0f + static_cast<float>(s.age) * 0.7f, 0xFFCB65FF, false);else if ((s.age - s.warning) % 55 % 6 < 2 && (s.age - s.warning) % 55 < 36) { circle(p, 38.0f, 0xFFB54AFF);circle(p, 18.0f, 0xFFF1B0FF); } }
-    if (s.attack == 2 && s.age < s.warning)circle(emitter(2), 25.0f + static_cast<float>(s.age), 0xD8E5F0FF, false);
-    if (s.attack == 3 && s.removed >= 0 && s.age < s.warning + 20) {
-        const Vector2 a = emitter(3), target = gpPos[s.removed];
-        if (s.age < s.warning) {
-            circle(target, 45.0f + 8.0f * std::sin(s.age * 0.2f), 0xFF6666FF, false);
-            circle(target, 55.0f, 0xFFCC66FF, false);
-        }
-        const float extension = static_cast<float>((std::min)(45, s.warning));
-        const float reach = s.age < s.warning ? clamp(static_cast<float>(s.age) / extension, 0.0f, 1.0f) : clamp(1.0f - static_cast<float>(s.age - s.warning) / 20.0f, 0.0f, 1.0f);
-        const Vector2 tip = { a.x + (target.x - a.x) * reach,a.y + (target.y - a.y) * reach };
-        for (int j = -2;j <= 2;++j) { const float offset = static_cast<float>(j) * 3.0f;line({ a.x + offset,a.y }, { tip.x + offset,tip.y }, 0xDA8EFFFF); }
-        circle(tip, 24.0f, 0xDA8EFFFF, false);if (s.age >= s.warning)circle(tip, 12.0f, 0xE5B65CFF);
-    }
-    for (const auto& b : s.shots)if (b.life) {
-        for (int j = 1;j <= 4;++j) { const float f = static_cast<float>(j) * 1.4f;circle({ b.p.x - b.v.x * f,b.p.y - b.v.y * f }, b.cutter ? 18.0f : 5.0f, b.cutter ? 0xA6C8E040 : 0xFFB54A70); }
-        circle(b.p, b.cutter ? 34.0f : 10.0f, b.cutter ? 0xD8E5F0FF : 0xFFCB65FF);
-        if (b.cutter) { const float a = static_cast<float>(s.frame) * 0.25f;for (int i = 0;i < 8;++i) { const float q = a + static_cast<float>(i) * 0.78539816f;line(b.p, { b.p.x + std::cos(q) * 48.0f,b.p.y + std::sin(q) * 48.0f }, 0xFFFFFFFF); } }
-        else circle(b.p, 4.0f, 0xFFF4C8FF);
-    }
-    if (s.repair >= 0) {
-        const Vector2 target = arena.GetScrewWorldPosition(s.repair);
-        line(partPos[3], target, s.repairAge <= 30 ? 0xFFE080AA : 0x80FF80FF);
-        circle(target, 55.0f, 0x80FF80FF, false);
-    }
-    camera.Set(RenderCamera::None);
-    // 黒丸(撃破後)。K.O.中だけは背景1枚の手前に出すため、呼ぶ位置を変えられるようにしている
-    auto drawOrb = [&]() {
-        const float zr = GetCameraZoom();
-        if (s.orbMode != 0 && s.orbMode != 5) {
-            Vector2 oc = { static_cast<float>(sx(s.orbP.x)), static_cast<float>(sy(s.orbP.y)) };
-            float ow = 110.0f * zr, oh = 110.0f * zr;
-            if (s.orbMode == 6) {   // 撃墜の軌跡
-                for (int k = 6; k >= 1; --k) {
-                    const int tx = sx(s.orbP.x - s.orbV.x * static_cast<float>(k) * 0.8f);
-                    const int ty = sy(s.orbP.y - s.orbV.y * static_cast<float>(k) * 0.8f);
-                    const int tr = sc(50.0f - static_cast<float>(k) * 4.0f);
-                    const float tsz = static_cast<float>(tr) * 2.6f;
-                    Cutscene::DrawTex(fxGlowTex, { static_cast<float>(tx), static_cast<float>(ty) }, tsz, tsz, 0.0f,
-                        0, 0, 128, 128, 0xFFFFFF00u | static_cast<unsigned int>(150 - k * 20), false, 0);
-                }
-            }
-            Cutscene::DrawTex(((s.orbMode == 2 || s.orbMode == 3) && orbFallTex >= 0) ? orbFallTex : orbTex, oc, ow, oh, s.orbRot, 0, 0, 128, 128, 0xFFFFFFFF, false, 0x15101EFF);
-            if (s.orbMode == 3) {
-                // 目を回す: 頭の上をゆっくり回る星(スプライト・3つ・小さめ)
-                for (int k = 0; k < 3; ++k) {
-                    const float a = static_cast<float>(s.anim) * 0.10f + static_cast<float>(k) * 2.0944f;
-                    const float stx = oc.x + std::cos(a) * 54.0f * zr;
-                    const float sty = oc.y - 60.0f * zr + std::sin(a) * 10.0f * zr;
-                    const float sz = 20.0f * zr;
-                    const unsigned int alpha = static_cast<unsigned int>(190.0f + 50.0f * std::sin(a));   // 奥側は少し薄く
-                    Cutscene::DrawTex(starTex, { stx, sty }, sz, sz, static_cast<float>(s.anim) * 0.05f + static_cast<float>(k),
-                        0, 0, starW, starH, 0xFFFFFF00u | alpha, false, 0xFFE45AFF);
-                }
-            }
-        }
-    };
-    if (s.end >= 1) {
-        // 残骸と黒丸を描画
-        for (const Debris& db : s.debris) {
-            if (!db.on) continue;
-            const int dx = sx(db.p.x), dy = sy(db.p.y), dw = sc(db.w), dh = sc(db.h);
-            if (fxDebrisTex >= 0) {
-                const float dsz = static_cast<float>((std::max)(dw, dh)) * 1.4f;
-                Cutscene::DrawTex(fxDebrisTex, { static_cast<float>(dx), static_cast<float>(dy) }, dsz, dsz, -db.rot,
-                    db.shape * 64, 0, 64, 64, db.color, false, 0);
-            }
-        }
-        if (s.end != 4) drawOrb();   // K.O.では背景の前に描画
-    }
-    // 爆発・衝撃リング・閃光を描画する
-    {
-        const float zr = GetCameraZoom();
-        for (const Fx& f : fx) {
-            if (!f.on) continue;
-            const float k = static_cast<float>(f.t) / static_cast<float>(f.life);
-            const Vector2 fc = { static_cast<float>(sx(f.p.x)), static_cast<float>(sy(f.p.y)) };
-            if (f.kind == 0) {
-                if (fxExpTex < 0) continue;
-                const int frame = (std::min)(11, static_cast<int>(k * 12.0f));
-                const float fs = 260.0f * f.scale * zr;
-                Cutscene::DrawTex(fxExpTex, fc, fs, fs, 0.0f, frame * 192, 0, 192, 192, 0xFFFFFFFF, false, 0);
-            } else if (f.kind == 1) {
-                if (fxRingTex < 0) continue;
-                const float ease = 1.0f - (1.0f - k) * (1.0f - k);
-                const float fs = (80.0f + 760.0f * ease) * f.scale * zr;
-                Novice::SetBlendMode(kBlendModeAdd);
-                Cutscene::DrawTex(fxRingTex, fc, fs, fs, 0.0f, 0, 0, 256, 256, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * (1.0f - k)), false, 0);
-                Novice::SetBlendMode(kBlendModeNormal);
-            } else {
-                if (fxFlareTex < 0) continue;
-                const float fs = 260.0f * f.scale * zr * (1.0f - 0.4f * k);
-                Novice::SetBlendMode(kBlendModeAdd);
-                Cutscene::DrawTex(fxFlareTex, fc, fs, fs, 0.0f, 0, 0, 256, 256, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * (1.0f - k * k)), false, 0);
-                Novice::SetBlendMode(kBlendModeNormal);
-            }
-        }
-    }
-    PrepareGameOverStagePlayerDraw();
-    DrawEffectAsObj();
-    PrepareGameOverStagePlayerDraw();
-    if (s.end >= 1) ExactPlayerBattle::SetDrawHidden(true);   // 撃破後は演出用の絵に差し替え
-    arena.DrawPlayer();
-    arena.GetPlayer().DrawDamageHitboxGlow(s.end < 1 && !GetGameOverEffect().playerHidden);
-    DrawEffectAsUI();
-    if (s.end < 1) GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, kBossMaxHp, remaining(), s.maxParts, s.rushing);
-    camera.Set(RenderCamera::Text);
-    if (s.end < 1) RenderCameraDraw::Print(20, 190, "FORM 4 / PARTS %d/%d", remaining(), s.maxParts);
-    if (s.rushing) RenderCameraDraw::Print(20, 212, "FINISH RUSH!");
-    // 攻撃予告を表示する。
-    const char* attackNames[] = { "NAPALM", "BURST", "CUTTER", "GRIP BREAK" };
-    if (s.attack >= 0) RenderCameraDraw::Print(20, 212, "%s", attackNames[s.attack]);
-    else if (s.repair >= 0) RenderCameraDraw::Print(20, 212, "REPAIR / PART %d", s.repair);
-    else if (!remaining() && !s.cleared) RenderCameraDraw::Print(20, 212, "CORE OPEN");
-    else if (!s.cleared) RenderCameraDraw::Print(20, 212, "REST");
-    camera.Set(RenderCamera::None);
-    if (s.end >= 1 && s.end <= 6) {
-        // 撃破後の画面演出
-        if (s.end == 4) {
-            float dim = static_cast<float>(s.endT) / 8.0f;
-            if (dim > 1.0f) dim = 1.0f;
-            Novice::DrawBox(0, 0, 1280, 720, 0.0f, (kKoBackColor & 0xFFFFFF00u) | static_cast<unsigned int>(255.0f * dim), kFillModeSolid);
-            if (fxRaysTex >= 0) {
-                Novice::SetBlendMode(kBlendModeAdd);
-                Cutscene::DrawTex(fxRaysTex, { 640.0f, 300.0f }, 1700.0f, 1700.0f, static_cast<float>(s.endT) * 0.006f, 0, 0, 1024, 1024,
-                    0xFFFFFF00u | static_cast<unsigned int>(150.0f * dim), false, 0);
-                Novice::SetBlendMode(kBlendModeNormal);
-            }
-        }
-        const float zoom = GetCameraZoom();
-        const int pTex = AssetEditor::Handle(AssetEditor::PlayerIdle);
-        const float pw = static_cast<float>(s.psw) * s.pds * zoom;
-        const float ph = static_cast<float>(s.psh) * s.pds * zoom;
-        Vector2 pc = { static_cast<float>(sx(s.playerP.x)), static_cast<float>(sy(s.playerP.y)) - ph * 0.5f };
-        Cutscene::DrawTex(pTex, pc, pw, ph, 0.0f, s.psx, s.psy, s.psw, s.psh, 0xFFFFFFFF, s.orbSide < 0.0f, 0xFF78BCFF);
-        if (s.end == 4) drawOrb();   // K.O.では背景の前に描画
+	//arena.DrawCustomScrews();
+	camera.Set(RenderCamera::Grip);
 
-        // 叫びの集中線を表示
-        if (s.end == 3 && s.talk >= 4 && s.talk <= 6 && fxSpeedTex >= 0) {
-            float lk = static_cast<float>(s.endT) / static_cast<float>(kSpeedLineInFrames);
-            if (lk > 1.0f) lk = 1.0f;
-            const float le = Cutscene::Apply(Cutscene::Ease::OutBack, lk);   // 少し行き過ぎてから戻る
-            const float sp = kSpeedLineFromScale + (1.25f - kSpeedLineFromScale) * le;
-            float la = static_cast<float>(s.endT) / 5.0f;
-            if (la > 1.0f) la = 1.0f;
-            Cutscene::DrawTex(fxSpeedTex, { 640.0f, 360.0f }, 1280.0f * sp, 720.0f * sp, 0.0f, 0, 0, 1280, 720,
-                0xFFFFFF00u | static_cast<unsigned int>(200.0f * la), false, 0);
-        }
+#pragma region ネジ
+	if (!s.cleared) {
 
-        // K.O.: 暗転 → 放射状の光 → K.O.の絵が拡大から着地して震える(すべてスプライト)
-        if (s.end == 4) {
-            const int kt = s.endT;
-            const float scl = 0.78f;   // 最終幅 約700px(拡大の演出はつけない)
-            float shk = 0.0f;
-            if (fxKoTex >= 0) {
-                float ka = static_cast<float>(kt) / 4.0f;
-                if (ka > 1.0f) ka = 1.0f;
-                Cutscene::DrawTex(fxKoTex, { 640.0f + shk, 300.0f }, static_cast<float>(koW) * scl, static_cast<float>(koH) * scl, 0.0f,
-                    0, 0, koW, koH, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * ka), false, 0);
-            } else {
-                Novice::ScreenPrintf(560, 300, "[fx/ko.png missing]");
-            }
-        }
+		// 1. 基本ネジ (ID 1～4)
+		for (int i = 0; i < 4; ++i) {
+			if (!s.isBaseScrewAlive[i]) continue;
 
-        // 撃墜: 画面の端で大きく光る(放射状の光・黒いリング すべてスプライト)
-        if (s.end == 5 && s.burstT >= 0) {
-            const float bt = static_cast<float>(s.burstT);
-            const float bx = s.burstX, by = s.burstY;
-            const float fade = 1.0f - bt / 80.0f;
-            Novice::SetBlendMode(kBlendModeAdd);
-            if (fxRaysTex >= 0) {
-                const float rs = 300.0f + bt * 40.0f;
-                Cutscene::DrawTex(fxRaysTex, { bx, by }, rs, rs, bt * 0.02f, 0, 0, 1024, 1024, 0xFFF2A000u | static_cast<unsigned int>(230.0f * fade), false, 0);
-            }
-            Novice::SetBlendMode(kBlendModeNormal);
-            for (int q = 0; q < 3; ++q) {   // 画面の外側から広がってくる黒いリング(黒スプライト。通常ブレンド)
-                const float rs = (20.0f + bt * 16.0f - static_cast<float>(q) * 4.0f) * 2.0f + static_cast<float>(q) * 26.0f;
-                const unsigned int ra = static_cast<unsigned int>(255.0f * fade);
-                if (fxRingBlackTex >= 0) {
-                    Cutscene::DrawTex(fxRingBlackTex, { bx, by }, rs, rs, 0.0f, 0, 0, 256, 256, 0xFFFFFF00u | ra, false, 0);
-                } else if (fxRingTex >= 0) {   // 代替リングを表示
-                    Novice::SetBlendMode(kBlendModeAdd);
-                    Cutscene::DrawTex(fxRingTex, { bx, by }, rs, rs, 0.0f, 0, 0, 256, 256, 0xFFFFFF00u | ra, false, 0);
-                    Novice::SetBlendMode(kBlendModeNormal);
-                }
-            }
-        }
+			DrawScrew(i + 1, partPos[i]);
+		}
 
-        // 上下の黒帯・会話・閃光・白フェード
-        const int bh = static_cast<int>(kBarH * s.bars);
-        if (bh > 0) {
-            Novice::DrawBox(0, 0, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
-            Novice::DrawBox(0, 720 - bh, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
-        }
-        if (s.end >= 3 && s.end <= 5) Cutscene::DrawEventHint();   // 長押し:早送り / Tab:スキップ(常時)
-        Cutscene::BubbleDraw();
-        if (s.white > 0.0f) Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * s.white), kFillModeSolid);
-    }
-    // ゲームオーバー幕はUIの上に描画する
+		// 2. カスタムネジ (ID 5以降)
+		for (int id = 5; id <= PeelEditor::RuntimeCount(3); ++id) {
+			if (!PeelEditor::Enabled(3, id)) continue;
+
+			const int target = PeelEditor::TargetId(3, id);
+			if (!s.custom[target - PeelEditor::kCustomFirst]) continue;
+
+			const auto& screw = PeelEditor::runtime[3].screws[id - 1];
+			const Vector2 worldPos = onBoss({ screw.x, screw.y });
+
+			DrawScrew(target, worldPos);
+		}
+
+		//circle(partPos[i], 48, s.isBaseScrewAlive[i] ? 0xE5B65CFF : 0x444444FF, false);
+		//if (s.isBaseScrewAlive[i] && RenderCamera::Visible())
+		//    Novice::ScreenPrintf(sx(partPos[i].x) - 12, sy(partPos[i].y) - 8, "%d: %d%%", i + 1, static_cast<int>(arena.GetPartLoosen(i + 1) * 100.0f));
+	}
+
+#pragma endregion
+
+	if (!remaining() && !s.cleared)circle(eye, 65, 0xFF7055FF, false);
+	camera.Set(RenderCamera::Attack);
+	// 常時照準は描画しない。攻撃固有の予兆だけを表示する。
+	if (s.attack == 0 && s.age < s.warning) circle(emitter(0), 24.0f + s.age * 0.4f, 0xFA986CFF, false);
+	if (s.attack == 0)for (int i = 0;i < NapalmCount;++i) {
+		const int t = s.age - s.warning - i * NapalmStep; const float x = napalmX(i);
+		if (t < 0) { box({ x,Floor + 5.0f }, NapalmHalfWidth * 2.0f, 10.0f, 0xF4C85AFF);box({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xF4C85A66, false); } else if (t < NapalmBlast) {
+			box({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xFF6335A0);box({ x,(H + Floor) / 2 }, 95.0f, H - Floor, 0xFFE2A5C0);
+			const float flashY = H - (H - Floor) * static_cast<float>(t) / NapalmBlast;
+			circle({ x,flashY }, 42.0f, 0xFFF3C8FF);
+		} else if (t < NapalmEnd) { for (int j = 0;j < 7;++j) { float h = 60.0f + 20.0f * std::fabs(std::sin(static_cast<float>(s.frame) * 0.18f + static_cast<float>(j)));box({ x - 105.0f + 35.0f * static_cast<float>(j),Floor + h / 2 }, 30.0f, h, 0xFF8035A0); } }
+	}
+	if (s.attack == 1) { const Vector2 p = emitter(1);if (s.age < s.warning)circle(p, 20.0f + static_cast<float>(s.age) * 0.7f, 0xFFCB65FF, false);else if ((s.age - s.warning) % 55 % 6 < 2 && (s.age - s.warning) % 55 < 36) { circle(p, 38.0f, 0xFFB54AFF);circle(p, 18.0f, 0xFFF1B0FF); } }
+	if (s.attack == 2 && s.age < s.warning)circle(emitter(2), 25.0f + static_cast<float>(s.age), 0xD8E5F0FF, false);
+	if (s.attack == 3 && s.removed >= 0 && s.age < s.warning + 20) {
+		const Vector2 a = emitter(3), target = gpPos[s.removed];
+		if (s.age < s.warning) {
+			circle(target, 45.0f + 8.0f * std::sin(s.age * 0.2f), 0xFF6666FF, false);
+			circle(target, 55.0f, 0xFFCC66FF, false);
+		}
+		const float extension = static_cast<float>((std::min)(45, s.warning));
+		const float reach = s.age < s.warning ? clamp(static_cast<float>(s.age) / extension, 0.0f, 1.0f) : clamp(1.0f - static_cast<float>(s.age - s.warning) / 20.0f, 0.0f, 1.0f);
+		const Vector2 tip = { a.x + (target.x - a.x) * reach,a.y + (target.y - a.y) * reach };
+		for (int j = -2;j <= 2;++j) { const float offset = static_cast<float>(j) * 3.0f;line({ a.x + offset,a.y }, { tip.x + offset,tip.y }, 0xDA8EFFFF); }
+		circle(tip, 24.0f, 0xDA8EFFFF, false);if (s.age >= s.warning)circle(tip, 12.0f, 0xE5B65CFF);
+	}
+	for (const auto& b : s.shots)if (b.life) {
+		for (int j = 1;j <= 4;++j) { const float f = static_cast<float>(j) * 1.4f;circle({ b.p.x - b.v.x * f,b.p.y - b.v.y * f }, b.cutter ? 18.0f : 5.0f, b.cutter ? 0xA6C8E040 : 0xFFB54A70); }
+		circle(b.p, b.cutter ? 34.0f : 10.0f, b.cutter ? 0xD8E5F0FF : 0xFFCB65FF);
+		if (b.cutter) { const float a = static_cast<float>(s.frame) * 0.25f;for (int i = 0;i < 8;++i) { const float q = a + static_cast<float>(i) * 0.78539816f;line(b.p, { b.p.x + std::cos(q) * 48.0f,b.p.y + std::sin(q) * 48.0f }, 0xFFFFFFFF); } } else circle(b.p, 4.0f, 0xFFF4C8FF);
+	}
+	if (s.repair >= 0) {
+		const Vector2 target = arena.GetScrewWorldPosition(s.repair);
+		line(partPos[3], target, s.repairAge <= 30 ? 0xFFE080AA : 0x80FF80FF);
+		circle(target, 55.0f, 0x80FF80FF, false);
+	}
+	camera.Set(RenderCamera::None);
+	// 黒丸(撃破後)。K.O.中だけは背景1枚の手前に出すため、呼ぶ位置を変えられるようにしている
+	auto drawOrb = [&]()
+		{
+			const float zr = GetCameraZoom();
+			if (s.orbMode != 0 && s.orbMode != 5) {
+				Vector2 oc = { static_cast<float>(sx(s.orbP.x)), static_cast<float>(sy(s.orbP.y)) };
+				float ow = 110.0f * zr, oh = 110.0f * zr;
+				if (s.orbMode == 6) {   // 撃墜の軌跡
+					for (int k = 6; k >= 1; --k) {
+						const int tx = sx(s.orbP.x - s.orbV.x * static_cast<float>(k) * 0.8f);
+						const int ty = sy(s.orbP.y - s.orbV.y * static_cast<float>(k) * 0.8f);
+						const int tr = sc(50.0f - static_cast<float>(k) * 4.0f);
+						const float tsz = static_cast<float>(tr) * 2.6f;
+						Cutscene::DrawTex(fxGlowTex, { static_cast<float>(tx), static_cast<float>(ty) }, tsz, tsz, 0.0f,
+							0, 0, 128, 128, 0xFFFFFF00u | static_cast<unsigned int>(150 - k * 20), false, 0);
+					}
+				}
+				Cutscene::DrawTex(((s.orbMode == 2 || s.orbMode == 3) && orbFallTex >= 0) ? orbFallTex : orbTex, oc, ow, oh, s.orbRot, 0, 0, 128, 128, 0xFFFFFFFF, false, 0x15101EFF);
+				if (s.orbMode == 3) {
+					// 目を回す: 頭の上をゆっくり回る星(スプライト・3つ・小さめ)
+					for (int k = 0; k < 3; ++k) {
+						const float a = static_cast<float>(s.anim) * 0.10f + static_cast<float>(k) * 2.0944f;
+						const float stx = oc.x + std::cos(a) * 54.0f * zr;
+						const float sty = oc.y - 60.0f * zr + std::sin(a) * 10.0f * zr;
+						const float sz = 20.0f * zr;
+						const unsigned int alpha = static_cast<unsigned int>(190.0f + 50.0f * std::sin(a));   // 奥側は少し薄く
+						Cutscene::DrawTex(starTex, { stx, sty }, sz, sz, static_cast<float>(s.anim) * 0.05f + static_cast<float>(k),
+							0, 0, starW, starH, 0xFFFFFF00u | alpha, false, 0xFFE45AFF);
+					}
+				}
+			}
+		};
+	if (s.end >= 1) {
+		// 残骸と黒丸を描画
+		for (const Debris& db : s.debris) {
+			if (!db.on) continue;
+			const int dx = sx(db.p.x), dy = sy(db.p.y), dw = sc(db.w), dh = sc(db.h);
+			if (fxDebrisTex >= 0) {
+				const float dsz = static_cast<float>((std::max)(dw, dh)) * 1.4f;
+				Cutscene::DrawTex(fxDebrisTex, { static_cast<float>(dx), static_cast<float>(dy) }, dsz, dsz, -db.rot,
+					db.shape * 64, 0, 64, 64, db.color, false, 0);
+			}
+		}
+		if (s.end != 4) drawOrb();   // K.O.では背景の前に描画
+	}
+	// 爆発・衝撃リング・閃光を描画する
+	{
+		const float zr = GetCameraZoom();
+		for (const Fx& f : fx) {
+			if (!f.on) continue;
+			const float k = static_cast<float>(f.t) / static_cast<float>(f.life);
+			const Vector2 fc = { static_cast<float>(sx(f.p.x)), static_cast<float>(sy(f.p.y)) };
+			if (f.kind == 0) {
+				if (fxExpTex < 0) continue;
+				const int frame = (std::min)(11, static_cast<int>(k * 12.0f));
+				const float fs = 260.0f * f.scale * zr;
+				Cutscene::DrawTex(fxExpTex, fc, fs, fs, 0.0f, frame * 192, 0, 192, 192, 0xFFFFFFFF, false, 0);
+			} else if (f.kind == 1) {
+				if (fxRingTex < 0) continue;
+				const float ease = 1.0f - (1.0f - k) * (1.0f - k);
+				const float fs = (80.0f + 760.0f * ease) * f.scale * zr;
+				Novice::SetBlendMode(kBlendModeAdd);
+				Cutscene::DrawTex(fxRingTex, fc, fs, fs, 0.0f, 0, 0, 256, 256, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * (1.0f - k)), false, 0);
+				Novice::SetBlendMode(kBlendModeNormal);
+			} else {
+				if (fxFlareTex < 0) continue;
+				const float fs = 260.0f * f.scale * zr * (1.0f - 0.4f * k);
+				Novice::SetBlendMode(kBlendModeAdd);
+				Cutscene::DrawTex(fxFlareTex, fc, fs, fs, 0.0f, 0, 0, 256, 256, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * (1.0f - k * k)), false, 0);
+				Novice::SetBlendMode(kBlendModeNormal);
+			}
+		}
+	}
+	PrepareGameOverStagePlayerDraw();
+	DrawEffectAsObj();
+	PrepareGameOverStagePlayerDraw();
+	if (s.end >= 1) ExactPlayerBattle::SetDrawHidden(true);   // 撃破後は演出用の絵に差し替え
+	arena.DrawPlayer();
+	arena.GetPlayer().DrawDamageHitboxGlow(s.end < 1 && !GetGameOverEffect().playerHidden);
+	DrawEffectAsUI();
+	if (s.end < 1) GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, kBossMaxHp, remaining(), s.maxParts, s.rushing);
+	camera.Set(RenderCamera::Text);
+	if (s.end < 1) RenderCameraDraw::Print(20, 190, "FORM 4 / PARTS %d/%d", remaining(), s.maxParts);
+	if (s.rushing) RenderCameraDraw::Print(20, 212, "FINISH RUSH!");
+	// 攻撃予告を表示する。
+	const char* attackNames[] = { "NAPALM", "BURST", "CUTTER", "GRIP BREAK" };
+	if (s.attack >= 0) RenderCameraDraw::Print(20, 212, "%s", attackNames[s.attack]);
+	else if (s.repair >= 0) RenderCameraDraw::Print(20, 212, "REPAIR / PART %d", s.repair);
+	else if (!remaining() && !s.cleared) RenderCameraDraw::Print(20, 212, "CORE OPEN");
+	else if (!s.cleared) RenderCameraDraw::Print(20, 212, "REST");
+	camera.Set(RenderCamera::None);
+	if (s.end >= 1 && s.end <= 6) {
+		// 撃破後の画面演出
+		if (s.end == 4) {
+			float dim = static_cast<float>(s.endT) / 8.0f;
+			if (dim > 1.0f) dim = 1.0f;
+			Novice::DrawBox(0, 0, 1280, 720, 0.0f, (kKoBackColor & 0xFFFFFF00u) | static_cast<unsigned int>(255.0f * dim), kFillModeSolid);
+			if (fxRaysTex >= 0) {
+				Novice::SetBlendMode(kBlendModeAdd);
+				Cutscene::DrawTex(fxRaysTex, { 640.0f, 300.0f }, 1700.0f, 1700.0f, static_cast<float>(s.endT) * 0.006f, 0, 0, 1024, 1024,
+					0xFFFFFF00u | static_cast<unsigned int>(150.0f * dim), false, 0);
+				Novice::SetBlendMode(kBlendModeNormal);
+			}
+		}
+		const float zoom = GetCameraZoom();
+		const int pTex = AssetEditor::Handle(AssetEditor::PlayerIdle);
+		const float pw = static_cast<float>(s.psw) * s.pds * zoom;
+		const float ph = static_cast<float>(s.psh) * s.pds * zoom;
+		Vector2 pc = { static_cast<float>(sx(s.playerP.x)), static_cast<float>(sy(s.playerP.y)) - ph * 0.5f };
+		Cutscene::DrawTex(pTex, pc, pw, ph, 0.0f, s.psx, s.psy, s.psw, s.psh, 0xFFFFFFFF, s.orbSide < 0.0f, 0xFF78BCFF);
+		if (s.end == 4) drawOrb();   // K.O.では背景の前に描画
+
+		// 叫びの集中線を表示
+		if (s.end == 3 && s.talk >= 4 && s.talk <= 6 && fxSpeedTex >= 0) {
+			float lk = static_cast<float>(s.endT) / static_cast<float>(kSpeedLineInFrames);
+			if (lk > 1.0f) lk = 1.0f;
+			const float le = Cutscene::Apply(Cutscene::Ease::OutBack, lk);   // 少し行き過ぎてから戻る
+			const float sp = kSpeedLineFromScale + (1.25f - kSpeedLineFromScale) * le;
+			float la = static_cast<float>(s.endT) / 5.0f;
+			if (la > 1.0f) la = 1.0f;
+			Cutscene::DrawTex(fxSpeedTex, { 640.0f, 360.0f }, 1280.0f * sp, 720.0f * sp, 0.0f, 0, 0, 1280, 720,
+				0xFFFFFF00u | static_cast<unsigned int>(200.0f * la), false, 0);
+		}
+
+		// K.O.: 暗転 → 放射状の光 → K.O.の絵が拡大から着地して震える(すべてスプライト)
+		if (s.end == 4) {
+			const int kt = s.endT;
+			const float scl = 0.78f;   // 最終幅 約700px(拡大の演出はつけない)
+			float shk = 0.0f;
+			if (fxKoTex >= 0) {
+				float ka = static_cast<float>(kt) / 4.0f;
+				if (ka > 1.0f) ka = 1.0f;
+				Cutscene::DrawTex(fxKoTex, { 640.0f + shk, 300.0f }, static_cast<float>(koW) * scl, static_cast<float>(koH) * scl, 0.0f,
+					0, 0, koW, koH, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * ka), false, 0);
+			} else {
+				Novice::ScreenPrintf(560, 300, "[fx/ko.png missing]");
+			}
+		}
+
+		// 撃墜: 画面の端で大きく光る(放射状の光・黒いリング すべてスプライト)
+		if (s.end == 5 && s.burstT >= 0) {
+			const float bt = static_cast<float>(s.burstT);
+			const float bx = s.burstX, by = s.burstY;
+			const float fade = 1.0f - bt / 80.0f;
+			Novice::SetBlendMode(kBlendModeAdd);
+			if (fxRaysTex >= 0) {
+				const float rs = 300.0f + bt * 40.0f;
+				Cutscene::DrawTex(fxRaysTex, { bx, by }, rs, rs, bt * 0.02f, 0, 0, 1024, 1024, 0xFFF2A000u | static_cast<unsigned int>(230.0f * fade), false, 0);
+			}
+			Novice::SetBlendMode(kBlendModeNormal);
+			for (int q = 0; q < 3; ++q) {   // 画面の外側から広がってくる黒いリング(黒スプライト。通常ブレンド)
+				const float rs = (20.0f + bt * 16.0f - static_cast<float>(q) * 4.0f) * 2.0f + static_cast<float>(q) * 26.0f;
+				const unsigned int ra = static_cast<unsigned int>(255.0f * fade);
+				if (fxRingBlackTex >= 0) {
+					Cutscene::DrawTex(fxRingBlackTex, { bx, by }, rs, rs, 0.0f, 0, 0, 256, 256, 0xFFFFFF00u | ra, false, 0);
+				} else if (fxRingTex >= 0) {   // 代替リングを表示
+					Novice::SetBlendMode(kBlendModeAdd);
+					Cutscene::DrawTex(fxRingTex, { bx, by }, rs, rs, 0.0f, 0, 0, 256, 256, 0xFFFFFF00u | ra, false, 0);
+					Novice::SetBlendMode(kBlendModeNormal);
+				}
+			}
+		}
+
+		// 上下の黒帯・会話・閃光・白フェード
+		const int bh = static_cast<int>(kBarH * s.bars);
+		if (bh > 0) {
+			Novice::DrawBox(0, 0, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
+			Novice::DrawBox(0, 720 - bh, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
+		}
+		if (s.end >= 3 && s.end <= 5) Cutscene::DrawEventHint();   // 長押し:早送り / Tab:スキップ(常時)
+		Cutscene::BubbleDraw();
+		if (s.white > 0.0f) Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * s.white), kFillModeSolid);
+	}
+	// ゲームオーバー幕はUIの上に描画する
 }
 
 #ifdef USE_IMGUI
 void Stage4::DrawMovementPanel() {
-    ImGui::TextWrapped("ボスの巡回移動は戦闘中に反映されます。左右端で自動的に折り返します。");
-    ImGui::SliderFloat("巡回速度", &tuning.patrolSpeed, 0.0f, 15.0f, "%.1f");
-    ImGui::Text("現在位置 X/Y: %.1f / %.1f", body.x, body.y);
-    ImGui::Text("現在の移動方向: %s", patrolDirection < 0.0f ? "左" : "右");
+	ImGui::TextWrapped("ボスの巡回移動は戦闘中に反映されます。左右端で自動的に折り返します。");
+	ImGui::SliderFloat("巡回速度", &tuning.patrolSpeed, 0.0f, 15.0f, "%.1f");
+	ImGui::Text("現在位置 X/Y: %.1f / %.1f", body.x, body.y);
+	ImGui::Text("現在の移動方向: %s", patrolDirection < 0.0f ? "左" : "右");
 }
 
 void Stage4::DrawAttackPanel() {
-    static const char* const names[4] = { "ナパーム", "連射弾", "反射カッター", "GP引き抜き・巻き直し" };
-    ImGui::TextWrapped("攻撃の有効状態・予兆・ダメージ・弾速は戦闘中に反映されます。");
-    ImGui::SliderInt("攻撃後の休憩(F)", &tuning.restFrames, 0, 300);
-    for (int i = 0; i < 4; ++i) {
-        ImGui::PushID(i);
-        ImGui::Checkbox(names[i], &tuning.enabled[i]);
-        ImGui::SameLine();
-        ImGui::SliderInt("予兆(F)", &tuning.warning[i], 1, 180);
-        if (i < 3) ImGui::SliderInt("ダメージ", &tuning.damage[i], 0, 100);
-        ImGui::PopID();
-    }
-    ImGui::SliderFloat("連射弾速度", &tuning.bulletSpeed, 1.0f, 60.0f, "%.1f");
-    ImGui::SliderFloat("反射カッター速度", &tuning.cutterSpeed, 1.0f, 50.0f, "%.1f");
-    ImGui::SliderInt("ナパーム炎ダメージ", &tuning.flameDamage, 0, 100);
-    ImGui::Text("ボスHP: %d / %d", s.bossHp, kBossMaxHp);
+	static const char* const names[4] = { "ナパーム", "連射弾", "反射カッター", "GP引き抜き・巻き直し" };
+	ImGui::TextWrapped("攻撃の有効状態・予兆・ダメージ・弾速は戦闘中に反映されます。");
+	ImGui::SliderInt("攻撃後の休憩(F)", &tuning.restFrames, 0, 300);
+	for (int i = 0; i < 4; ++i) {
+		ImGui::PushID(i);
+		ImGui::Checkbox(names[i], &tuning.enabled[i]);
+		ImGui::SameLine();
+		ImGui::SliderInt("予兆(F)", &tuning.warning[i], 1, 180);
+		if (i < 3) ImGui::SliderInt("ダメージ", &tuning.damage[i], 0, 100);
+		ImGui::PopID();
+	}
+	ImGui::SliderFloat("連射弾速度", &tuning.bulletSpeed, 1.0f, 60.0f, "%.1f");
+	ImGui::SliderFloat("反射カッター速度", &tuning.cutterSpeed, 1.0f, 50.0f, "%.1f");
+	ImGui::SliderInt("ナパーム炎ダメージ", &tuning.flameDamage, 0, 100);
+	ImGui::Text("ボスHP: %d / %d", s.bossHp, kBossMaxHp);
 }
 
 void Stage4::DrawScrewPanel() {
-    Vector2 offsets[4]{};
-    for (int i = 0; i < 4; ++i) offsets[i] = defaultScrewOffsets[i];
-    float loose = 0.0f;
-    arena.MostLooseScrew(&loose);
-    ScrewManagementEditor::Draw(3, nullptr, offsets, loose, s.repair);
+	Vector2 offsets[4]{};
+	for (int i = 0; i < 4; ++i) offsets[i] = defaultScrewOffsets[i];
+	float loose = 0.0f;
+	arena.MostLooseScrew(&loose);
+	ScrewManagementEditor::Draw(3, nullptr, offsets, loose, s.repair);
 }
 #endif
+
+/// <summary>
+/// ネジのIDから所属パーツを返す
+/// </summary>
+/// <param name="target">ネジのID</param>
+/// <returns>ショゾクパーツ</returns>
+int GetOwnerParts(int target) {
+	//既存のネジ
+	if (target >= 1 && target <= 4) return target - 1;
+
+
+	// カスタムネジの紐づけ (PeelEditor::kCustomFirst 以降)
+	const int customIdx = target - PeelEditor::kCustomFirst;
+	if (customIdx == 0 || customIdx == 1) return 0; // カスタム1・2本目 → ナパーム
+	if (customIdx == 2 || customIdx == 3) return 1; // カスタム3・4本目 → 連射砲
+	if (customIdx == 4 || customIdx == 5) return 2; // カスタム5・6本目 → カッター
+	if (customIdx == 6 || customIdx == 7) return 3; // カスタム7・8本目 → アーム
+
+	return -1;
+}
