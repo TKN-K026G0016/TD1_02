@@ -9,7 +9,6 @@
 
 #include "PortalArena.h"
 #include "ExactPlayerBattle.h"
-#include "PlayerTuning.h"
 #include "MiniUnityEditor.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
@@ -33,7 +32,6 @@ void PortalArena::Initialize() {
     // ExactPlayerBattleの床上初期位置
     player_.Initialize({ 420.0f,128.0f });
     ExactPlayerBattle::Reset();
-    ExactPlayerBattle::SetHoldToGrip(PlayerTuning::values.holdToGrip);
     coasterStage_ = false;
     form4_ = false;
     armorTension_.SetForm(0);
@@ -129,9 +127,7 @@ bool PortalArena::Update() {
         points[fixedCount + BossBattleSettings::kArmorHooks + i] = extraPointEnabled_[i]
         ? extraPoints_[i] : Vector2{ 100000.0f,100000.0f };
     for (int id = PeelEditor::kCustomFirst;id < PeelEditor::kTargetCount;++id)points[fixedCount + id] = ScrewExists(id) ? GetScrewWorldPosition(id) : Vector2{ 100000,100000 };
-    // Run the exact source physical simulation once, not PortalPlayer's old physics.
-    // 第2操作パターンは廃止。既存サンプルの非交互パターンのみ使用。
-    if (ExactPlayerBattle::IsAlternate()) ExactPlayerBattle::SetAlternate(false);
+    // 共通のプレイヤーと触手の物理を1フレーム進める。
     if (!player_.IsDefeated()) {
         ExactPlayerBattle::SetMovingAnchorCount(coasterStage_ ? anchorCount : 0);
         ExactPlayerBattle::SetBossAnchorStart(fixedCount);
@@ -140,8 +136,6 @@ bool PortalArena::Update() {
         if (coasterStage_ && bossOutsideScreen_) {
             ExactPlayerBattle::RequestReleaseBossGrips();
         }
-        const bool holdToGrip = PlayerTuning::values.holdToGrip;
-        if (!GetIsFinishRush()) ExactPlayerBattle::SetHoldToGrip(holdToGrip);
         ExactPlayerBattle::Update(points, totalCount);
         const auto snap = ExactPlayerBattle::GetSnapshot();
         if (snap.fellInPit) {
@@ -150,28 +144,16 @@ bool PortalArena::Update() {
 
         // スクロールGPとボス4の背景GPは、触手で外れてから600F後に戻る。
         if (coasterStage_ || form4_) {
-            const int legacyGrip = snap.peeledStake;
-            if (!holdToGrip && legacyGrip >= 0 && legacyGrip < anchorCount)
-                movingGpRespawnAt_[legacyGrip] = frame_ + 600;
             for (int index : snap.peeledBackground) {
                 if (index >= 0 && index < anchorCount) movingGpRespawnAt_[index] = frame_ + 600;
             }
         }
 
         player_.SyncSamplePose(snap);
-        if (holdToGrip) {
-            int peeled[2]{};
-            const int count = armorTension_.UpdateWhileHeld(snap, fixedCount, points, totalCount, peeled);
-            if (count > 0) ScoreSystem::NotePeelKind(false);
-            for (int i = 0; i < count; ++i) player_.QueueSampleArmorPeel(peeled[i]);
-        }
-        else {
-            const int part = armorTension_.Update(snap, fixedCount, PeelEditor::kTargetCount, points, totalCount);
-            if (part > 0 && part != 9 && ScrewExists(part)) {
-                ScoreSystem::NotePeelKind(snap.yankTarget >= fixedCount);
-                player_.QueueSampleArmorPeel(part);
-            }
-        }
+        int peeled[2]{};
+        const int count = armorTension_.UpdateWhileHeld(snap, fixedCount, points, totalCount, peeled);
+        if (count > 0) ScoreSystem::NotePeelKind(false);
+        for (int i = 0; i < count; ++i) player_.QueueSampleArmorPeel(peeled[i]);
     }
     ++frame_;
     return false;

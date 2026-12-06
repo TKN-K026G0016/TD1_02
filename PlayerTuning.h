@@ -22,7 +22,6 @@ namespace PlayerTuning {
         float gripLaunchSpeed = 26.0f;
         int gripLoosenFrames = 90;
         float damageRadius = 24.0f;
-        bool holdToGrip = true;
     };
     inline Settings values{};
     inline float LoosenPerFrame() { return 1.0f / static_cast<float>(values.gripLoosenFrames); }
@@ -43,10 +42,10 @@ namespace PlayerTuning {
         Clamp();
         FILE* fp = nullptr;
         if (fopen_s(&fp, file, "w") != 0 || fp == nullptr) return false;
-        const int n = fprintf(fp, "PLAYER_TUNING_V3\n%.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %d %.6f %d\n",
+        const int n = fprintf(fp, "PLAYER_TUNING_V4\n%.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %d %.6f\n",
             values.moveSpeed, values.gravity, values.maxFallSpeed, values.jumpPower,
             values.jumpCut, values.lockRange, values.gripReachSpeed, values.gripPullSpeed, values.gripLaunchSpeed,
-            values.gripLoosenFrames, values.damageRadius, static_cast<int>(values.holdToGrip));
+            values.gripLoosenFrames, values.damageRadius);
         const int closed = fclose(fp);
         return n > 0 && closed == 0;
     }
@@ -56,22 +55,23 @@ namespace PlayerTuning {
         char magic[32]{};
         Settings temp{};
         const bool header = fscanf_s(fp, "%31s", magic, (unsigned)sizeof(magic)) == 1;
+        const bool version4 = header && strcmp(magic, "PLAYER_TUNING_V4") == 0;
         const bool version3 = header && strcmp(magic, "PLAYER_TUNING_V3") == 0;
         const bool version2 = header && strcmp(magic, "PLAYER_TUNING_V2") == 0;
-        int mode = 1;
-        const bool ok = header && (version3 || version2 || strcmp(magic, "PLAYER_TUNING_V1") == 0) &&
+        int oldMode = 1; // V3の操作方式は読み捨てる
+        const bool ok = header && (version4 || version3 || version2 || strcmp(magic, "PLAYER_TUNING_V1") == 0) &&
             fscanf_s(fp, "%f %f %f %f %f %f %f %f %f", &temp.moveSpeed,
                 &temp.gravity, &temp.maxFallSpeed, &temp.jumpPower, &temp.jumpCut,
                 &temp.lockRange, &temp.gripReachSpeed, &temp.gripPullSpeed,
                 &temp.gripLaunchSpeed) == 9 &&
-            (!(version2 || version3) || fscanf_s(fp, "%d", &temp.gripLoosenFrames) == 1) &&
-            (!version3 || (fscanf_s(fp, "%f %d", &temp.damageRadius, &mode) == 2 && (mode == 0 || mode == 1)));
+            (!(version2 || version3 || version4) || fscanf_s(fp, "%d", &temp.gripLoosenFrames) == 1) &&
+            (!(version3 || version4) || fscanf_s(fp, "%f", &temp.damageRadius) == 1) &&
+            (!version3 || (fscanf_s(fp, "%d", &oldMode) == 1 && (oldMode == 0 || oldMode == 1)));
         fclose(fp);
         const float numbers[] = { temp.moveSpeed, temp.gravity, temp.maxFallSpeed, temp.jumpPower, temp.jumpCut,
             temp.lockRange, temp.gripReachSpeed, temp.gripPullSpeed, temp.gripLaunchSpeed, temp.damageRadius };
         if (!ok || !std::all_of(std::begin(numbers), std::end(numbers), [](float v) { return std::isfinite(v); }))
             return false;
-        temp.holdToGrip = mode != 0;
         values = temp;
         Clamp();
         return true;
@@ -90,8 +90,8 @@ namespace PlayerTuning {
             ImGui::SliderFloat("GPの自動照準距離", &values.lockRange, 50.0f, 1000.0f, "%.0f px");
             ImGui::SliderFloat("触手を伸ばす速さ", &values.gripReachSpeed, 1.0f, 120.0f, "%.1f px/f");
             ImGui::SliderFloat("巻き取り速度", &values.gripPullSpeed, 1.0f, 80.0f, "%.1f px/f");
-            if (values.holdToGrip) ImGui::SliderInt("GPが100%緩むまで (F)", &values.gripLoosenFrames, 15, 600);
-            else ImGui::SliderFloat("離脱時の飛び出し速度", &values.gripLaunchSpeed, 1.0f, 80.0f, "%.1f px/f");
+            ImGui::SliderInt("GPが100%緩むまで (F)", &values.gripLoosenFrames, 15, 600);
+            ImGui::SliderFloat("離脱時の飛び出し速度", &values.gripLaunchSpeed, 1.0f, 80.0f, "%.1f px/f");
         }
         Clamp();
         if (ImGui::Button("プレイヤー設定を初期値に戻す")) values = Settings{};

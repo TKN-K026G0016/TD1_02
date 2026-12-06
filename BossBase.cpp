@@ -2,8 +2,7 @@
 #include "PeelEditorSettings.h"
 #include "Stage2Tuning.h"
 #include "BossCombatEditorSettings.h"
-// 【このファイルの役割】BossBase.cpp — ステージ1・2共通のボス状態・外装・戦闘処理
-// 5種類の攻撃、4ネジ解除、墜落、連打スタン、第2段階、被弾、撃破を管理する。
+
 
 #include "BossBase.h"
 #include "BossHelpers.h"

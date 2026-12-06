@@ -788,7 +788,7 @@ namespace {
         for (int h = 0; h < 2; ++h) {
             const int idx = snap.handGripIndex[h];
             grip[h] = idx >= 0;
-            const bool hanging = grip[h] && !snap.handPulling[h];
+            const bool hanging = snap.handAttached[h] && !snap.handPulling[h];
             if (snap.handPulling[h]) evPull = true;
             if (hanging) keeping = true;
             if (wasHanging[h] && snap.handPulling[h] && idx == prevGrip[h]) evReReel = true;   // ぶら下がり中にもう一度巻いた
@@ -874,17 +874,17 @@ namespace {
         cPreDecide = decideHold;
 
         if (cDecided < 0 && cT >= kConfirmInputT) {
-            if (goLeft) { 
-                cChoice = 0; 
+            if (goLeft) {
+                cChoice = 0;
                 PlaySe(SeType::MoveCursor);
             }
 
-            if (goRight) { 
-                cChoice = 1; 
+            if (goRight) {
+                cChoice = 1;
                 PlaySe(SeType::MoveCursor);
             }
-            if (decidePress) { 
-                cDecided = cChoice; cOutT = 0; 
+            if (decidePress) {
+                cDecided = cChoice; cOutT = 0;
                 PlaySe(SeType::Confirm);
             }
         }
@@ -1307,290 +1307,298 @@ namespace {
 // ============================================================================
 namespace Tutorial {
 
-void Init() {
-    LoadAssets();
+    void Init() {
+        LoadAssets();
 
-    // 直前のシーンの状態を持ち越さない
-    InitCamera();
-    RenderCamera::SelectStage(1);
-    CameraBackgroundTuning::SelectStage(1);
-    SetBossMashCamera(false, 640.0f, 360.0f);
-    SetLargeArenaCamera(false);
-    UpdateCamera();
+        // 直前のシーンの状態を持ち越さない
+        InitCamera();
+        RenderCamera::SelectStage(1);
+        CameraBackgroundTuning::SelectStage(1);
+        SetBossMashCamera(false, 640.0f, 360.0f);
+        SetLargeArenaCamera(false);
+        UpdateCamera();
 
-    ExactPlayerBattle::SetLargeArena(false);
-    ExactPlayerBattle::SetAlternate(false);
-    ExactPlayerBattle::SetBattleLook(false);       // チュートリアル中は通常の見た目のまま
-    ExactPlayerBattle::SetPlayerTint(0xFFFFFFFF);
-    ExactPlayerBattle::SetPlayerShake(0.0f, 0.0f);
-    ExactPlayerBattle::SetDrawHidden(false);
+        ExactPlayerBattle::SetLargeArena(false);
+        ExactPlayerBattle::SetBattleLook(false);       // チュートリアル中は通常の見た目のまま
+        ExactPlayerBattle::SetPlayerTint(0xFFFFFFFF);
+        ExactPlayerBattle::SetPlayerShake(0.0f, 0.0f);
+        ExactPlayerBattle::SetDrawHidden(false);
 
-    std::memset(curKeys, 0, sizeof(curKeys));
-    std::memset(preKeys, 0, sizeof(preKeys));
-    preNextHold = true;                // タイトルで押していたボタンを「次へ」と誤認しない
-    preSkipHold = true;                // 同じく「スキップ」も誤認しない
-    preReleaseHold = false;
-    isPadMode = false;
-    finished = false;
-    frameCount = 0;
-    transT = -1; transNext = 0;
+        std::memset(curKeys, 0, sizeof(curKeys));
+        std::memset(preKeys, 0, sizeof(preKeys));
+        preNextHold = true;                // タイトルで押していたボタンを「次へ」と誤認しない
+        preSkipHold = true;                // 同じく「スキップ」も誤認しない
+        preReleaseHold = false;
+        isPadMode = false;
+        finished = false;
+        frameCount = 0;
+        transT = -1; transNext = 0;
 
-    inConfirm = true;                  // 最初に「はい/いいえ」
-    cT = 0; cChoice = 0; cDecided = -1; cOutT = 0;
-    cCursorX = kConfirmYesX; cPreStick = false; cPreDecide = true;
-    SetupStep(0);
-}
-
-// ============================================================================
-void Update() {
-    if (finished) return;
-    ++frameCount;
-    UpdateEffect();                    // ネジのエフェクトのタイマー
-    std::memcpy(preKeys, curKeys, sizeof(curKeys));
-    Novice::GetHitKeyStateAll(curKeys);
-    UpdateInputMode();
-    if (inConfirm) { UpdateConfirm(); return; }
-
-    // ---- 本編と同じプレイヤー・杭の処理 ----
-    Vector2 points[kTotal];
-    for (int i = 0; i < kTotal; ++i) points[i] = kHidden;
-    for (int i = 0; i < kAnchorSlots; ++i) if (anchorOn[i]) points[i] = anchors[i];
-    if (screwOn) points[kAnchorSlots + kScrewPart] = screwPos;
-    ExactPlayerBattle::SetMovingAnchorCount(0);
-    ExactPlayerBattle::SetBossAnchorStart(kAnchorSlots);
-    ExactPlayerBattle::Update(points, kTotal);
-    const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
-    UpdateCamera();
-    ExactPlayerBattle::SetDrawHidden(step == kStepHit || phase == kEnd);   // デモ・終了メッセージ中は本体を出さない
-
-    // ---- ネジ(緩み・引き剥がしは本編のArmorTensionSystem) ----
-    if (screwOn) {
-        const int peeled = tension.Update(snap, kAnchorSlots, PeelEditor::kTargetCount, points, kTotal);
-        if (peeled == kScrewPart) {
-            screwOn = false;
-            screwGone = kScrewRespawnFrames;
-            if (step == kStepPeel && phase == kPractice) evPeel = true;
-        }
-    }
-    else if (screwHas && screwGone > 0 && --screwGone == 0) {
-        screwOn = true;                              // 練習を続けられるよう戻す
-        tension.OnPartPeeled(kScrewPart);
-        tension.SetLoosen(kScrewPart, screwBaseLoose);
+        inConfirm = true;                  // 最初に「はい/いいえ」
+        cT = 0; cChoice = 0; cDecided = -1; cOutT = 0;
+        cCursorX = kConfirmYesX; cPreStick = false; cPreDecide = true;
+        SetupStep(0);
     }
 
-    // ---- 目標の判定 ----
-    const bool releaseHold = curKeys[DIK_LSHIFT] || curKeys[DIK_RSHIFT] ||
-        Novice::IsPressButton(0, kPadButton10);     // ExactPlayerBattle の解除ボタンに合わせる
-    EvaluateEvents(snap, releaseHold);
-    preReleaseHold = releaseHold;
+    // ============================================================================
+    void Update() {
+        if (finished) return;
+        ++frameCount;
+        UpdateEffect();                    // ネジのエフェクトのタイマー
+        std::memcpy(preKeys, curKeys, sizeof(curKeys));
+        Novice::GetHitKeyStateAll(curKeys);
+        UpdateInputMode();
+        if (inConfirm) { UpdateConfirm(); return; }
 
-    switch (step) {
-    case 0: goalDone = evMoved && evJumped; break;
-    case 1: goalDone = evCaught; break;
-    case 2: goalDone = evPull; break;
-    case 3: goalDone = evKeep; break;
-    case 4: goalDone = evReReel; break;
-    case kStepLoose: goalDone = evLoose; break;
-    case 6: goalDone = evTwo; break;
-    case kStepSwing: goalDone = swingCount >= kSwingNeed; break;
-    case kStepRelease: goalDone = evRelease; break;
-    case kStepPeel: goalDone = evPeel; break;
-    default: goalDone = timer >= kHitDemoLen; break;       // 当たり判定デモは1周見たら
-    }
-    if (goalDone && okT < 0 && phase == kPractice) okT = 0;
+        // ---- 本編と同じプレイヤー・杭の処理 ----
+        Vector2 points[kTotal];
+        for (int i = 0; i < kTotal; ++i) points[i] = kHidden;
+        for (int i = 0; i < kAnchorSlots; ++i) if (anchorOn[i]) points[i] = anchors[i];
+        if (screwOn) points[kAnchorSlots + kScrewPart] = screwPos;
+        ExactPlayerBattle::SetMovingAnchorCount(0);
+        ExactPlayerBattle::SetBossAnchorStart(kAnchorSlots);
+        ExactPlayerBattle::Update(points, kTotal);
+        const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
+        UpdateCamera();
+        ExactPlayerBattle::SetDrawHidden(step == kStepHit || phase == kEnd);   // デモ・終了メッセージ中は本体を出さない
 
-    // ---- 進行(次へ・幕の転換) ----
-    const bool nextHold = curKeys[DIK_RETURN] || curKeys[DIK_Z] || Novice::IsPressButton(0, kPadButton11);
-    const bool nextPress = nextHold && !preNextHold;
-    preNextHold = nextHold;
-
-    // スキップ(幕が閉じたあとに終了メッセージへ)
-    const bool skipHold = curKeys[kSkipKey] || Novice::IsPressButton(0, kPadSkip);
-    const bool skipPress = skipHold && !preSkipHold;
-    preSkipHold = skipHold;
-    if (!finished && skipPress && transT < 0 && phase != kEnd) {
-        transT = 0; transNext = -1;
-    }
-    // 「OK!」から一定時間たったら自動で次へ
-    if (!finished && phase == kPractice && okT >= kAutoNextFrames && transT < 0) {
-        transT = 0;
-        transNext = (step + 1 < kStepNum) ? step + 1 : -1;
-    }
-
-    if (!finished && nextPress && transT < 0) {
-        if (phase == kTalk) {
-            const int mode = isPadMode ? 1 : 0;
-            const int rows = lines[mode][step][line].rows < 1 ? 1 : lines[mode][step][line].rows;
-            if (lineRevealT * kRevealSpeed < kLineW * rows && msgOpenT > 20) {
-                lineRevealT = 9999;                   // 文字を全部出す
+        // ---- ネジ(緩み・引き剥がしは本編のArmorTensionSystem) ----
+        if (screwOn) {
+            bool peeledScrew = false;
+            if (step == kStepPeel) {
+                // 最後の練習は、背景GPを巻いてボス側のロープに張力をかける。
+                peeledScrew = tension.Update(snap, kAnchorSlots, PeelEditor::kTargetCount, points, kTotal) == kScrewPart;
             }
             else {
-                ++line; lineRevealT = 0;
-                if (line >= lineCount[step]) { phase = kPractice; line = lineCount[step] - 1; practiceT = 0; }
+                int peeled[2]{};
+                const int count = tension.UpdateWhileHeld(snap, kAnchorSlots, points, kTotal, peeled);
+                for (int i = 0; i < count; ++i) peeledScrew |= peeled[i] == kScrewPart;
+            }
+            if (peeledScrew) {
+                screwOn = false;
+                screwGone = kScrewRespawnFrames;
+                if (step == kStepPeel && phase == kPractice) evPeel = true;
             }
         }
-        else if (phase == kPractice) {
+        else if (screwHas && screwGone > 0 && --screwGone == 0) {
+            screwOn = true;                              // 練習を続けられるよう戻す
+            tension.OnPartPeeled(kScrewPart);
+            tension.SetLoosen(kScrewPart, screwBaseLoose);
+        }
+
+        // ---- 目標の判定 ----
+        const bool releaseHold = curKeys[DIK_LSHIFT] || curKeys[DIK_RSHIFT] ||
+            Novice::IsPressButton(0, kPadButton10);     // ExactPlayerBattle の解除ボタンに合わせる
+        EvaluateEvents(snap, releaseHold);
+        preReleaseHold = releaseHold;
+
+        switch (step) {
+        case 0: goalDone = evMoved && evJumped; break;
+        case 1: goalDone = evCaught; break;
+        case 2: goalDone = evPull; break;
+        case 3: goalDone = evKeep; break;
+        case 4: goalDone = evReReel; break;
+        case kStepLoose: goalDone = evLoose; break;
+        case 6: goalDone = evTwo; break;
+        case kStepSwing: goalDone = swingCount >= kSwingNeed; break;
+        case kStepRelease: goalDone = evRelease; break;
+        case kStepPeel: goalDone = evPeel; break;
+        default: goalDone = timer >= kHitDemoLen; break;       // 当たり判定デモは1周見たら
+        }
+        if (goalDone && okT < 0 && phase == kPractice) okT = 0;
+
+        // ---- 進行(次へ・幕の転換) ----
+        const bool nextHold = curKeys[DIK_RETURN] || curKeys[DIK_Z] || Novice::IsPressButton(0, kPadButton11);
+        const bool nextPress = nextHold && !preNextHold;
+        preNextHold = nextHold;
+
+        // スキップ(幕が閉じたあとに終了メッセージへ)
+        const bool skipHold = curKeys[kSkipKey] || Novice::IsPressButton(0, kPadSkip);
+        const bool skipPress = skipHold && !preSkipHold;
+        preSkipHold = skipHold;
+        if (!finished && skipPress && transT < 0 && phase != kEnd) {
+            transT = 0; transNext = -1;
+        }
+        // 「OK!」から一定時間たったら自動で次へ
+        if (!finished && phase == kPractice && okT >= kAutoNextFrames && transT < 0) {
             transT = 0;
-            transNext = (step + 1 < kStepNum) ? step + 1 : -1;     // -1=終了メッセージへ
+            transNext = (step + 1 < kStepNum) ? step + 1 : -1;
         }
-        else {
-            Finish();                                              // 終了メッセージで決定 → 本編へ
-        }
-    }
-    if (transT >= 0) {
-        ++transT;
-        if (transT == kTransHalf) {
-            if (transNext >= 0) SetupStep(transNext);
+
+        if (!finished && nextPress && transT < 0) {
+            if (phase == kTalk) {
+                const int mode = isPadMode ? 1 : 0;
+                const int rows = lines[mode][step][line].rows < 1 ? 1 : lines[mode][step][line].rows;
+                if (lineRevealT * kRevealSpeed < kLineW * rows && msgOpenT > 20) {
+                    lineRevealT = 9999;                   // 文字を全部出す
+                }
+                else {
+                    ++line; lineRevealT = 0;
+                    if (line >= lineCount[step]) { phase = kPractice; line = lineCount[step] - 1; practiceT = 0; }
+                }
+            }
+            else if (phase == kPractice) {
+                transT = 0;
+                transNext = (step + 1 < kStepNum) ? step + 1 : -1;     // -1=終了メッセージへ
+            }
             else {
-                phase = kEnd; line = 0; msgOpenT = 0; lineRevealT = 0; practiceT = 0; okT = -1;
-                ExactPlayerBattle::RequestReleaseAllGrips();
+                Finish();                                              // 終了メッセージで決定 → 本編へ
             }
         }
-        if (transT >= kTransLen) transT = -1;
-    }
-    if (!finished && curKeys[DIK_R] && !preKeys[DIK_R] && phase != kEnd) SetupStep(step);                 // やり直し
-    if (!finished && curKeys[DIK_BACK] && !preKeys[DIK_BACK]) SetupStep(phase == kEnd ? kStepNum - 1 : (step > 0 ? step - 1 : 0));   // 1つ戻る
-    if (!finished && curKeys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) Finish();                                 // スキップ
-
-    ++timer; ++msgOpenT; ++lineRevealT;
-    if (phase == kPractice) ++practiceT;
-    if (okT >= 0) ++okT;
-}
-
-// ============================================================================
-void Draw() {
-    RenderCamera::Scope camera(RenderCamera::None);
-    if (inConfirm) { DrawConfirm(); return; }
-
-    // ---- 舞台(画面座標) ----
-    Novice::DrawSprite(0, 0, texWall, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
-    Novice::DrawSprite(0, 0, texCurtainBg, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
-    Novice::DrawSprite(0, 656, texFloor, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
-    DrawEffectAsBG();
-
-    // ---- 練習用ネジ(背景の杭は ExactPlayerBattle::Draw が描く) ----
-    if (screwOn) {
-        const float loose = tension.Loosen(kScrewPart);
-        PortalDraw::Circle(screwPos, 38.0f, 0xFFFFFF60);               // 壁の柄に埋もれない白いもや
-        DrawTextureAsObj(boltTex, screwPos, { 32.0f, 32.0f }, 0.0f, false);              // ネジ
-        DrawGaugeYAsObj(boltMeterTex, screwPos, { 32.0f, 32.0f }, loose);                 // ゆるみゲージ
-        PortalDraw::Box({ screwPos.x, screwPos.y + 32.0f }, 42.0f, 5.0f, 0x303040FF);
-        if (loose > 0.0f) PortalDraw::Box({ screwPos.x - 21.0f + 21.0f * loose, screwPos.y + 32.0f }, 42.0f * loose, 5.0f, 0xFFCB65FF);
-    }
-    else if (screwHas && screwGone > 0) {                              // 外れた跡: 点線の輪(戻る直前は点滅)
-        const Vector2 sp = ToScr(screwPos);
-        const unsigned int a = (screwGone <= 60 && (frameCount / 6) % 2 == 0) ? 255u : 150u;
-        DrawDashRing(sp.x, sp.y, 30.0f, frameCount * 0.03f, 0xFFFFFF00u | a);
-    }
-    if (step == kStepPeel && phase != kEnd) DrawPeelHelp();
-
-    if (phase == kPractice && step < kStepHit) DrawGhost();            // お手本の残像
-    if (phase != kEnd && step == kStepHit) DrawHitDemo();              // 当たり判定デモ
-
-    DrawEffectAsObj();
-    ExactPlayerBattle::Draw();         // プレイヤー・触手・背景の杭(本編と同じ描画)
-    DrawEffectAsUI();
-
-    // ---- ここから画面座標のUI ----
-    const int mode = isPadMode ? 1 : 0;
-
-    // 操作ボード
-    if (phase == kPractice && step < kStepHit) { if (isPadMode) DrawBoardPad(); else DrawBoardKeyboard(); }
-
-    // ステップ見出し
-    if (phase == kTalk && step < kStepNum) {
-        float pop = EaseOutElastic(Clamp01(timer / 24.0f));
-        if (timer >= 170) pop *= Clamp01(1.0f - (timer - 170) / 14.0f);
-        DrawSpr(stepTex[step], 640.0f, 650.0f, 560, 84, 1.0f + 0.35f * (1.0f - pop), pop, 0xFFFFFFFF);
-    }
-    // 目標
-    if (phase == kPractice && practiceT >= 8)
-        DrawSpr(goalTex[step], 760.0f, 128.0f, 640, 52, 1.0f, 1.0f, goalDone ? 0xFFFFA0FFu : 0xFFFFFFFFu);
-
-    // セリフ窓
-    {
-        const bool talking = (phase == kTalk || phase == kEnd);
-        const bool closing = (phase == kPractice && practiceT < 14);
-        if (talking || closing) {
-            const int msgStep = (phase == kEnd) ? kStepNum : step;
-            const int msgLine = (phase == kEnd) ? 0 : line;
-            float slide;
-            if (talking) slide = (1.0f - EaseOutBack(Clamp01(msgOpenT / 22.0f))) * -260.0f;
-            else { const float c = practiceT / 14.0f; slide = c * c * -260.0f; }
-            const Line& now = lines[mode][msgStep][msgLine];
-            const int rows = now.rows < 1 ? 1 : now.rows;
-            int reveal = talking ? lineRevealT * kRevealSpeed : kLineW * rows;
-            if (reveal > kLineW * rows) reveal = kLineW * rows;
-
-            const int boxY = kMsgBoxY + static_cast<int>(slide);
-            Novice::DrawQuad(kMsgBoxX, boxY, kMsgBoxX + kMsgBoxW, boxY, kMsgBoxX, boxY + kMsgBoxH,
-                kMsgBoxX + kMsgBoxW, boxY + kMsgBoxH, 0, 0, kMsgBoxW, kMsgBoxH, texMsgBox, 0xFFFFFFFF);
-            const int lineY = kLineY + static_cast<int>(slide);
-            for (int r = 0; r < rows && now.tex >= 0; ++r) {
-                int w = reveal - r * kLineW;
-                if (w > kLineW) w = kLineW;
-                if (w <= 0) break;
-                const int y = lineY + r * kLineRowH;
-                Novice::DrawQuad(kLineX, y, kLineX + w, y, kLineX, y + kLineRowH, kLineX + w, y + kLineRowH,
-                    0, r * kLineRowH, w, kLineRowH, now.tex, 0xFFFFFFFF);
+        if (transT >= 0) {
+            ++transT;
+            if (transT == kTransHalf) {
+                if (transNext >= 0) SetupStep(transNext);
+                else {
+                    phase = kEnd; line = 0; msgOpenT = 0; lineRevealT = 0; practiceT = 0; okT = -1;
+                    ExactPlayerBattle::RequestReleaseAllGrips();
+                }
             }
-            if (talking && reveal >= kLineW * rows && std::fabs(slide) < 1.0f) {       // 次へ進む合図
-                const float ay = float(kMsgBoxY + kMsgBoxH - 34) + 4.0f * std::sin(frameCount * 0.12f);   // ふよふよ(上下に浮くだけ)
-                DrawSpr(texBtnB, float(kMsgBoxX + kMsgBoxW - 44), ay, 48, 48, 1.0f, 1.0f, 0xFFFFFFFF);
+            if (transT >= kTransLen) transT = -1;
+        }
+        if (!finished && curKeys[DIK_R] && !preKeys[DIK_R] && phase != kEnd) SetupStep(step);                 // やり直し
+        if (!finished && curKeys[DIK_BACK] && !preKeys[DIK_BACK]) SetupStep(phase == kEnd ? kStepNum - 1 : (step > 0 ? step - 1 : 0));   // 1つ戻る
+        if (!finished && curKeys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) Finish();                                 // スキップ
+
+        ++timer; ++msgOpenT; ++lineRevealT;
+        if (phase == kPractice) ++practiceT;
+        if (okT >= 0) ++okT;
+    }
+
+    // ============================================================================
+    void Draw() {
+        RenderCamera::Scope camera(RenderCamera::None);
+        if (inConfirm) { DrawConfirm(); return; }
+
+        // ---- 舞台(画面座標) ----
+        Novice::DrawSprite(0, 0, texWall, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+        Novice::DrawSprite(0, 0, texCurtainBg, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+        Novice::DrawSprite(0, 656, texFloor, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+        DrawEffectAsBG();
+
+        // ---- 練習用ネジ(背景の杭は ExactPlayerBattle::Draw が描く) ----
+        if (screwOn) {
+            const float loose = tension.Loosen(kScrewPart);
+            PortalDraw::Circle(screwPos, 38.0f, 0xFFFFFF60);               // 壁の柄に埋もれない白いもや
+            DrawTextureAsObj(boltTex, screwPos, { 32.0f, 32.0f }, 0.0f, false);              // ネジ
+            DrawGaugeYAsObj(boltMeterTex, screwPos, { 32.0f, 32.0f }, loose);                 // ゆるみゲージ
+            PortalDraw::Box({ screwPos.x, screwPos.y + 32.0f }, 42.0f, 5.0f, 0x303040FF);
+            if (loose > 0.0f) PortalDraw::Box({ screwPos.x - 21.0f + 21.0f * loose, screwPos.y + 32.0f }, 42.0f * loose, 5.0f, 0xFFCB65FF);
+        }
+        else if (screwHas && screwGone > 0) {                              // 外れた跡: 点線の輪(戻る直前は点滅)
+            const Vector2 sp = ToScr(screwPos);
+            const unsigned int a = (screwGone <= 60 && (frameCount / 6) % 2 == 0) ? 255u : 150u;
+            DrawDashRing(sp.x, sp.y, 30.0f, frameCount * 0.03f, 0xFFFFFF00u | a);
+        }
+        if (step == kStepPeel && phase != kEnd) DrawPeelHelp();
+
+        if (phase == kPractice && step < kStepHit) DrawGhost();            // お手本の残像
+        if (phase != kEnd && step == kStepHit) DrawHitDemo();              // 当たり判定デモ
+
+        DrawEffectAsObj();
+        ExactPlayerBattle::Draw();         // プレイヤー・触手・背景の杭(本編と同じ描画)
+        DrawEffectAsUI();
+
+        // ---- ここから画面座標のUI ----
+        const int mode = isPadMode ? 1 : 0;
+
+        // 操作ボード
+        if (phase == kPractice && step < kStepHit) { if (isPadMode) DrawBoardPad(); else DrawBoardKeyboard(); }
+
+        // ステップ見出し
+        if (phase == kTalk && step < kStepNum) {
+            float pop = EaseOutElastic(Clamp01(timer / 24.0f));
+            if (timer >= 170) pop *= Clamp01(1.0f - (timer - 170) / 14.0f);
+            DrawSpr(stepTex[step], 640.0f, 650.0f, 560, 84, 1.0f + 0.35f * (1.0f - pop), pop, 0xFFFFFFFF);
+        }
+        // 目標
+        if (phase == kPractice && practiceT >= 8)
+            DrawSpr(goalTex[step], 760.0f, 128.0f, 640, 52, 1.0f, 1.0f, goalDone ? 0xFFFFA0FFu : 0xFFFFFFFFu);
+
+        // セリフ窓
+        {
+            const bool talking = (phase == kTalk || phase == kEnd);
+            const bool closing = (phase == kPractice && practiceT < 14);
+            if (talking || closing) {
+                const int msgStep = (phase == kEnd) ? kStepNum : step;
+                const int msgLine = (phase == kEnd) ? 0 : line;
+                float slide;
+                if (talking) slide = (1.0f - EaseOutBack(Clamp01(msgOpenT / 22.0f))) * -260.0f;
+                else { const float c = practiceT / 14.0f; slide = c * c * -260.0f; }
+                const Line& now = lines[mode][msgStep][msgLine];
+                const int rows = now.rows < 1 ? 1 : now.rows;
+                int reveal = talking ? lineRevealT * kRevealSpeed : kLineW * rows;
+                if (reveal > kLineW * rows) reveal = kLineW * rows;
+
+                const int boxY = kMsgBoxY + static_cast<int>(slide);
+                Novice::DrawQuad(kMsgBoxX, boxY, kMsgBoxX + kMsgBoxW, boxY, kMsgBoxX, boxY + kMsgBoxH,
+                    kMsgBoxX + kMsgBoxW, boxY + kMsgBoxH, 0, 0, kMsgBoxW, kMsgBoxH, texMsgBox, 0xFFFFFFFF);
+                const int lineY = kLineY + static_cast<int>(slide);
+                for (int r = 0; r < rows && now.tex >= 0; ++r) {
+                    int w = reveal - r * kLineW;
+                    if (w > kLineW) w = kLineW;
+                    if (w <= 0) break;
+                    const int y = lineY + r * kLineRowH;
+                    Novice::DrawQuad(kLineX, y, kLineX + w, y, kLineX, y + kLineRowH, kLineX + w, y + kLineRowH,
+                        0, r * kLineRowH, w, kLineRowH, now.tex, 0xFFFFFFFF);
+                }
+                if (talking && reveal >= kLineW * rows && std::fabs(slide) < 1.0f) {       // 次へ進む合図
+                    const float ay = float(kMsgBoxY + kMsgBoxH - 34) + 4.0f * std::sin(frameCount * 0.12f);   // ふよふよ(上下に浮くだけ)
+                    DrawSpr(texBtnB, float(kMsgBoxX + kMsgBoxW - 44), ay, 48, 48, 1.0f, 1.0f, 0xFFFFFFFF);
+                }
             }
+        }
+
+        // 達成
+        if (phase == kPractice && okT >= 0) {
+            float a = Clamp01(okT / 6.0f);
+            if (okT > kAutoNextFrames - 20) a *= Clamp01(1.0f - (okT - (kAutoNextFrames - 20)) / 15.0f);   // 消える時だけ薄くする
+            DrawSpr(texOk, 640.0f, 262.0f, 380, 130, 1.4f, 1.4f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * a));
+        }
+
+        // 案内
+        const int nextTex = isPadMode ? texNextPad : texNext;
+        if (phase == kTalk || phase == kEnd) {
+            const float floatY = 6.0f * std::sin(frameCount * 0.12f);      // ふよふよ(上下に浮くだけ)
+            DrawSpr(nextTex, float(kMsgBoxX + kMsgBoxW) - 210.0f, float(kMsgBoxY + kMsgBoxH) + 36.0f + floatY, 420, 50, 1.0f, 1.0f, 0xFFFFFFFF);
+        }
+        if (phase == kPractice && practiceT > 40) {
+            const bool showNext = (goalDone && okT >= 30) || (step == kStepHit && practiceT > 60);
+            if (showNext) {
+                DrawSpr(nextTex, 1000.0f, 672.0f, 420, 50, 1.0f, 1.0f, 0xFFFFFFFF);   // 動かさない
+                // 自動で進むまでのゲージ(右下。だんだん埋まり、最後は点滅)
+                if (goalDone && okT >= kAutoNextGaugeStart) {
+                    const float autoRate = Clamp01(float(okT - kAutoNextGaugeStart) / float(kAutoNextFrames - kAutoNextGaugeStart));
+                    const int gaugeW = 360, gaugeH = 14;
+                    const int gaugeX = 1000 - gaugeW / 2, gaugeY = 632;
+                    const bool gaugeBlink = (autoRate > 0.8f && (frameCount / 4) % 2 == 0);
+                    Novice::DrawBox(gaugeX - 4, gaugeY - 4, gaugeW + 8, gaugeH + 8, 0.0f, 0x4F3344FF, kFillModeSolid);   // 縁
+                    Novice::DrawBox(gaugeX, gaugeY, gaugeW, gaugeH, 0.0f, 0xFFF6E0FF, kFillModeSolid);                 // 背景
+                    Novice::DrawBox(gaugeX, gaugeY, int(gaugeW * autoRate), gaugeH, 0.0f, gaugeBlink ? 0xFF8060FF : 0xFFC040FF, kFillModeSolid);   // 中身
+                }
+            }
+            else if (step != kStepHit) {
+                DrawSpr(texTry, 1060.0f, 672.0f, 360, 50, 1.0f, 1.0f, 0xFFFFFFFF);
+            }
+        }
+        if (phase == kEnd) DrawSpr(texComplete, 190.0f, 40.0f, 340, 52, 1.0f, 1.0f, 0xFFFFFFFF);
+
+        // スキップの案内(左下。大きく点滅)
+        if (phase != kEnd && transT < 0) {
+            const float skipBlink = 0.5f + 0.5f * std::sin(frameCount * 0.2f);
+            const unsigned int skipAlpha = static_cast<unsigned int>(110.0f + 145.0f * skipBlink);
+            DrawSpr(isPadMode ? texSkipPad : texSkipKey, 185.0f, 620.0f, 330, 64, 1.0f, 1.0f, 0xFFFFFF00u | skipAlpha);
+        }
+
+        // 幕の転換(左右から閉じて開く)
+        if (transT >= 0) {
+            float cover;
+            if (transT < kTransHalf) { const float p = float(transT) / kTransHalf; cover = p * p; }
+            else { const float p = float(transT - kTransHalf) / (kTransLen - kTransHalf); cover = (1.0f - p) * (1.0f - p); }
+            DrawCurtain(cover);
         }
     }
 
-    // 達成
-    if (phase == kPractice && okT >= 0) {
-        float a = Clamp01(okT / 6.0f);
-        if (okT > kAutoNextFrames - 20) a *= Clamp01(1.0f - (okT - (kAutoNextFrames - 20)) / 15.0f);   // 消える時だけ薄くする
-        DrawSpr(texOk, 640.0f, 262.0f, 380, 130, 1.4f, 1.4f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * a));
-    }
-
-    // 案内
-    const int nextTex = isPadMode ? texNextPad : texNext;
-    if (phase == kTalk || phase == kEnd) {
-        const float floatY = 6.0f * std::sin(frameCount * 0.12f);      // ふよふよ(上下に浮くだけ)
-        DrawSpr(nextTex, float(kMsgBoxX + kMsgBoxW) - 210.0f, float(kMsgBoxY + kMsgBoxH) + 36.0f + floatY, 420, 50, 1.0f, 1.0f, 0xFFFFFFFF);
-    }
-    if (phase == kPractice && practiceT > 40) {
-        const bool showNext = (goalDone && okT >= 30) || (step == kStepHit && practiceT > 60);
-        if (showNext) {
-            DrawSpr(nextTex, 1000.0f, 672.0f, 420, 50, 1.0f, 1.0f, 0xFFFFFFFF);   // 動かさない
-            // 自動で進むまでのゲージ(右下。だんだん埋まり、最後は点滅)
-            if (goalDone && okT >= kAutoNextGaugeStart) {
-                const float autoRate = Clamp01(float(okT - kAutoNextGaugeStart) / float(kAutoNextFrames - kAutoNextGaugeStart));
-                const int gaugeW = 360, gaugeH = 14;
-                const int gaugeX = 1000 - gaugeW / 2, gaugeY = 632;
-                const bool gaugeBlink = (autoRate > 0.8f && (frameCount / 4) % 2 == 0);
-                Novice::DrawBox(gaugeX - 4, gaugeY - 4, gaugeW + 8, gaugeH + 8, 0.0f, 0x4F3344FF, kFillModeSolid);   // 縁
-                Novice::DrawBox(gaugeX, gaugeY, gaugeW, gaugeH, 0.0f, 0xFFF6E0FF, kFillModeSolid);                 // 背景
-                Novice::DrawBox(gaugeX, gaugeY, int(gaugeW * autoRate), gaugeH, 0.0f, gaugeBlink ? 0xFF8060FF : 0xFFC040FF, kFillModeSolid);   // 中身
-            }
-        }
-        else if (step != kStepHit) {
-            DrawSpr(texTry, 1060.0f, 672.0f, 360, 50, 1.0f, 1.0f, 0xFFFFFFFF);
-        }
-    }
-    if (phase == kEnd) DrawSpr(texComplete, 190.0f, 40.0f, 340, 52, 1.0f, 1.0f, 0xFFFFFFFF);
-
-    // スキップの案内(左下。大きく点滅)
-    if (phase != kEnd && transT < 0) {
-        const float skipBlink = 0.5f + 0.5f * std::sin(frameCount * 0.2f);
-        const unsigned int skipAlpha = static_cast<unsigned int>(110.0f + 145.0f * skipBlink);
-        DrawSpr(isPadMode ? texSkipPad : texSkipKey, 185.0f, 620.0f, 330, 64, 1.0f, 1.0f, 0xFFFFFF00u | skipAlpha);
-    }
-
-    // 幕の転換(左右から閉じて開く)
-    if (transT >= 0) {
-        float cover;
-        if (transT < kTransHalf) { const float p = float(transT) / kTransHalf; cover = p * p; }
-        else { const float p = float(transT - kTransHalf) / (kTransLen - kTransHalf); cover = (1.0f - p) * (1.0f - p); }
-        DrawCurtain(cover);
-    }
-}
-
-bool IsFinished() { return finished; }
+    bool IsFinished() { return finished; }
 
 } // namespace Tutorial
