@@ -70,4 +70,6 @@ namespace ExactPlayerBattle {
     void SetScriptedInput(bool locked, bool holdLeftTentacle);
     // 指定番号の杭の耐久・外れ状態を初期化する(落ちてきた杭の使い回し用)。
     void RequestResetStake(int index);
+
+    Vector2 GetArenaSize();
 }

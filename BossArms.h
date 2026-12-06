@@ -14,4 +14,6 @@ int TryHitBounceCutter(std::span<const Vector2> playerPositions, float playerRad
 
 void TriggerExplosionBulletSight(bool enable, Vector2 pos);
 void ShootExplosionBullet(Vector2 shootPos);
-int TryHitExplosionBullet(std::span<const Vector2> playerPositions, float playerRadius, Vector2* hitSource);
+
+void CreateNapalmFlame(Vector2 pos);
+void ShootNapalmBullet(Vector2 shootPos, float shootTheta);

@@ -4,6 +4,7 @@
 #include "Input.h"
 #include "Se.h"
 #include "Camera.h"
+#include "ExactPlayerBattle.h"
 
 #include "Texture.h"
 #include "Tool.h"
@@ -111,12 +112,16 @@ static ExplosionBulletSight explosionBulletSight;
 
 struct DataExplosionBullet {
 	Vector2 size = { 128, 128 };
-
-	float hitRadius = 80.0f;
-
+	//移動速度
 	float moveSpeed = 25.0f;
 
+	//ダメージ量
 	int damage = 20;
+	float hitRadius = 80.0f;
+
+	float shakeCameraPow = 10.0f;
+	float shakeGamepadPow = 0.3f;
+	int shakeCameraTime = 10;
 
 	Texture texture = {};
 };
@@ -146,6 +151,93 @@ static std::vector<ExplosionBullet> explosionBullets;
 
 #pragma endregion
 
+#pragma region NapalmBullet
+
+struct DataNapalmBullet {
+	Vector2 size = { 256, 256 };
+
+	float moveSpeed = 20.0f;
+	
+	float breakMargin = 0.5f;
+
+	float hitRadius = 100.0f;
+	int damage = 10;
+
+	Texture texture = {};
+};
+static DataNapalmBullet dataNapalmBullet;
+
+class NapalmBullet {
+private:
+	bool isShoot_ = true;
+
+	Vector2 pos_ = {};
+	float shootTheta_ = 0.0f;
+	
+	Timer createFlameTimer_{ 30 };
+
+	Texture texture_ = {};
+
+public:
+
+	NapalmBullet(Vector2 pos, float shootTheta);
+
+	void Move(void);
+	void Draw(void);
+
+	bool GetIsShoot(void) const { return isShoot_; }
+	Vector2 GetPos(void) const { return pos_; }
+};
+static std::vector<NapalmBullet> napalmBullets;
+
+#pragma endregion
+
+#pragma region データ: NapalmFlame
+
+struct DataNapalmFlame {
+	Vector2 sizeMax = { 128, 128 };
+	Vector2 sizeMin = { 0, 0 };
+
+	float easingSpeed = 0.08f;
+	EasingMode easingMode = EasingMode::EaseIn;
+
+	float hitRadiusMax = 100.0f;
+	float hitRadiusMin = 0.0f;
+	int damage = 20;
+
+	Texture texture = {};
+};
+static DataNapalmFlame dataNapalmFlame;
+
+class NapalmFlame {
+private:
+	bool isShoot_ = true;
+	//拡大フラグ
+	bool isExtend_ = true;
+
+	Vector2 pos_ = {};
+	Vector2 size_ = {};
+
+	float hitRadius_ = 0.0f;
+
+	Timer breakTimer_{ 180 };
+
+	float easingT_ = 0.0f;
+
+	Texture texture_ = {};
+
+public:
+	NapalmFlame(Vector2 pos);
+
+	void Update(void);
+	void Draw(void);
+
+	bool GetIsShoot(void) const { return isShoot_; }
+};
+static std::vector<NapalmFlame> napalmFlames;
+
+#pragma endregion
+
 #pragma region 宣言: 関数
 
 static void InitBounceCutter(void);
@@ -156,21 +248,38 @@ static void InitExplosionBullet(void);
 static void UpdateExplosionBullet(void);
 static void DrawExplosionBullet(void);
 
+static void InitNapalmBullet(void);
+static void UpdateNapalmBullet(void);
+static void DrawNapalmBullet(void);
+
+static void InitNapalmFlame(void);
+static void UpdateNapalmFlame(void);
+static void DrawNapalmFlame(void);
+
 #pragma endregion
 
 void InitBossArms(void) {
 	InitBounceCutter();
 	InitExplosionBullet();
 	explosionBulletSight.Init();
+
+	InitNapalmFlame();
+	InitNapalmBullet();
 }
 
 void UpdateBossArms(void) {
 	UpdateBounceCutter();
 	UpdateExplosionBullet();
 	explosionBulletSight.Update();
+
+	UpdateNapalmFlame();
+	UpdateNapalmBullet();
 }
 
 void DrawBossArms(void) {
+	DrawNapalmFlame();
+	DrawNapalmBullet();
+
 	DrawBounceCutter();
 	DrawExplosionBullet();
 	explosionBulletSight.Draw();
@@ -469,6 +578,10 @@ void ExplosionBullet::Update(void) {
 		//ダメージ判定
 		TryDamagePlayerStage4(pos_, dataExplosionBullet.hitRadius, dataExplosionBullet.damage);
 
+		//振動
+		ShakeCamera(dataExplosionBullet.shakeCameraPow, dataExplosionBullet.shakeCameraTime);
+		StartVibration(dataExplosionBullet.shakeGamepadPow, dataExplosionBullet.shakeCameraTime);
+
 		isShoot_ = false;
 	}
 	else {
@@ -486,6 +599,173 @@ void ExplosionBullet::Draw(void) {
 
 	//爆発予告の表示
 	DrawHitCircle(targetPos_, dataExplosionBullet.hitRadius, RED, true);
+}
+
+#pragma endregion
+
+#pragma region 関数: NapalmBullet
+
+static void InitNapalmBullet(void) {
+	napalmBullets.clear();
+
+	dataNapalmBullet.texture = GetTexture(TextureType::BossForm4NapalmBullet);
+}
+
+static void UpdateNapalmBullet(void) {
+	for (std::size_t i = 0; i < napalmBullets.size();) {
+		napalmBullets[i].Move();
+
+		if (!napalmBullets[i].GetIsShoot()) {
+			napalmBullets.erase(napalmBullets.begin() + i);
+			continue;
+		}
+
+		i++;
+	}
+}
+
+static void DrawNapalmBullet(void) {
+	for (std::size_t i = 0; i < napalmBullets.size();) {
+		napalmBullets[i].Draw();
+
+		i++;
+	}
+}
+
+/// <summary>
+/// ナパーム弾の発射処理
+/// </summary>
+/// <param name="shootPos">生成座標</param>
+/// <param name="shootTheta">射撃方向</param>
+void ShootNapalmBullet(Vector2 shootPos, float shootTheta) {
+	napalmBullets.push_back(NapalmBullet(shootPos, shootTheta));
+
+	PlaySe(SeType::ShootObj);
+}
+
+NapalmBullet::NapalmBullet(Vector2 pos, float shootTheta) {
+	pos_ = pos;
+	shootTheta_ = shootTheta;
+
+	texture_ = dataNapalmBullet.texture;
+}
+
+void NapalmBullet::Move(void) {
+	pos_.x += cosf(shootTheta_) * dataNapalmBullet.moveSpeed;
+	pos_.y += sinf(shootTheta_) * dataNapalmBullet.moveSpeed;
+
+	//Playerとの当たり判定
+	TryDamagePlayerStage4(pos_, dataNapalmBullet.hitRadius, dataNapalmBullet.damage);
+
+	//一定時間で炎を生成
+	createFlameTimer_.CountUp();
+	if (createFlameTimer_.IsReady()) {
+		createFlameTimer_.Reset();
+
+		//生成処理
+		CreateNapalmFlame(pos_);
+	}
+
+
+	//画面外に出たら削除する
+	const Vector2 arenaSize = ExactPlayerBattle::GetArenaSize();
+	float margin = dataNapalmBullet.size.x * dataNapalmBullet.breakMargin;
+
+	if (pos_.x < -margin || pos_.x > arenaSize.x + margin
+		|| pos_.y < -margin || pos_.y > arenaSize.y + margin) {
+		isShoot_ = false;
+	}
+
+}
+
+void NapalmBullet::Draw(void) {
+	DrawTextureAsObj(texture_, pos_, dataNapalmBullet.size, shootTheta_, false);
+}
+
+#pragma endregion
+
+#pragma region 関数: NapalmFlame
+
+static void InitNapalmFlame(void) {
+	napalmFlames.clear();
+
+	dataNapalmFlame.texture = GetTexture(TextureType::BossForm4NapalmFlame);
+}
+
+static void UpdateNapalmFlame(void) {
+	for (std::size_t i = 0; i < napalmFlames.size();) {
+		napalmFlames[i].Update();
+
+		if (!napalmFlames[i].GetIsShoot()) {
+			napalmFlames.erase(napalmFlames.begin() + i);
+			continue;
+		}
+
+		i++;
+	}
+}
+
+static void DrawNapalmFlame(void) {
+	for (std::size_t i = 0; i < napalmFlames.size();) {
+		napalmFlames[i].Draw();
+
+		i++;
+	}
+}
+
+/// <summary>
+/// ナパームの炎生成処理
+/// </summary>
+/// <param name="pos">生成座標</param>
+void CreateNapalmFlame(Vector2 pos) {
+	napalmFlames.push_back(NapalmFlame(pos));
+}
+
+NapalmFlame::NapalmFlame(Vector2 pos) {
+	pos_ = pos;
+	texture_ = dataNapalmFlame.texture;
+}
+
+void NapalmFlame::Update(void) {
+
+#pragma region 拡縮処理
+
+	///一定時間たったら、縮小させて消去
+	breakTimer_.CountUp();
+	if (breakTimer_.IsReady()) {
+		breakTimer_.Reset();
+
+		isExtend_ = false;
+	}
+
+	//拡大
+	if (isExtend_) {
+		easingT_ += dataNapalmFlame.easingSpeed;
+		if (easingT_ >= 1.0f) {
+			easingT_ = 1.0f;
+		}
+	}
+	//縮小
+	else {
+		easingT_ -= dataNapalmFlame.easingSpeed;
+		if (easingT_ <= 0.0f) {
+			easingT_ = 0.0f;
+			isShoot_ = false;
+		}
+	}
+
+	float easedT = CreateEasedT(easingT_, dataNapalmFlame.easingMode);
+	size_ = UpdateValueByEasing(dataNapalmFlame.sizeMin, dataNapalmFlame.sizeMax, easedT);
+	hitRadius_ = UpdateValueByEasing(dataNapalmFlame.hitRadiusMin, dataNapalmFlame.hitRadiusMax, easedT);
+
+#pragma endregion
+
+	//当たり判定
+	TryDamagePlayerStage4(pos_, hitRadius_, dataNapalmFlame.damage);
+}
+
+void NapalmFlame::Draw(void) {
+	DrawTextureAsObj(texture_, pos_, size_, 0.0f, false);
 }
 
 #pragma endregion

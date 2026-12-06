@@ -76,6 +76,8 @@ struct DataForm4Return {
 	EasingMode easingMode = EasingMode::EaseInOut;
 };
 
+#pragma region データ: 攻撃
+//連射炸裂弾のデータ
 struct DataAttackExplosionBullet {
 	int shootTimeMax = 60;
 	int shootTimeMin = 10;
@@ -86,6 +88,13 @@ struct DataAttackExplosionBullet {
 	int shootBulletLimit = 40;
 };
 static DataAttackExplosionBullet dataAttackExplosionBullet;
+
+//ナパーム弾射出用のデータ
+struct DataAttackNapalmBullet {
+	int shootTime = 120;
+};
+
+#pragma endregion
 
 void SetCameraZoomOverride(float zoom);   // Camera.cpp: 演出でカメラを寄せる(0で解除)
 void SetLargeArenaCameraFree(bool enabled);   // Camera.cpp: trueでステージ外も映す(撃破後イベント)
@@ -125,8 +134,8 @@ namespace {
 		float bulletSpeed = 19.0f;
 		float cutterSpeed = 13.0f;
 		int flameDamage = 5;
-		std::array<bool, 5> enabled = { { true, true, true, true, true } }; 
-		std::array<int, 5> warning = { { 75, 45, 45, 75, 60 } };
+		std::array<bool, 6> enabled = { { true, true, true, true, true, true } }; 
+		std::array<int, 6> warning = { { 75, 45, 45, 75, 60, 45 } };
 		std::array<int, 3> damage = { { 15, 8, 20 } };
 
 		bool Valid() const {
@@ -338,9 +347,14 @@ namespace {
 	/// <param name="i">攻撃の番号</param>
 	/// <returns></returns>
 	bool usableAttack(int i) {
-		if (i == 3) return false; // ★本来のアーム攻撃（GP引き抜き）を選択されないようにする
 
+		if (i == 0) return false; //本来のナパームを選択されないようにする
+		if (i == 3) return false; //本来のアーム攻撃（GP引き抜き）を選択されないようにする
+
+		//新連射炸裂弾
 		if (i == 4) return s.parts[3] > 0;
+		//新ナパーム弾
+		if (i == 5) return s.parts[0] > 0;
 
 		if (s.parts[i] <= 0) return false;
 		if (i != 3) return true;
@@ -655,7 +669,7 @@ void Stage4::Init() {
 	TriggerPeelOffGuide(0, false);
 	TriggerPeelOffGuide(1, false);
 
-
+	TriggerExplosionBulletSight(false, {});
 
 }
 // リザルトを閉じた後に呼ばれる(Result.cpp)。会話から再開する

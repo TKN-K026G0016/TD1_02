@@ -4846,4 +4846,15 @@ namespace ExactPlayerBattle {
 			lastBodyQuad[4], lastBodyQuad[5], lastBodyQuad[6], lastBodyQuad[7],
 			lastBodySrc[0], lastBodySrc[1], lastBodySrc[2], lastBodySrc[3], lastBodyTex, BodyTint());
 	}
+
+	/// <summary>
+	/// ステージの大きさ取得
+	/// </summary>
+	/// <returns></returns>
+	Vector2 GetArenaSize() {
+		return {
+			static_cast<float>(ExactSampleNonAlternateBattle::kWindowWidth),
+			static_cast<float>(ExactSampleNonAlternateBattle::kWindowHeight)
+		};
+	}
 }
