@@ -272,3 +272,4 @@ void TriggerHitStopEffect(int time);
 bool GetIsHitStop(void);
 
 void CreateEnemyAfterimage(Vector2 pos, const Texture& texture, Vector2 size, float rotateTheta, bool isFlipX);
+void TriggerFlashPanel(void);

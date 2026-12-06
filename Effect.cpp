@@ -3,6 +3,7 @@
 
 #include "Texture.h"
 #include "Se.h"
+#include "Common.h"
 
 #include <vector>
 #include <algorithm>
@@ -278,6 +279,38 @@ static std::vector<AfterimageEffect> afterimageEffects;
 
 #pragma endregion
 
+#pragma region データ: FlushPanel
+
+class FlashPanel {
+private:
+	Vector2 pos_ = kWindowCenter;
+	Vector2 size_ = { 1280, 720 };
+
+	bool isShoot_ = false;
+
+	int alpha_ = 0;
+
+	//<イージング>
+	float easingT_ = 0.0f;
+	float easingSpeed_ = 0.05f;
+	float startFadeOutEasingT_ = 0.1f;
+	EasingMode easingMode_ = EasingMode::EaseOut;
+
+	Texture texture_ = {};
+
+public:
+	void Init(void);
+	void Update(void);
+	void Draw(void);
+
+	void Trigger(void);
+
+	bool GetIsShoot(void) const;
+};
+static FlashPanel flashPanel;
+
+#pragma endregion
+
 #pragma region 宣言: 関数
 
 static void InitTriangleEffect(void);
@@ -351,6 +384,7 @@ void InitEffect(void) {
 	InitHitStop();
 
 	InitAfterimageEffect();
+	flashPanel.Init();
 }
 
 void UpdateEffect(void) {
@@ -368,6 +402,7 @@ void UpdateEffect(void) {
 	UpdateHitStop();
 
 	UpdateAfterimageEffect();
+	flashPanel.Update();
 }
 
 void DrawEffectAsBG(void) {
@@ -397,6 +432,8 @@ void DrawEffectAsUI(void) {
 
 	DrawAnimEffectAsUI();
 	DrawFinishRushScreenEffect();
+
+	flashPanel.Draw();
 }
 
 #pragma region 関数: TriangleEffect
@@ -1441,6 +1478,51 @@ void AfterimageEffect::Draw(void) {
 
 bool AfterimageEffect::GetIsShoot(void) const {
 	return isShoot_;
+}
+
+#pragma endregion
+
+#pragma region 関数: FlushPanel
+
+void FlashPanel::Init(void) {
+	texture_ = GetTexture(TextureType::White1x1);
+	alpha_ = kAlphaMin;
+}
+
+void FlashPanel::Update(void) {
+	if (!isShoot_) return;
+
+	easingT_ += easingSpeed_;
+	if (easingT_ >= 1.0f) {
+		easingT_ = 1.0f;
+		isShoot_ = false;
+	}
+
+	if (easingT_ < startFadeOutEasingT_) {
+		float local = easingT_ - startFadeOutEasingT_;
+		float easedT = CreateEasedT(local, easingMode_);
+		alpha_ = UpdateValueByEasing(kAlphaMin, kAlphaMax, easedT);
+	} else {
+		float local = (easingT_ - startFadeOutEasingT_) / (1.0f - startFadeOutEasingT_);
+		float easedT = CreateEasedT(local, easingMode_);
+		alpha_ = UpdateValueByEasing(kAlphaMax, kAlphaMin, easedT);
+	}
+}
+
+void FlashPanel::Draw(void) {
+	Texture texture = texture_;
+	texture.color = (texture.color & 0xFFFFFF00) | alpha_;
+
+	DrawTextureAsUI(texture, pos_, size_, 0.0f);
+}
+
+void FlashPanel::Trigger(void) {
+	isShoot_ = true;
+	easingT_ = 0.0f;
+}
+
+void TriggerFlashPanel(void) {
+	flashPanel.Trigger();
 }
 
 #pragma endregion

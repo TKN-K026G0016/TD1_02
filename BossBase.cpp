@@ -1328,6 +1328,7 @@ void Boss::ChangeState(BossState next) {
 		position_ = dataReturn.firstPos;
 
 		PlaySe(SeType::FusionBossToObj);
+		TriggerFlashPanel();
 
 		break;
 	}

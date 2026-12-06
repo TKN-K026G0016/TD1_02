@@ -50,6 +50,18 @@ enum class BossForm4State {
 	Defeated,
 };
 
+struct DataForm4StunEffect {
+	//爆発時の目玉が飛ぶ勢い
+	float burstPow = 60.0f;
+
+	int createExlosionLimit = 14;
+	//爆発エフェクトの生成範囲
+	int createExplosionRange = 100;
+
+	Vector2 returnStartPos = { 1250, 1400 };
+};
+static DataForm4StunEffect dataForm4StunEffect;
+
 struct DataForm4FinishRush {
 	int totalDamage = 0;
 	int totalDamageLimit = 100; // 1回のラッシュで与える上限ダメージ
@@ -1224,8 +1236,6 @@ void Stage4::Update() {
 	case BossForm4State::BlowAwayAfterRush: {
 		s.detachedEyePos.x += s.blowData.blowToRight ? s.blowData.moveSpeedX : -s.blowData.moveSpeedX;
 		s.detachedEyePos.y += s.blowData.moveSpeedY;
-		// 画面端で止める場合は clamp を入れる
-		s.detachedEyePos.x = clamp(s.detachedEyePos.x, 100.0f, W - 100.0f);
 
 		if (s.formStateFrame >= s.blowData.remainTime) {
 			ChangeForm4State(BossForm4State::Return);
@@ -1242,16 +1252,21 @@ void Stage4::Update() {
 			// ボス本体の目の位置へ戻りきったら、全パーツ・全ネジを復活させる
 			resetScrewsAndParts();
 			SyncTargets();
-			CreateExplosionEffect(eyePosition(), TypeDrawEffect::Obj);
+
+			PlaySe(SeType::FusionBossToObj);
+			//フラッシュ演出
+			TriggerFlashPanel();
+
 			ShakeCamera(12.0f, 15);
 			ChangeForm4State(BossForm4State::Battle);
+
 			break;
 		}
 
 		// イージングで目玉をボス本体の目の位置（eyePosition()）へ戻す
 		const Vector2 goal = eyePosition();
 		float easedT = CreateEasedT(s.returnData.easingT, s.returnData.easingMode);
-		s.detachedEyePos = UpdateValueByEasing(s.returnData.startPos, goal, easedT);
+		s.detachedEyePos = UpdateValueByEasing(dataForm4StunEffect.returnStartPos, goal, easedT);
 
 		break;
 	}
@@ -1650,8 +1665,17 @@ void ChangeForm4State(BossForm4State next) {
 		for (auto& b : s.shots) b.life = 0; // 飛来中の弾を消す
 		s.isEyeDetached = true;
 		s.detachedEyePos = eyePosition();   // ボス本体の目の位置から分離開始
-		s.eyeFallVelocity = 0.0f;
-		ShakeCamera(10.0f, 15);
+		s.eyeFallVelocity = dataForm4StunEffect.burstPow;
+
+		for (int i = 0; i < dataForm4StunEffect.createExlosionLimit; i++) {
+			Vector2 createPos = eyePosition();
+			createPos.x += ToFloat(GetRand(-dataForm4StunEffect.createExplosionRange, dataForm4StunEffect.createExplosionRange));
+			createPos.y += ToFloat(GetRand(-dataForm4StunEffect.createExplosionRange, dataForm4StunEffect.createExplosionRange));
+
+			CreateExplosionEffect(createPos, TypeDrawEffect::Obj);
+		}
+
+		ShakeCamera(30.0f, 15);
 		PunchCamera(0.11f, 10);
 		SyncTargets();
 		break;
@@ -1698,7 +1722,6 @@ void ChangeForm4State(BossForm4State next) {
 	case BossForm4State::Return:
 		s.returnData.easingT = 0.0f;
 		s.returnData.startPos = s.detachedEyePos;
-		PlaySe(SeType::FusionBossToObj);
 
 		for (int id = 1; id < PeelEditor::kTargetCount; ++id) {
 			arena.TightenScrew(id, 1.0f);
