@@ -5,7 +5,6 @@
 #include "RoundIntro.h"
 #include "ExactPlayerBattle.h"
 #include "ScoreSystem.h"
-#include "PlayerTuning.h"
 #include "Scene_Manager.h"
 #include "Se.h"
 #include <algorithm>
@@ -977,9 +976,6 @@ namespace CloudRuntime {
 			}
 
 			// ---------- プレイヤーの移動・ジャンプ・触手・巻き取り・杭の耐久は、すべて共通プレイヤーが処理する ----------
-			// ステージ共通設定を適用。エンディングの自動飛び出しでは従来の操作を使う。
-			const bool holdToGrip = !isFlyOut && PlayerTuning::values.holdToGrip;
-			ExactPlayerBattle::SetHoldToGrip(holdToGrip);
 			ExactPlayerBattle::Update(anchors, kStakeMax + 2);
 			const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
 
@@ -1003,7 +999,7 @@ namespace CloudRuntime {
 			const bool sunBrokenBefore = sunBroken;
 
 			// 抜けた杭は消す(次に使い回す時に、耐久などを元に戻す)
-			for (int index : { snap.peeledStake, snap.peeledBackground[0], snap.peeledBackground[1] }) {
+			for (int index : snap.peeledBackground) {
 				if (index < 0 || index >= kStakeMax) continue;
 				if (stakeOn[index] && index != flyStake) {
 					ScoreSystem::AddWorld(ScoreSystem::kStakeYank, stakeX[index], kWindowHeight - stakeY[index]);
@@ -1014,7 +1010,7 @@ namespace CloudRuntime {
 
 			// 太陽・雲に巻き付いて巻き取った分(共通プレイヤーが「巻いた量」を通知する)
 			for (int h = 0; h < 2; h++) {
-				if (holdToGrip && snap.releasedGrip[h] == kSunSlot && stakeOn[kSunSlot] &&
+				if (snap.releasedGrip[h] == kSunSlot && stakeOn[kSunSlot] &&
 					sunLoosen + 0.00001f >= kSunLoosenToBreak) sunBroken = true;
 				const int target = snap.loosenTarget[h];
 				const float delta = snap.loosenDelta[h];
@@ -1025,9 +1021,6 @@ namespace CloudRuntime {
 					// 太陽:kSunLoosenToBreak 分巻くと壊れる
 					sunLoosen += delta;
 					ScoreSystem::AddReel(delta, kSunX, kWindowHeight - kSunY);
-					if (!holdToGrip && sunLoosen >= kSunLoosenToBreak) {
-						sunBroken = true;
-					}
 				}
 				else if (target == kStakeMax + 1 && cloudGrippable == true && bossHp > 0) {
 					// 雲:巻いた分だけ体力が削れて、kCloudShedAt を超えるたびに、かたまりが1つ外れる
@@ -1047,9 +1040,11 @@ namespace CloudRuntime {
 			// 引きはがし:片方の触手でひっかけたまま、もう片方で引っ張って、2つの先が kPeelNeedLen 以上離れた時
 			if (snap.yankTarget >= kStakeMax && snap.yankGap >= kPeelNeedLen) {
 				if (snap.yankTarget == kSunSlot && stakeOn[kSunSlot] == true) {
+					ExactPlayerBattle::RequestReleaseBossGrips();
 					sunBroken = true;
 				}
 				else if (snap.yankTarget == kStakeMax + 1 && cloudGrippable == true && bossHp > 0) {
+					ExactPlayerBattle::RequestReleaseBossGrips();
 					peelCloud(true);
 					if (bossHp <= 0) {
 						bossChip = 0.0f;

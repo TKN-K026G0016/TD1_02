@@ -691,14 +691,9 @@ void PortalPlayer::ApplyWakeBlast(Vector2 bossPosition, float pushX, float downS
 }
 
 
-void PortalPlayer::DrawDamageHitboxes(bool /*enabled*/) const {
-    if (!PortalDraw::showPlayerHitbox || IsDefeated()) return;
-    //const unsigned int color = enabled && CanTakeDamage() ? 0x6CFF93FF : 0xB4B4B4FF;
-    const unsigned int color = 0xFF0000FF;
-
 void PortalPlayer::DrawDamageHitboxes(bool enabled) const {
     if (!PortalDraw::showPlayerHitbox || IsDefeated() || GetIsFinishRush()) return;
-    const unsigned int color = enabled && CanTakeDamage() ? 0x6CFF93FF : 0xB4B4B4FF;
+    const unsigned int color = enabled && CanTakeDamage() ? 0xFF0000FF : 0xB4B4B4FF;
 
     for (Vector2 point : DamageCenters())
         ExactPlayerBattle::DrawPlayerHitbox(point, DamageRadius(), color, UsesTentacleDamageHitboxes());

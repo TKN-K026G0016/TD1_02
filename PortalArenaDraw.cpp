@@ -1,6 +1,5 @@
 #include "RenderCameraDraw.h"
 #include "GameHudEditor.h"
-#include "PlayerTuning.h"
 #include "AssetEditor.h"
 #include "CameraBackgroundTuning.h"
 #include "PortalArena.h"
@@ -199,9 +198,7 @@ void PortalArena::DrawHUD() const {
     RenderCamera::Scope camera(RenderCamera::Text);
     if (coasterStage_) stage2_.DrawHud();
     RenderCameraDraw::Print(18, 12, "A/D MOVE  SPACE JUMP  Q/J LEFT ARM  E/K RIGHT ARM  SHIFT RELEASE");
-    RenderCameraDraw::Print(18, 32, "%s", PlayerTuning::values.holdToGrip
-        ? "HOLD: REEL AND STAY / RELEASE AT 100%: PEEL"
-        : "TAP: ROPE / HOLD: REEL AND LAUNCH / SHIFT: RELEASE");
+    RenderCameraDraw::Print(18, 32, "TAP: SWING / HOLD: REEL / LET GO: LAUNCH (100%%: PEEL)");
     const int screw = armorTension_.DisplayTarget();
     if (screw >= 0 && ScrewExists(screw)) {
         const float loose = armorTension_.Loosen(screw);

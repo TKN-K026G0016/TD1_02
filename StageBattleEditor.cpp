@@ -371,11 +371,7 @@ void StageBattleEditor::Draw() {
         if (ImGui::BeginTabItem("プレイヤー", nullptr, tab7)) {
             ImGui::BeginChild("##PlayerTuningArea", ImVec2(0, 0), false);
             if (ImGui::CollapsingHeader("触手の操作・被弾判定", ImGuiTreeNodeFlags_DefaultOpen)) {
-                auto& tuning = PlayerTuning::values;
-                int mode = tuning.holdToGrip ? 0 : 1;
-                const char* modes[] = { "長押しで接続・離して解除", "ロープ・引き寄せで飛び出す" };
-                if (ImGui::Combo("全ステージ共通の操作方式", &mode, modes, 2)) tuning.holdToGrip = mode == 0;
-                ImGui::TextDisabled("方式を切り替えると、戦闘を進めたときに接続が解除されます。");
+                ImGui::TextUnformatted("Tap: swing / Hold: reel / Let go: launch");
                 const auto snapshot = ExactPlayerBattle::GetSnapshot();
                 const char* states[] = { "収納中", "伸ばし中", "GP接続中", "戻り中" };
                 ImGui::Text("左：%s   右：%s", states[static_cast<int>(snapshot.handState[0])],
@@ -387,9 +383,10 @@ void StageBattleEditor::Draw() {
                 else {
                     ImGui::TextUnformatted("判定位置：プレイヤー本体");
                 }
-                ImGui::TextDisabled("緑：被弾あり  灰：被弾なし");
-                ImGui::SliderFloat("被弾判定の半径", &tuning.damageRadius, 1.0f, 96.0f, "%.1f px", ImGuiSliderFlags_AlwaysClamp);
-                if (ImGui::SmallButton("半径を24pxに戻す")) tuning.damageRadius = 24.0f;
+                ImGui::TextDisabled("赤：被弾あり  灰：被弾なし");
+                float& damageRadius = PlayerTuning::values.damageRadius;
+                ImGui::SliderFloat("被弾判定の半径", &damageRadius, 1.0f, 96.0f, "%.1f px", ImGuiSliderFlags_AlwaysClamp);
+                if (ImGui::SmallButton("半径を24pxに戻す")) damageRadius = 24.0f;
                 if (!cloud && !GameHudEditor::UsesHp()) ImGui::TextUnformatted("被弾なし（時間制）");
                 else if (player.IsDefeated()) ImGui::TextUnformatted("被弾なし（撃破済み）");
                 else if (player.HurtFramesLeft() > 0) ImGui::Text("被弾なし（無敵 残り%dF）", player.HurtFramesLeft());
