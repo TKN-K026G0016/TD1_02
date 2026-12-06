@@ -99,6 +99,17 @@ namespace CloudRuntime {
 		void Update();
 		void Draw();
 		int GetHp() const { return bossHp; }
+		// HPゲージ用: 巻いて削れた分(bossChip)を含めた残り割合(0〜1)
+		float GetHpRate() const {
+			float rate = (static_cast<float>(bossHp) - bossChip) / static_cast<float>(kBossHpMax);
+			if (rate < 0.0f) {
+				rate = 0.0f;
+			}
+			if (rate > 1.0f) {
+				rate = 1.0f;
+			}
+			return rate;
+		}
 		PortalPlayer& GetPlayer() { return playerCombat; }
 		int CurrentAttack() const { return attack; }
 		bool QueueAttackTest(int number);
@@ -110,7 +121,7 @@ namespace CloudRuntime {
 		void CheckPlayerDamage();
 		PortalPlayer playerCombat;
 
-		// 画像の読み込み(Resourcesフォルダに入れる。サイズは元画像のピクセル数)
+		// 画像の読み込み(Resourcesフォルダに入れる。サイズは画像のピクセル数)
 		Sprite sprBg = LoadSprite("./resources/cloud/bg.png", 1280.0f, 720.0f);
 		Sprite sprCloud = LoadSprite("./resources/cloud/cloud.png", 240.0f, 120.0f);
 		Sprite sprCloudDark = LoadSprite("./resources/cloud/cloud_dark.png", 240.0f, 120.0f);

@@ -62,8 +62,7 @@ void ResetStageBattle(StageId stage) {
         RoundIntro::Stop();
         // 第二ボス後だけ: 目玉を追う演出 → 終わると雲ステージ本来の登場(BossCloud側のROUND演出)へ
         if (Story::ConsumeBoss3PreRequest()) Story::StartBoss3Pre(nullptr);
-    }
-    else if (stage == StageId::Copter && Story::ConsumeBoss1PreRequest()) {
+    } else if (stage == StageId::Copter && Story::ConsumeBoss1PreRequest()) {
         // OP直後だけ: 第一ボス前の会話 → 白フェード → ROUND演出 → 戦闘
         auto& bc = StageBattleInternal::battleContext;
         RoundIntro::Stop();
@@ -73,20 +72,17 @@ void ResetStageBattle(StageId stage) {
         landPos.x = kBoss1LandX;
         Story::SetActors(landPos, bc.boss.GetPosition());
         Story::StartBoss1Pre([] { RoundIntro::Start(0); });
-    }
-    else if (stage == StageId::Coaster && Story::ConsumeBoss2PreRequest()) {
+    } else if (stage == StageId::Coaster && Story::ConsumeBoss2PreRequest()) {
         // 第一ボス後のトランジション明け: 着地 → 黒丸が飛行機を乗っ取る → ボス入場でROUND2
         auto& bc = StageBattleInternal::battleContext;
         RoundIntro::Stop();
         Story::SetActors(bc.arena.GetPlayerPosition(), bc.boss.GetPosition());
         Story::StartBoss2Pre([] { bossEnterIntroPending = true; });
-    }
-    else if (stage == StageId::Form4 && prevStage == StageId::Cloud) {
+    } else if (stage == StageId::Form4 && prevStage == StageId::Cloud) {
         // 天空の城に到着 → 古代兵器 → 黒フェード。黒が明けてからROUND演出
         RoundIntro::Stop();
         Story::StartBoss4Pre([] { RoundIntro::Start(3); });
-    }
-    else {
+    } else {
         RoundIntro::Start(static_cast<int>(stage) - 1);
     }
 }
@@ -111,14 +107,21 @@ void UpdateStage() {
     const bool f7Now = liveKeys[DIK_F7] != 0;
     const bool spaceNow = liveKeys[DIK_SPACE] != 0;
     const bool debugNext = f7Now && !f7Prev;
-    // クリア表示は出さない。撃破してクリア状態になったら、少し置いて撃破後の演出が自動で始まる(Spaceで早送りも可)
-    const bool clearedNow = StageBattle::IsCleared() && (currentStage == StageId::Copter || currentStage == StageId::Coaster);
-    if (clearedNow) ++clearWait; else clearWait = 0;
-    const bool clearNext = clearedNow && ((spaceNow && !spacePrev) || clearWait >= 60);
     f7Prev = f7Now;
     spacePrev = spaceNow;
-    // 会話・演出中は戦闘を止める(演出側がSpaceを使うので、次ステージ判定より前に置く)
+    // 会話・演出中は戦闘とクリア待機タイマーを止める。
     if (Story::UpdateOverlay()) return;
+    // クリア表示は出さない。撃破してクリア状態になったら、少し置いて撃破後の演出が自動で始まる(Spaceで早送りも可)
+    const bool clearedNow = StageBattle::IsCleared() && (currentStage == StageId::Copter || currentStage == StageId::Coaster);
+    if (clearedNow) {
+        ++clearWait;
+        if (clearWait % 6 == 0) {
+            Story::EmitBossClearExplosions(StageBattleInternal::battleContext.boss.GetPosition());
+        }
+    } else {
+        clearWait = 0;
+    }
+    const bool clearNext = clearedNow && ((spaceNow && !spacePrev) || clearWait >= 60);
     const bool nextStage = debugNext || clearNext;
     if (clearNext && currentStage == StageId::Coaster) {
         // 撃破演出の待機中にボスが落下しているため、イベント開始直前の位置を渡す。
@@ -144,7 +147,6 @@ void UpdateStage() {
         return;
     }
     if (!StageBattleEditor::CanAdvanceBattle()) return;
-
     // 演出中は戦闘を止める。雲ステージだけは雲を動かし続ける
     if (RoundIntro::IsPlaying()) {
         RoundIntro::Update();
@@ -187,9 +189,9 @@ void DrawStage() {
     case StageId::Cloud: DrawCloudStage(); break;
     case StageId::Form4: Stage4::Draw(); break;
     }
+    ScoreSystem::SetHudEvent(Story::IsPlaying() || (currentStage == StageId::Form4 && Stage4::IsEnding()));   // 演出中はスコアをフェードアウト
     ScoreSystem::DrawPopups();
     ScoreSystem::DrawHud();
-    Story::DrawOverlay();   // ボス前後の会話・演出(最前面)
 }
 
 Vector2 GetGravityScale() { return kGravityScale; }

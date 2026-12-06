@@ -5,6 +5,8 @@
 #include "ExactPlayerBattle.h"
 #include "StageBattle.h"
 #include "RenderCameraDraw.h"
+#include "Se.h"
+#include "Bgm.h"
 
 #include <Novice.h>
 #include <cmath>
@@ -100,6 +102,7 @@ void UpdateGameOver(void) {
 	// 倒された瞬間長めの振動。光の弾が散り始める位置を覚える
 	if (frame == 0) {
 		StartVibration(1.0f, 55);
+		ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f);   // 死亡演出が始まったらBGMをフェードアウト
 		const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
 
 		// ステージ4ではワールド座標をカメラで画面座標へ変換する。
@@ -149,6 +152,16 @@ void UpdateGameOver(void) {
 	}
 	blackRate = rate;
 
+	//爆発したらSEを鳴らす
+	if (frame == kScatterStart) {
+		PlaySe(SeType::DeadPlayer);
+	}
+
+	// GAME OVER が落ち始めたらBGM
+	if (frame == kTitleStart) {
+		PlayBgmFade(BgmType::GameOver);
+	}
+
 	// 光の弾になったら、プレイヤーは描かない
 	if (frame >= kScatterStart) {
 		playerHidden = true;
@@ -164,16 +177,23 @@ void UpdateGameOver(void) {
 			if (selected < 0) {
 				selected = 2;
 			}
+
+			PlaySe(SeType::MoveCursor);
 		}
 		if (CheckInputAction(InputAction::SelectDown)) {
 			selected++;
 			if (selected > 2) {
 				selected = 0;
 			}
+			PlaySe(SeType::MoveCursor);
 		}
 		if (CheckInputAction(InputAction::Confirm)) {
 			decided = true;
+
+			PlaySe(SeType::Confirm);
+
 			PlaySe(SeType::Sample);
+			ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f);   // 選んだらGAME OVERのBGMをフェードアウト
 			ChangeModeFade(ModeFade::FadeOut);
 			if (selected == 0) {
 				ChangeFadeTarget(FadeTarget::Continue);   // 今のボス部屋をやり直す
@@ -301,13 +321,13 @@ void DrawGameOver(void) {
 			if (isSelectedLine) {
 				w = kMenuW * kMenuScaleSelected;
 				h = kMenuH * kMenuScaleSelected;
-				rgb = 0xFFFFFF00;         // 選んでいるものは元の色
+				rgb = 0xFFFFFF00;         // 選択中の色
 			}
 		}
 
 		const float left = 640.0f - w * 0.5f;
 
-		// 画像の元の大きさ
+		// 画像の基準サイズ
 		int srcW = static_cast<int>(kMenuW);
 		int srcH = static_cast<int>(kMenuH);
 		if (line == 0) {

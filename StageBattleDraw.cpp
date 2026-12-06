@@ -31,15 +31,12 @@ void SetExtraScreenOffset(float x, float y);   // Camera.cpp: 画面上のずら
 
 void StageBattle::Draw() {
     RenderCamera::Scope camera(RenderCamera::None);
-    // 描画順：背景・杭 → ボス → プレイヤー・触手 → HUD。
-    // ボスの後に背景を描くとボスが隠れるため、この順序を守る。
-    // 【注目】【描画順①】床・背景・杭を先に描く（最も奥）。
+    // 描画順：背景・杭、ボス、プレイヤー・触手、HUD。
 
     battleContext.arena.DrawWorld();
     { RenderCamera::Scope map(RenderCamera::Map); battleContext.creatorRuntime.DrawWorld(); }
     TileMapEditor::DrawWorld(int(GetStageId()));
     MiniUnityEditor::DrawWorld(int(GetStageId()), 0);
-    // 【注目】【描画順②】ボスはプレイヤーより後ろに描く。
     if (!Story::HideBoss()) {
         const Vector2 bossShift = Story::BossDrawOffset();   // 撃破後の演出中だけ、機械を震わせて下へ落とす
         SetExtraScreenOffset(bossShift.x, bossShift.y);
@@ -50,7 +47,7 @@ void StageBattle::Draw() {
 
     if (!(battleContext.boss.IsCoasterStage() && Stage2::IsBossOffscreen(battleContext.boss)) &&
         battleContext.boss.IsRepairingScrew() && battleContext.arena.ScrewExists(battleContext.boss.RepairScrewIndex())) {
-        // 既存のボス絵に重ねる軽量な巻き直し演出。新しいPNGは不要。
+        // ネジの巻き直しを表示する。
         RenderCamera::Scope repairCamera(RenderCamera::Attack);
         const Vector2 screw = battleContext.arena.GetScrewWorldPosition(battleContext.boss.RepairScrewIndex());
         const Vector2 body = battleContext.boss.GetPosition();
@@ -62,9 +59,16 @@ void StageBattle::Draw() {
     PrepareGameOverStagePlayerDraw();
     if (Story::HidePlayer()) ExactPlayerBattle::SetDrawHidden(true); // 演出側のプレイヤー絵に差し替え中
 
-    // 【注目】【描画順③】プレイヤーと触手は最後に描いて手前へ。
     DrawEffectAsObj();
     battleContext.arena.DrawPlayer();
+    if (!Story::HideBoss() &&
+        !(battleContext.boss.IsCoasterStage() && Stage2::IsBossOffscreen(battleContext.boss))) {
+        battleContext.boss.DrawBoltGauges(battleContext.arena);
+    }
+    // 被弾判定を赤く光らせる。演出中とゲームオーバー後は表示しない。
+    if (!Story::HidePlayer() && !GetGameOverEffect().playerHidden) {
+        battleContext.arena.GetPlayer().DrawDamageHitboxGlow(true);
+    }
     DrawEffectAsUI();
     MiniUnityEditor::DrawWorld(int(GetStageId()), 2);
     camera.Set(RenderCamera::Text);
@@ -152,5 +156,5 @@ void StageBattle::Draw() {
    
 #endif
     camera.Set(RenderCamera::None);
-    DrawGameOverStageOverlay();
+    // ゲームオーバーの赤い幕は、HP・スコアなどのUIより手前に出すため DrawPlay() の最後で描く
 }

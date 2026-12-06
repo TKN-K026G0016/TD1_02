@@ -6,7 +6,6 @@
 // PortalArena(プレイヤー)とBoss(敵)をつなぐ。ネジ解除、ダメージ、カメラ、クリア判定、描画順を決める。
 // 【読むコツ】①公開関数/定数 → ②初期化 → ③Update → ④Draw の順に追う。
 // 【座標の基本】このボス戦のワールド座標は右が+X、上が+Y。画面描画時に変換。
-// 【編集の約束】今回は元の計算・条件式は変えず、説明コメントを追加。
 // ============================================================================
 
 #include "StageBattle.h"
@@ -35,6 +34,7 @@
 #include "Scene_Manager.h"
 #include "ScoreSystem.h"
 #include "Story.h"
+#include "Play_Ui.h"
 
 #include "Effect.h"
 
@@ -70,11 +70,19 @@ void StageBattle::Reset(StageId stage) {
     SetBossMashCamera(false, 640.0f, 360.0f);
     SetCameraFollowY(360.0f);
     InitGameOver();
+
+    TriggerPeelOffGuide(0, false);
+    TriggerPeelOffGuide(1, false);
 }
 
 // IMGUI無効ビルドでもステージ2の保存値を読めるよう、共通ヘルパーは外側に置く。
 
 
+#pragma region データ: 落下ダメージ
+
+static constexpr int kPitDamage = 20;
+
+#pragma endregion
 
 // ------------------------------------------------------------------------
 // 【関数】InitStage()
@@ -168,6 +176,18 @@ void StageBattle::Update(const char* liveKeys) {
         ResetStageBattle(GetStageId());
         return;
     }
+
+    //落下でのダメージ
+    {
+        const auto snap = ExactPlayerBattle::GetSnapshot();
+        if (snap.fellInPit) {
+            PortalPlayer& player = battleContext.arena.GetPlayer();
+           ;
+
+            player.TakeDamage(kPitDamage, player.GetPosition());
+        }
+    }
+
     {
         StageCollision::Rect worldColliders[StageCollision::kMaxRects]{};
         int used = MiniUnityEditor::CollectSolidColliders(int(GetStageId()), worldColliders, StageCollision::kMaxRects);
@@ -273,8 +293,10 @@ void StageBattle::Update(const char* liveKeys) {
     if (battleContext.stageCleared) return;
     if (battleContext.boss.IsDefeated()) {
         if (battleContext.clearDelayFrames == 0) {
-
             Story::SetActors(player.GetPosition(), battleContext.boss.GetPosition());
+        }
+        if (battleContext.clearDelayFrames % 6 == 0) {
+            Story::EmitBossClearExplosions(battleContext.boss.GetPosition());
         }
         battleContext.boss.Update(); // コプターの撃破時落下は最後まで見せる
         if (++battleContext.clearDelayFrames >= 45) {
@@ -387,4 +409,36 @@ void StageBattle::Update(const char* liveKeys) {
     // 時間制のみでは残りHPをゲームオーバー条件に使用しない。
     if (!GameHudEditor::UsesHp())
         player.SetCurrentHpForEditor(player.GetMaxHp());
+    
+    //引き剝がしガイド
+    {
+        const auto snap = ExactPlayerBattle::GetSnapshot();
+        const int fixedCount = ExactPlayerBattle::BossAnchorStart();
+        static int prevScrewGrip[2] = { -1, -1 };
+
+        for (int h = 0; h < 2; ++h) {
+            int attachedGrip = -1;
+            const int gripIdx = snap.handGripIndex[h];
+
+            if (snap.handAttached[h] && gripIdx >= fixedCount) {
+                const int partIdx = gripIdx - fixedCount;
+                if (battleContext.arena.ScrewExists(partIdx)) {
+                    attachedGrip = gripIdx;
+                    SetPeelOffGuidePos(h, battleContext.arena.GetScrewWorldPosition(partIdx));
+                    SetPeelOffGuideRadius(h, battleContext.arena.GetScrewRequiredTension(partIdx));
+                }
+            }
+
+            if (attachedGrip >= 0) {
+                if (prevScrewGrip[h] != attachedGrip) {
+                    TriggerPeelOffGuide(h, true);
+                }
+            } else {
+                if (prevScrewGrip[h] >= 0) {
+                    TriggerPeelOffGuide(h, false);
+                }
+            }
+            prevScrewGrip[h] = attachedGrip;
+        }
+    }
 }

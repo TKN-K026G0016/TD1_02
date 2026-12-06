@@ -9,6 +9,7 @@
 #include "PortalDraw.h"
 #include "PortalMath.h"
 #include "BossBase.h"
+#include "Play_Ui.h"
 
 #include "Texture.h"
 #include "Effect.h"
@@ -156,6 +157,7 @@ void PortalArena::DrawWorld() const {
 
     }
 
+    DrawPlayUiAsBackground();
     //背景エフェクト
     DrawEffectAsBG();
 

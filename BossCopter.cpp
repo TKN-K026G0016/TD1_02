@@ -231,6 +231,12 @@ void Boss::UpdateToy() {
             toyVelocity_.x += (wanted - toyVelocity_.x) * battleSettings_.topReturnAccel;
         }
         toyPosition_.x += toyVelocity_.x;
+
+        //残像エフェクト生成
+        if (stateFrame_ % 2 == 0) {
+            CreateEnemyAfterimage(toyPosition_, GetTexture(TextureType::BossForm1Gyro), { 256, 256 }, 0.0f, false);
+        }
+
         if (topWallHits_ < kWallHitsToExit && topElapsed_ < battleSettings_.topMaxLifetime) {
             const float halfWidth = kTopVisibleHalfWidth * TopWidthFactor(stateFrame_);
             const float left = kTopFloorLeft + halfWidth;
@@ -241,6 +247,8 @@ void Boss::UpdateToy() {
                 toyPosition_.x = Clamp(toyPosition_.x, left, right);
                 toyVelocity_.x = -std::copysign(speed * 0.65f, toyVelocity_.x);
                 ShakeCamera(3.0f, 5);
+
+                PlaySe(SeType::ReflectGyro);
             }
         }
         else {
@@ -268,7 +276,17 @@ void Boss::UpdateToy() {
     toyPosition_.x = startX + toyDirection_ * (extend * battleSettings_.yoyoRange);
     toyPosition_.y = startY + (toyAimY_ - startY) * extend +
         BossStage1::kYoYoHeightWave * std::sin(2.0f * pi * t) * extend;
+
+    if (stateFrame_ % 2 == 0) {
+        CreateEnemyAfterimage(toyPosition_, GetTexture(TextureType::BossForm1YoYo), { 128, 128 }, stateFrame_ * 0.17f, false);
+    }
+
     if (stateFrame_ >= battleSettings_.yoyoDuration) ChangeState(BossState::Idle);
+
+    if (!CheckIsPlayingSe(SeType::FlyCutter)) {
+        PlaySe(SeType::FlyCutter);
+    }
+
 }
 
 /// <summary>

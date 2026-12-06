@@ -2,13 +2,17 @@
 #include "Cutscene.h"
 #include "Tutorial.h"
 #include "Scene_Manager.h"
+#include "Bgm.h"
 #include "PortalDraw.h"
 #include "RenderCamera.h"
 #include "Texture.h"
 #include "TextureLoad.h"
 #include "Camera.h"
 #include "AssetEditor.h"
+#include "BossHelpers.h"
 #include "ExactPlayerBattle.h"
+#include "Effect.h"
+#include "Se.h"
 #include <Novice.h>
 #include <algorithm>
 #include <cmath>
@@ -25,7 +29,7 @@ namespace {
 const char kDir[] = "./resources/texture/cutscene/";
 const char kPlayerDir[] = "./resources/texture/player/video_sample/";
 constexpr float kPi = 3.14159265f;
-constexpr float kFallX = 540.0f;   // 町へ落ちていくプレイヤーのx(画面の中央寄り)
+constexpr float kFallX = 640.0f;   // 町へ落ちていくプレイヤーのx(画面の中央)
 constexpr float kPullZoom = 1.0f;   // 撃破後の演出でカメラを引く倍率(1.0=引かない)
 
 // 画面イメージ.png の配置(和室の帯)
@@ -89,9 +93,12 @@ struct World {
     Bg bg = Bg::Black;
     bool tutorial = false;
     float curtain = 0, white = 0, black = 0, blinds = 0;
+    float blindsFadeSpeed = 0.03f;
     // クロールと引きはがし
     bool crawlOn = false, crawlDone = false, paper = false, peeling = false, peelDone = false;
     float crawlFront = 0, note = 0, peelT = 0, peelShake = 0;
+    bool paperHit = false;                 // 触手が叩きつけて、背景が吹き飛び始めたか
+    float paperVx = 0, paperVy = 0, paperVr = 0, peelFlash = 0;
     // 主人公
     bool playerOn = false, faceRight = false, hidePlayer = false, hideBoss = false;
     Vector2 player = kPlayerRoom;
@@ -146,6 +153,7 @@ Sequence seqOpening, seqPre, seqPost, seqPre2, seqPost2, seqPre4;
 Sequence* cur = nullptr;
 bool lingerBlack = false;
 std::function<void()> afterFade;   // 黒フェードが明けてから呼ぶ(ROUND演出の開始)
+std::function<void()> afterBlinds; // 星型ブラインドが開ききってから呼ぶ
 bool holdPlayer = false;   // 第一ボス前の演出のあと、戦闘の最初の1フレームまで、演出側のプレイヤー絵を出し続ける(本物の位置が決まるまでの間)
 bool overlay = false, lingerWhite = false, lingerBlinds = false, pendingPre = false, pendingPre2 = false, pendingPre3 = false;
 Vector2 gPlayerScreen = { 420.0f, 610.0f }, gBossScreen = { 860.0f, 210.0f };
@@ -225,6 +233,31 @@ void SpawnBurst(Vector2 o, int n) {
     }
     w.junkMode = 2;
 }
+void EmitBossExplosionBurst(Vector2 center, float screenOffsetY = 0.0f) {
+    const float halfWidth = RenderCamera::stage == 1
+        ? BossHelpers::Stage2VisualHalfWidth()
+        : BossStage1::kBossWidth * 0.5f;
+    const float halfHeight = RenderCamera::stage == 1
+        ? BossHelpers::Stage2VisualHalfHeight()
+        : BossStage1::kBossHeight * 0.5f;
+    const float zoom = GetCameraZoom();
+    Vector2i screenCenter;
+    {
+        RenderCamera::Scope camera(RenderCamera::Attack);
+        screenCenter = PortalDraw::ToScreen(center);
+    }
+    screenCenter.y += static_cast<int>(screenOffsetY);
+    const float screenHalfWidth = halfWidth * zoom;
+    const float screenHalfHeight = halfHeight * zoom;
+    if (screenCenter.x + screenHalfWidth < 0.0f || screenCenter.x - screenHalfWidth > 1280.0f ||
+        screenCenter.y + screenHalfHeight < 0.0f || screenCenter.y - screenHalfHeight > 720.0f) return;
+
+    center.y -= screenOffsetY / zoom;
+    for (int i = 0; i < 2; ++i) {
+        CreateExplosionEffect({ center.x + RandR(-halfWidth * 0.85f, halfWidth * 0.85f),
+            center.y + RandR(-halfHeight * 0.75f, halfHeight * 0.75f) }, TypeDrawEffect::Obj);
+    }
+}
 void UpdateJunk() {
     if (w.junkMode == 1) {
         for (Junk& j : w.junk) j.rot += j.vr;
@@ -239,49 +272,41 @@ void UpdateJunk() {
         }
     }
 }
-// 触手1本で紙を薙ぎ払う。右の画面外から触手が出て、上から下へ振り抜く。
-// 触手が通った帯は左下へ弾かれ、そのあとは重力で下へ落ちていく。
-constexpr float kPeelWind = 12.0f;      // 振りかぶる(触手が出てくる)フレーム
-constexpr float kPeelSwing = 20.0f;     // 振り抜くフレーム
+// 触手で背景を叩きつける。衝撃で背景が左下へ飛び、触手は引っ込む。
+constexpr float kPeelWind = 18.0f;      // 振りかぶる(触手が出てきて持ち上がる)フレーム
+constexpr float kPeelHold = 6.0f;       // 一瞬ためる
+constexpr float kPeelSlam = 5.0f;       // 叩きつける(速い)
+constexpr float kPeelStay = 8.0f;       // 叩きつけたまま押さえる
 constexpr float kPeelBack = 12.0f;      // 触手が戻るフレーム
-constexpr float kPeelGravity = 1.2f;
+constexpr float kPeelGravity = 1.6f;
 const Vector2 kPeelOrigin = { 1340.0f, 360.0f };
-constexpr float kPeelTipX = 100.0f;
-// 触手の線が画面中央(x=640)を通る高さ。ここを帯の中心が通った瞬間に叩く
-float PeelLineY(float p) { return -40.0f + 800.0f * p; }
-Vector2 PeelTipFor(float lineY) {
-    const float k = (kPeelOrigin.x - 640.0f) / (kPeelOrigin.x - kPeelTipX);   // 原点→先端のうち、x=640までの割合
-    return { kPeelTipX, kPeelOrigin.y + (lineY - kPeelOrigin.y) / k };
-}
+const Vector2 kPeelRaise = { 820.0f, -60.0f };    // 振りかぶった先端(画面の右上)
+const Vector2 kPeelImpact = { 520.0f, 470.0f };   // 叩きつける先(背景の真ん中あたり)
+constexpr float kPeelHitT = kPeelWind + kPeelHold + kPeelSlam;
 void UpdatePeel() {
     w.peelT += 1.0f;
     w.peelShake *= 0.86f;
-    bool allGone = true;
-    const float swingT = w.peelT - kPeelWind;
-    const float lineY = PeelLineY(Clamp01(swingT / kPeelSwing));
-    for (int b = 0; b < kBands; ++b) {
-        Band& s = w.bands[b];
-        if (s.gone) continue;
-        allGone = false;
-        const float cy = b * kBandH + kBandH * 0.5f;
-        if (!s.hit) {
-            if (swingT >= 0.0f && lineY >= cy) {          // 触手が通過 → 弾く
-                s.hit = true;
-                s.vx = -RandR(3.0f, 7.0f);
-                s.vy = RandR(0.0f, 2.0f);
-                s.vr = -RandR(0.004f, 0.02f);
-                if (b == 0) w.peelShake = 10.0f;
-            }
-        }
-        else {
-            s.vy += kPeelGravity;                         // 重力で落ちる
-            s.dx += s.vx;
-            s.dy += s.vy;
-            s.rot += s.vr;
-            if (s.dy > 900.0f) s.gone = true;
+    w.peelFlash *= 0.80f;
+    Band& p = w.bands[0];   // 背景全体の動き
+    if (!w.paperHit && w.peelT >= kPeelHitT) {   // 叩きつけた瞬間 → 背景が吹き飛ぶ
+        w.paperHit = true;
+        w.paperVx = -36.0f;
+        w.paperVy = -10.0f;
+        w.paperVr = -0.03f;
+        w.peelShake = 26.0f;
+        PlayBgmFade(BgmType::OpeningPeel, 0.04f);   // 背景が吹き飛ばされる瞬間にBGM変更
+    }
+    if (w.paperHit) {
+        w.paperVy += kPeelGravity;
+        p.dx += w.paperVx;
+        p.dy += w.paperVy;
+        p.rot += w.paperVr;
+        if (p.dx < -1900.0f || p.dy > 1100.0f) {
+            p.gone = true;
+            w.peelDone = true;
         }
     }
-    if (allGone) w.peelDone = true;
+    for (int b = 1; b < kBands; ++b) w.bands[b] = p;
 }
 
 void Ambient() {
@@ -354,7 +379,7 @@ void StepOnce() {
         hintPrevPad = padNow;
     }
     const bool skipEdge = SkipPressed();
-    if (!w.tutorial && skipEdge && cur && cur->IsRunning()) { SetSkipping(true); skipHintT = 0; }
+    if (!w.tutorial && skipEdge && cur && cur->IsRunning()) { SetSkipping(true); skipHintT = 0; PlaySe(SeType::Confirm); }
     if (IsSkipping()) {
         // 最後まで一気に進める(フェードや移動も含めて終わらせてから通常再生へ戻す)
         for (int i = 0; i < 4000 && cur && cur->IsRunning() && !w.tutorial; ++i) {
@@ -499,7 +524,7 @@ void DrawJunk() {
 // ---- 紙(宇宙+クロール)と引きはがし
 Vector2 BandXf(int band, Vector2 p) {
     const Band& s = w.bands[band];
-    const float cx = 640.0f, cy = band * kBandH + kBandH * 0.5f;
+    const float cx = 640.0f, cy = 360.0f;   // 背景全体が1枚として画面中央を軸に動く
     const float x = (p.x - cx) * s.sc, y = (p.y - cy) * s.sc;
     const float cs = std::cos(s.rot), sn = std::sin(s.rot);
     const float shakeX = std::sin(w.peelT * 2.9f) * w.peelShake;   // 殴った時の揺れ
@@ -570,16 +595,27 @@ void DrawPaper() {
     }
 }
 void DrawPeelTentacles() {
-    const float swingT = w.peelT - kPeelWind;
-    const float backT = swingT - kPeelSwing;
-    if (backT >= kPeelBack) return;
-    const Vector2 ready = PeelTipFor(PeelLineY(0.0f));
-    const Vector2 last = PeelTipFor(PeelLineY(1.0f));
-    Vector2 tip;
-    if (swingT < 0.0f) tip = LerpV(kPeelOrigin, ready, Apply(Ease::Out, Clamp01(w.peelT / kPeelWind)));   // 出てくる
-    else if (backT < 0.0f) tip = LerpV(ready, last, Apply(Ease::In, Clamp01(swingT / kPeelSwing)));      // 振り抜く
-    else tip = LerpV(last, kPeelOrigin, Apply(Ease::In, Clamp01(backT / kPeelBack)));                     // 引っ込む
-    DrawTentacle(kPeelOrigin, tip, kPink, (float)w.animFrame, 3.0f);
+    const float t = w.peelT;
+    const float tBack = kPeelHitT + kPeelStay;
+    if (t < tBack + kPeelBack) {
+        Vector2 tip;
+        float width = 3.0f;
+        if (t < kPeelWind) {
+            tip = LerpV(kPeelOrigin, kPeelRaise, Apply(Ease::Out, Clamp01(t / kPeelWind)));                 // 振りかぶる
+        } else if (t < kPeelWind + kPeelHold) {
+            tip = kPeelRaise;   // 振りかぶったまま一瞬止める
+            width = 3.4f;
+        } else if (t < kPeelHitT) {
+            tip = LerpV(kPeelRaise, kPeelImpact, Apply(Ease::In, Clamp01((t - kPeelWind - kPeelHold) / kPeelSlam)));   // 叩きつける
+            width = 4.4f;
+        } else if (t < tBack) {
+            tip = { kPeelImpact.x + std::sin(t * 2.9f) * w.peelShake * 0.4f, kPeelImpact.y };                // 押さえつけて震える
+            width = 4.6f;
+        } else {
+            tip = LerpV(kPeelImpact, kPeelOrigin, Apply(Ease::In, Clamp01((t - tBack) / kPeelBack)));       // 引っ込む
+        }
+        DrawTentacle(kPeelOrigin, tip, kPink, (float)w.animFrame, width);
+    }
 }
 
 // ---- 各背景
@@ -654,6 +690,7 @@ void BuildOpening() {
         w.paper = true;
         w.crawlOn = true;
         w.crawlFront = 0;
+        PlayBgmFade(BgmType::Opening);   // 画像(説明文)が流れ始める: チュートリアルBGMから切り替え
         });
     s.Wait(25);
     s.Tween(&w.curtain, 0.0f, 60, Ease::InOut);
@@ -664,7 +701,7 @@ void BuildOpening() {
 
     // 「なっげ～ですわ～」→ 触手で説明文と背景を引きはがす
     s.SayAt("op_01", { 980.0f, 560.0f });
-    s.Do([] { w.bg = Bg::Room; w.playerOn = true; w.faceRight = false; w.player = kPlayerRoom; w.peeling = true; w.peelT = 0; });
+    s.Do([] { w.bg = Bg::Room; w.playerOn = true; w.faceRight = false; w.player = kPlayerRoom; w.peeling = true; w.peelT = 0; w.paperHit = false; w.peelFlash = 0; w.peelShake = 0; w.peelDone = false; for (auto& bd : w.bands) bd = Band{}; });
     s.WaitFor([] { return w.peelDone; });
     s.Do([] { w.paper = false; w.peeling = false; });
     s.Wait(45);
@@ -682,12 +719,12 @@ void BuildOpening() {
     s.Do([] { w.boxOn = 1.0f; w.boxDy = -(kBox.y + 60.0f); });
     s.Frames(22, [](float k) { w.boxDy = L(-(kBox.y + 60.0f), 0.0f, k); }, Ease::In);
     s.Do([] { Shake(3.0f, 6); });
-    s.Frames(10, [](float k) { w.boxDy = -12.0f * std::sin(k * kPi); }, Ease::Linear);
     s.Do([] { w.boxDy = 0.0f; });
     s.Say("op_08");
 
     // おまんじゅうを開ける → 黒い煙 → 黒い目玉
     s.Wait(15);
+    s.Do([] { ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f); });   // 箱を開けたところでフェードして無音に
     s.Tween(&w.lid, 1.0f, 30, Ease::Out);
     s.Do([] { w.smokeOn = true; EmitSmoke(kBox, 6); });   // 煙は場面が変わる(落下)まで出し続ける
     s.Wait(45);
@@ -696,6 +733,7 @@ void BuildOpening() {
     s.Do([] {
         w.smokeTarget = { kBox.x, kBox.y - 85.0f };
         w.eyeOn = true; w.eyeFloat = false; w.eye = w.smokeTarget; w.eyeScale = 0.4f; w.eyeAlpha = 0.0f;
+        PlayBgmFade(BgmType::OpeningEye);   // 黒丸が出てきたところで新しいBGM
         });
     s.Frames(70, [](float k) {
         w.smokeGather = Clamp01(k * 2.5f);
@@ -704,7 +742,7 @@ void BuildOpening() {
         w.eyeScale = 0.4f + 0.6f * m;
         });
     s.Do([] { w.eyeAlpha = 1.0f; w.eyeScale = 1.0f; });
-    s.Frames(14, [](float k) { w.eyeScale = 1.0f + 0.15f * std::sin(k * kPi); });   // ぽんと実体化
+    s.Wait(14);
     s.Tween(&w.smokeGather, 0.0f, 10, Ease::Linear);
     s.Do([] { w.eyeFloat = true; });
     s.Wait(25);
@@ -720,7 +758,7 @@ void BuildOpening() {
     s.Frames(8, [](float k) { w.eye = { w.eyeFrom.x + 14.0f * k, w.eyeFrom.y + 3.0f * k }; }, Ease::Out);   // ゲートと反対へ少し引く
     s.Do([] { w.eyeFrom = w.eye; });
     s.Frames(30, [](float k) {
-        w.eye = { L(w.eyeFrom.x, kEyeGateRoom.x, k), L(w.eyeFrom.y, kEyeGateRoom.y, k) - std::sin(k * kPi) * 30.0f };
+        w.eye = { L(w.eyeFrom.x, kEyeGateRoom.x, k), L(w.eyeFrom.y, kEyeGateRoom.y, k) };
         if (k > 0.6f) w.eyeAlpha = 1.0f - (k - 0.6f) / 0.4f; else w.eyeAlpha = 1.0f;
         }, Ease::In);
     s.Do([] { w.eyeOn = false; w.eyeAlpha = 1.0f; });
@@ -749,12 +787,12 @@ void BuildOpening() {
         });
     s.Tween(&w.black, 0.0f, 20, Ease::Linear);
     s.Frames(170, [](float k) {
-        // 上から落ちて画面の真ん中あたりで一度止まり、少ししたらまた下へ落ちる。回転はずっと続ける
+        // 上から落ちて画面の真ん中で一度止まり、少ししたらまた下へ落ちる。回転はずっと続ける
         const float kDrop = 0.26f, kHold = 0.56f;
         w.player.x = kFallX;
-        if (k < kDrop) w.player.y = L(-90.0f, 330.0f, Apply(Ease::Out, k / kDrop));
-        else if (k < kHold) w.player.y = 330.0f;
-        else w.player.y = L(330.0f, 820.0f, Apply(Ease::In, (k - kHold) / (1.0f - kHold)));
+        if (k < kDrop) w.player.y = L(-90.0f, 360.0f, Apply(Ease::Out, k / kDrop));
+        else if (k < kHold) w.player.y = 360.0f;
+        else w.player.y = L(360.0f, 820.0f, Apply(Ease::In, (k - kHold) / (1.0f - kHold)));
         w.pRot = k * 16.0f;
         });
 
@@ -779,7 +817,7 @@ void BuildPre(std::function<void()> fin) {
         w.player.y = L(w.gateA.y, w.playerScreen.y, k);
         if (k < 0.4f) w.playerAlpha = k / 0.4f; else w.playerAlpha = 1.0f;
         }, Ease::In);
-    s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; Shake(4.0f, 6); });
+    s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; Shake(4.0f, 6); ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f); });   // 着地: ここでBGMをフェードして無音に
     s.Tween(&w.gateAOpen, 0.0f, 20, Ease::In);
     s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; w.playerAlpha = 1.0f; });   // 本物のプレイヤー(同じ位置)に戻すまで、演出の絵をそのまま出し続ける
     s.Wait(10);
@@ -825,6 +863,7 @@ void BuildPost(std::function<void()> fin) {
     s.Frames(80, [](float k) {
         const float z = GetCameraZoom();
         w.bossOff = { std::sin(w.animFrame * 1.9f) * 8.0f * (1.0f - k), k * 1000.0f };
+        if (w.animFrame % 8 == 0) EmitBossExplosionBurst(gBossWorld, w.bossOff.y);
         float reveal = (k - 0.3f) / 0.4f;   // 機械が下がるにつれて目玉が現れる
         if (reveal < 0.0f) reveal = 0.0f;
         if (reveal > 1.0f) reveal = 1.0f;
@@ -859,10 +898,8 @@ void BuildPost(std::function<void()> fin) {
         });
     s.Tween(&w.gateAOpen, 1.0f, 16, Ease::Out);
     s.Wait(6);
-    s.Tween(&w.squash, 0.3f, 8, Ease::Out);   // しゃがんでためる
     s.Do([] { w.eyeFrom = w.player; });
     s.Frames(26, [](float k) {                // ジャンプ: 勢いよく飛び上がってゲートへ
-        w.squash = L(0.3f, -0.18f, Clamp01(k * 4.0f));   // 縦に伸びる
         w.player = { L(w.eyeFrom.x, w.gateA.x, k), L(w.eyeFrom.y, w.gateA.y, k) };
         w.playerAlpha = k > 0.7f ? 1.0f - (k - 0.7f) / 0.3f : 1.0f;
         }, Ease::Out);
@@ -896,11 +933,8 @@ void BuildPre2(std::function<void()> fin) {
     s.Frames(34, [](float k) { w.player.y = L(820.0f, w.playerScreen.y - 130.0f, k); }, Ease::Out);              // 勢いよく飛び上がる(飛びすぎ)
     s.Frames(20, [](float k) { w.player.y = L(w.playerScreen.y - 130.0f, w.playerScreen.y, k); }, Ease::In);    // 落ちて着地
     s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; Shake(4.0f, 6); w.surprise = 40.0f; });
-    // 黒丸が驚いて跳ねる
-    s.Frames(14, [](float k) {
-        w.eye.y = 520.0f - 40.0f * std::sin(k * kPi);
-        w.eyeScale = 1.0f + 0.3f * std::sin(k * kPi);
-        });
+    // 黒丸が驚く(動きは付けない)
+    s.Wait(14);
     s.Wait(10);
     // 黒丸は上部画面外へ逃げ、奥で小さくなってから飛行機へ降ってくる
     s.Do([] { w.eyeFrom = w.eye; });
@@ -957,6 +991,7 @@ void BuildPost2(std::function<void()> fin) {
     s.Frames(80, [](float k) {
         const float z = GetCameraZoom();
         w.bossOff = { std::sin(w.animFrame * 1.9f) * 8.0f * (1.0f - k), k * 1000.0f };
+        if (w.animFrame % 8 == 0) EmitBossExplosionBurst(gBossWorld, w.bossOff.y);
         float reveal = (k - 0.3f) / 0.4f;
         if (reveal < 0.0f) reveal = 0.0f;
         if (reveal > 1.0f) reveal = 1.0f;
@@ -994,21 +1029,20 @@ void BuildPost2(std::function<void()> fin) {
         });
     s.Tween(&w.gateAOpen, 1.0f, 16, Ease::Out);
     s.Wait(6);
-    s.Tween(&w.squash, 0.3f, 8, Ease::Out);
     s.Do([] { w.eyeFrom = w.player; });
     s.Frames(26, [](float k) {
-        w.squash = L(0.3f, -0.18f, Clamp01(k * 4.0f));
         w.player = { L(w.eyeFrom.x, w.gateA.x, k), L(w.eyeFrom.y, w.gateA.y, k) };
         w.playerAlpha = k > 0.7f ? 1.0f - (k - 0.7f) / 0.3f : 1.0f;
         }, Ease::Out);
     s.Do([] { w.playerOn = false; w.squash = 0.0f; w.playerAlpha = 1.0f; });
     s.Tween(&w.gateAOpen, 0.0f, 12, Ease::In);
-    s.Tween(&w.blinds, 1.0f, 30, Ease::InOut);
+    s.Tween(&w.blinds, 1.0f, 60, Ease::InOut);
     s.Wait(6);
     s.OnFinish([fin] {
         SetCameraZoomOverride(1.0f);
         w.hidePlayer = false; w.playerOn = false; w.junkMode = 0; w.gpOn = false; w.stakeN = 0; w.rocketOn = false; w.rocketCoil = false;
-        pendingPre3 = true;   // 次のステージ3開始時にフェードインする
+        w.blindsFadeSpeed = 1.0f / 60.0f;
+        pendingPre3 = true;   // 次のステージ3開始時に星型ブラインドを開く
         lingerBlinds = true;
         if (fin) fin();
         });
@@ -1054,9 +1088,9 @@ void BuildPre4(std::function<void()> fin) {
         w.eye = { L(1500.0f, target.x, k), L(200.0f, target.y, k) };
         }, Ease::In);
     s.Frames(25, [](float k) { w.eyeScale = 0.9f * (1.0f - k); });
-    // 吸収時は白フラッシュと振動だけにする
-    s.Do([] { w.eyeOn = false; w.white = 0.7f; w.shakeAmp = 14.0f; });
-    s.Frames(60, [](float k) { w.white = 0.7f * (1.0f - k); });
+    // 吸収時は振動だけにする
+    s.Do([] { w.eyeOn = false; w.shakeAmp = 14.0f; });
+    s.Wait(60);
     s.Wait(40);
     // 黒フェードで第四のプレイへ
     s.Frames(30, [](float k) { w.black = k; });
@@ -1073,8 +1107,12 @@ void BuildPre4(std::function<void()> fin) {
 void BeginOverlay(bool keepBlinds = false) {
     LoadTextures();
     const float blinds = w.blinds;
+    const float blindsFadeSpeed = w.blindsFadeSpeed;
     w = World{};
-    if (keepBlinds) w.blinds = blinds;   // 前の演出のトランジションを引き継ぐ
+    if (keepBlinds) {
+        w.blinds = blinds;   // 前の演出のトランジションを引き継ぐ
+        w.blindsFadeSpeed = blindsFadeSpeed;
+    }
     w.bg = Bg::Stage;
     w.playerScreen = gPlayerScreen;
     w.bossScreen = gBossScreen;
@@ -1082,6 +1120,7 @@ void BeginOverlay(bool keepBlinds = false) {
     overlay = true;
     lingerWhite = lingerBlinds = lingerBlack = false;
     afterFade = nullptr;
+    afterBlinds = nullptr;
     BubbleReset();
     ResetInput();
 }
@@ -1094,6 +1133,7 @@ void InitStory(void) {
     w = World{};
     overlay = false;
     BubbleReset();
+    ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.03f);   // チュートリアル最初の選択は無音(タイトルのBGMが残っていてもフェードで止める)
     BuildOpening();
     seqOpening.LoadTextures();   // このシーンで使うセリフ画像をここで読み込む
     seqOpening.Start();
@@ -1117,10 +1157,10 @@ void DrawStory(void) {
     }
     if (w.tutorial) Tutorial::Draw();
     DrawCurtain(w.curtain);
+    BubbleDraw();
+    if (!w.tutorial) DrawEventHint();   // 早送り・スキップの案内は常時(チュートリアル中はTutorial側)
     DrawFade(0x000000, w.black);
     DrawFade(0xFFFFFF, w.white);
-    BubbleDraw();
-    DrawSkipHint();
 }
 
 // ============================================================ オーバーレイ(ボス前後)
@@ -1146,6 +1186,10 @@ static void ProjectActors() {
     gPlayerScreen = { gPlayerWorld.x,
         720.0f - gPlayerWorld.y + kPlayerHalfHeight - PlayerBodyDrawH() * 0.5f };
     gBossScreen = { (float)b.x, (float)b.y };
+}
+
+void EmitBossClearExplosions(Vector2 bossPosition) {
+    EmitBossExplosionBurst(bossPosition);
 }
 
 void SetActors(Vector2 playerWorld, Vector2 bossWorld) {
@@ -1194,8 +1238,16 @@ bool UpdateOverlay() {
         return true;
     }
     if (lingerWhite) { w.white -= 0.025f; if (w.white <= 0.0f) { w.white = 0.0f; lingerWhite = false; } }
-    if (lingerBlinds) { w.blinds -= 0.03f; if (w.blinds <= 0.0f) { w.blinds = 0.0f; lingerBlinds = false; } }
-    if (!lingerWhite && !lingerBlinds) overlay = false;
+    if (lingerBlinds) {
+        w.blinds -= w.blindsFadeSpeed;
+        if (w.blinds <= 0.0f) { w.blinds = 0.0f; lingerBlinds = false; }
+    }
+    if (!lingerWhite && !lingerBlinds) {
+        overlay = false;
+        std::function<void()> f = std::move(afterBlinds);
+        afterBlinds = nullptr;
+        if (f) f();
+    }
     return false;
 }
 
@@ -1207,23 +1259,24 @@ void DrawOverlay() {
     if (w.bg == Bg::Castle) DrawCastle();
     if (!w.battleFade) DrawOverlayActors();
     DrawBlinds(w.blinds);
+    BubbleDraw();
+    if (!w.tutorial) DrawEventHint();   // 早送り・スキップの案内は常時(チュートリアル中はTutorial側)
     DrawFade(0x000000, w.black);
     DrawFade(0xFFFFFF, w.white);
-    BubbleDraw();
-    DrawSkipHint();
 }
 
 void StartBoss3Pre(std::function<void()> onFinish) {
-    // 会話・イベントは無し。第二ボス後のトランジション(真っ黒)からフェードインするだけ
-    BeginOverlay();
+    // 第2ボス後に閉じた星型ブラインドを開き、雲ステージへつなぐ
+    BeginOverlay(true);
     cur = nullptr;
     skipHintT = 0;
-    w.black = 1.0f;
-    lingerBlack = true;
-    afterFade = [onFinish = std::move(onFinish)] {
+    w.blinds = 1.0f;
+    w.blindsFadeSpeed = 1.0f / 60.0f;
+    lingerBlinds = true;
+    afterBlinds = [onFinish = std::move(onFinish)] {
         SetCameraZoomOverride(0.0f);
         if (onFinish) onFinish();
-        };   // 倍率を等倍に保ったままフェードし、明けた後は通常カメラへ戻す
+        };
 }
 
 void StartBoss4Pre(std::function<void()> onFinish) {

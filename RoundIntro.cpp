@@ -1,4 +1,6 @@
 #include "RoundIntro.h"
+#include "Se.h"
+#include "Bgm.h"
 #include <Novice.h>
 #include <cmath>
 
@@ -87,13 +89,23 @@ void Start(int round) {
     round_ = round;
     timer_ = 0;
     playing = true;
+
+    PlaySe(SeType::Ready);
 }
 
 void Stop() { playing = false; }
 
 void Update() {
     if (!playing) return;
-    if (++timer_ >= kIntroEnd) playing = false;
+
+    if (timer_ == kFightIn) {
+        PlaySe(SeType::Go);
+    }
+
+    if (++timer_ >= kIntroEnd) {
+        playing = false;
+        PlayBgmFade(BgmType::Stage);   // ラウンド開始演出が終わったらBGM(同じ曲が流れていれば何もしない)
+    }
 }
 
 bool IsPlaying() { return playing; }

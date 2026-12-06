@@ -1,7 +1,7 @@
 #pragma once
 #include "Vector2.h"
 
-// ゲーム本体のウィンドウサイズ（元の1280x720を維持）
+// ゲーム画面のサイズ
 inline constexpr Vector2i kWindowSize = { 1280, 720 };
 
 // 画面中央座標

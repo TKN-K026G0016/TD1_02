@@ -53,6 +53,7 @@ enum class BossState {
 	FrameInForm2,
 	FrameOutForm2,
 	BreakStageForm2,
+	BounceCutter,
 
 
 	//攻撃(Form2)
@@ -74,6 +75,7 @@ enum class BossAttack {
 	TackleHorizonForm2,
 	TackleVerticalForm2,
 	BreakCoaster,
+	BounceCutter,
 
 	None
 };
@@ -229,6 +231,7 @@ public:
 	//描画処理
 	void Draw(const PortalArena& arena) const;
 	void DrawBolts(const PortalArena& arena) const;
+	void DrawBoltGauges(const PortalArena& arena) const;
 
 #pragma endregion
 
@@ -243,6 +246,11 @@ public:
 #pragma region 関数: Form2
 
 	bool IsCoasterStage() const { return coasterStage_; }
+	bool GetIsForm2Flipped() const {
+		return coasterStage_ && state_ != BossState::TackleHorizonForm2 &&
+			state_ != BossState::TackleVerticalForm2 && state_ != BossState::BreakCoaster &&
+			GetNowHoveringSide() == HoveringSide::Right;
+	}
 	void StartCoasterStage();
 	bool GetIsCoasterBroken(void) const;
 
@@ -253,7 +261,6 @@ public:
 	HoveringSide GetNowHoveringSide(void) const;
 	TackleForm2Side GetTackleForm2Side(void) const;
 	Vector2* GetTackleForm2StartPos(void) const;
-
 
 #pragma endregion
 
@@ -414,6 +421,7 @@ private:
 	void TackleVerticalForm2();
 	void BreakCoaster();
 	void UpdateStage2Special();
+	void UpdateBounceCutter();
 
 #pragma endregion
 

@@ -15,6 +15,7 @@ void UpdateCloudStage() { if (cloudBoss) cloudBoss->Update(); }
 void DrawCloudStage() { if (cloudBoss) cloudBoss->Draw(); }
 bool IsCloudStageEnded() { return cloudBoss && cloudBoss->IsEnded(); }
 int CloudBossHp() { return cloudBoss ? cloudBoss->GetHp() : 0; }
+float CloudBossHpRate() { return cloudBoss ? cloudBoss->GetHpRate() : 0.0f; }
 int CloudBossMaxHp() { return CloudStageSettings::kBossHpMax; }
 PortalPlayer& GetCloudPlayer() { return cloudBoss->GetPlayer(); }
 

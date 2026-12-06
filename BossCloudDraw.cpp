@@ -1,6 +1,7 @@
 #include "ExactPlayerBattle.h"
 #include "GameOver.h"
 #include "Effect.h"
+#include "Play_Ui.h"
 #include "RenderCameraDraw.h"
 #include "CameraBackgroundTuning.h"
 #include "BossCloud.h"
@@ -23,6 +24,10 @@ namespace CloudRuntime {
 		}
 
 #pragma endregion
+
+		// 引きはがし演出
+		DrawEffectAsBG();
+		DrawPlayUiAsBackground();
 
 		// 杭は、ラウンド1・2と同じ共通プレイヤー(ExactPlayerBattle)が、プレイヤーと一緒に描く(下のプレイヤー描画を参照)
 		camera.Set(RenderCamera::Grip);
@@ -158,7 +163,7 @@ namespace CloudRuntime {
 			if (waterBodyY < 720) {
 				DrawSpriteC(*water, 640.0f, (waterBodyY + 720) / 2.0f, 1280.0f, static_cast<float>(720 - waterBodyY), 255.0f);
 			}
-			// 波を横に流す(1枚ぶん流れると、元の並びに戻る)
+			// 波を横に流す(1枚ぶん流れると、並びが繰り返す)
 			int waterScroll = static_cast<int>(frame * kWaterTopScroll) % waterTileW;
 			int waterFrame = (frame / kWaterTopFrameSpeed) % kWaterTopFrameNum;   // 波のアニメの、いまのコマ
 			int waterTileNum = 1280 / waterTileW + 2;                              // 画面を埋めて、流れる分も足りる枚数
@@ -283,7 +288,9 @@ namespace CloudRuntime {
 			PrepareGameOverStagePlayerDraw();
 			DrawEffectAsObj();
 			ExactPlayerBattle::Draw();
+			playerCombat.DrawDamageHitboxGlow(!isClear && !GetGameOverEffect().playerHidden);
 			playerCombat.DrawDamageHitboxes(!isClear);
+			DrawEffectAsUI();
 		}
 
 
@@ -358,20 +365,6 @@ namespace CloudRuntime {
 			}
 		}
 
-		camera.Set(RenderCamera::Hud);
-		// 雲の体力
-		if (playerOn == true) {
-			RenderCameraDraw::Print(16, 12, "HP %d / %d", playerCombat.GetHp(), playerCombat.GetMaxHp());
-			RenderCameraDraw::Box(340, 12, 600, 14, 0.0f, 0x00000080, kFillModeSolid);
-			if (bossHp > 0) {
-				float bossBarRate = (bossHp - bossChip) / kBossHpMax;
-				if (bossBarRate < 0.0f) {
-					bossBarRate = 0.0f;
-				}
-				RenderCameraDraw::Box(340, 12, static_cast<int>(600.0f * bossBarRate), 14, 0.0f, 0xFF4040FF, kFillModeSolid);
-			}
-		}
-
 		camera.Set(RenderCamera::Text);
 		// 説明
 		RenderCameraDraw::Print(8, 40, "A/D:MOVE  W/S:AIM  SPACE:JUMP  Q/J:TENTACLE L  E/K:TENTACLE R(HOLD:PULL)");
@@ -391,6 +384,6 @@ namespace CloudRuntime {
 
 		camera.Set(RenderCamera::Text);
 		if (endT >= kEndFadeFrames) RenderCameraDraw::Print(510, 340, "STAGE 3 CLEAR!  F7: STAGE 1");
-		DrawGameOverStageOverlay();
+		// ゲームオーバーの赤い幕は DrawPlay() の最後で描く(UIより手前に出すため)
 	}
 }

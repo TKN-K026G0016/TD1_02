@@ -195,11 +195,13 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="BossDraw.cpp" />
     <ClCompile Include="BossHelpers.cpp" />
     <ClCompile Include="BossVisualEffect.cpp" />
+    <ClCompile Include="BossArms.cpp" />
     <ClCompile Include="C:\KamataEngine\Adapter\Novice.cpp" />
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="CloudStage.cpp" />
     <ClCompile Include="Cutscene.cpp" />
     <ClCompile Include="Effect.cpp" />
+    <ClCompile Include="Ending.cpp" />
     <ClCompile Include="ExactPlayerBattle.cpp" />
     <ClCompile Include="ExactPlayerSample.cpp" />
     <ClCompile Include="GameOver.cpp" />
@@ -221,6 +223,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Scene_Manager.cpp" />
     <ClCompile Include="ScoreSystem.cpp" />
     <ClCompile Include="Se.cpp" />
+    <ClCompile Include="Settings.cpp" />
     <ClCompile Include="Stage.cpp" />
     <ClCompile Include="Stage1.cpp" />
     <ClCompile Include="Stage2.cpp" />
@@ -249,6 +252,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="BossPartsEditor.h" />
     <ClInclude Include="BossStage1Tuning.h" />
     <ClInclude Include="BossVisualEffect.h" />
+    <ClInclude Include="BossArms.h" />
     <ClInclude Include="C:\KamataEngine\DirectXGame\base\StringUtility.h" />
     <ClInclude Include="C:\KamataEngine\DirectXGame\math\Matrix4x4.h" />
     <ClInclude Include="C:\KamataEngine\DirectXGame\math\Vector2.h" />
@@ -287,6 +291,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Editor\stage01.stage.creator_runtime.h" />
     <ClInclude Include="Editor\StageEditor.h" />
     <ClInclude Include="Effect.h" />
+    <ClInclude Include="Ending.h" />
     <ClInclude Include="ExactPlayerBattle.h" />
     <ClInclude Include="ExactPlayerSample.h" />
     <ClInclude Include="FinalTuningEditor.h" />
@@ -319,6 +324,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="ScoreSystem.h" />
     <ClInclude Include="ScrewManagementEditor.h" />
     <ClInclude Include="Se.h" />
+    <ClInclude Include="Settings.h" />
     <ClInclude Include="Stage.h" />
     <ClInclude Include="Stage1.h" />
     <ClInclude Include="Stage2.h" />

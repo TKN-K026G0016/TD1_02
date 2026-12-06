@@ -19,8 +19,11 @@ using PortalMath::Approach;
 #include "PortalDraw.h"
 #include "PortalConfig.h"
 #include "Effect.h"
+#include "Input.h"
 #include "Play_Ui.h"
 #include "Se.h"
+#include "BossArms.h"
+#include "ScoreSystem.h"
 #include <cmath>
 #include <algorithm>
 #include <cstring>
@@ -48,6 +51,12 @@ struct DataFinishRush {
 	//振動の強さ
 	float shakeCameraPow = 30.0f;
 	int shakeCameraTime = 3;
+
+	float shakeGamepadPow = 0.4f;
+	int shakeGamepadTime = 10;
+	float shakeGamepadFinishPow = 0.8f;
+	int shakeGamepadFinishTime = 100;
+
 };
 static DataFinishRush dataFinishRush;
 
@@ -112,6 +121,30 @@ static constexpr int kTackleForm2DurationTime = 120;
 
 #pragma endregion
 
+#pragma region データ: Form2反転時のネジ座標
+
+struct Form2FlippedScrewOffsets {
+	// 装甲ネジ（plate 1〜3 に対応。index 0 は未使用）
+	Vector2 partGrips[BossStage1::kArmorPlates] = {
+		{    0.0f,    0.0f }, // 0: 本体（未使用）
+		{  190.0f,  10.0f }, // 1: 装甲1（反転時の相対X, Y）
+		{    -10.0f,  -60.0f }, // 2: 装甲2
+		{ -234.5f,  30.5f }  // 3: 装甲3
+	};
+
+	// アクセサリーネジ（index 0〜4 に対応。index 5 は目なので未使用）
+	Vector2 accessoryGrips[Boss::kAccessoryGripCount] = {
+		{  -147.7f,  154.8f }, // 0: アクセサリー1
+		{  108.0f,   18.0f }, // 1: アクセサリー2
+		{ -129.0f,   25.0f }, // 2: アクセサリー3
+		{ -130.0f,  -73.0f }, // 3: アクセサリー4
+		{  -51.0f, -115.0f }, // 4: アクセサリー5
+		{    0.0f,    4.0f }  // 5: 目（未使用）
+	};
+};
+static constexpr Form2FlippedScrewOffsets kForm2FlippedScrews;
+
+#pragma endregion
 
 // オブジェクトを使い始めるときに値を初期状態へ戻す。リトライ時にも重要。
 void Boss::Initialize(Vector2 spawnPos) {
@@ -200,16 +233,52 @@ bool Boss::IsArmorAttached(int plate) const {
 /// <param name="plate"></param>
 /// <returns></returns>
 Vector2 Boss::GetArmorGripPoint(int plate) const {
+
 	if (plate < 0 || plate >= BossStage1::kArmorPlates) return position_;
-	if (plate > 0) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[plate - 1]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
+
+	// Form2反転時はあらかじめ設定した専用相対座標を使用
+	if (GetIsForm2Flipped()) {
+		return {
+			position_.x + kForm2FlippedScrews.partGrips[plate].x,
+			position_.y + kForm2FlippedScrews.partGrips[plate].y
+		};
+	}
+
+	if (plate > 0) {
+		const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[plate - 1];
+		if (s.customPosition) return { position_.x + s.x, position_.y + s.y };
+	}
 	return { position_.x + battleSettings_.partGrips[plate].x,
 		position_.y + battleSettings_.partGrips[plate].y };
+
+	//if (plate < 0 || plate >= BossStage1::kArmorPlates) return position_;
+	//if (plate > 0) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[plate - 1]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
+	//return { position_.x + battleSettings_.partGrips[plate].x,
+	//	position_.y + battleSettings_.partGrips[plate].y };
 }
 Vector2 Boss::GetAccessoryGripPoint(int index) const {
+
 	if (index < 0 || index >= kAccessoryGripCount) return position_;
-	if (index < kAccessoryGripCount - 1) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[index + 3]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
+
+	// Form2反転時はあらかじめ設定した専用相対座標を使用
+	if (GetIsForm2Flipped()) {
+		return {
+			position_.x + kForm2FlippedScrews.accessoryGrips[index].x,
+			position_.y + kForm2FlippedScrews.accessoryGrips[index].y
+		};
+	}
+
+	if (index < kAccessoryGripCount - 1) {
+		const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[index + 3];
+		if (s.customPosition) return { position_.x + s.x, position_.y + s.y };
+	}
 	return { position_.x + battleSettings_.accessoryGrips[index].x,
 		position_.y + battleSettings_.accessoryGrips[index].y };
+
+	//if (index < 0 || index >= kAccessoryGripCount) return position_;
+	//if (index < kAccessoryGripCount - 1) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[index + 3]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
+	//return { position_.x + battleSettings_.accessoryGrips[index].x,
+	//	position_.y + battleSettings_.accessoryGrips[index].y };
 }
 bool Boss::AllAccessoriesRemoved() const {
 	for (int i = 0; i < kAccessoryGripCount - 1; ++i)
@@ -588,6 +657,11 @@ int Boss::TryHitPlayer(std::span<const Vector2> playerPositions, float playerRad
 
 #pragma endregion
 
+	const int cutterDamage = TryHitBounceCutter(playerPositions, playerRadius, hitSource);
+	if (cutterDamage > 0) {
+		return cutterDamage;
+	}
+
 	const bool dangerous = state_ == BossState::Rush ||
 		(state_ == BossState::Press &&
 			(pressPhase_ == PressPhase::Dive || pressPhase_ == PressPhase::Impact));
@@ -656,13 +730,11 @@ void Boss::Update() {
 	UpdateArm();
 
 	++stateFrame_;
-	// 【注目】【状態別の開始処理】新状態になった瞬間に目標固定・弾消去・カメラ演出等を行う。
 	switch (state_) {
 	case BossState::Idle: {
-		// ネジなし設定でも攻略不能にしない。既存のダウン・ラッシュへ進む。
+		// ネジがなくてもダウン・ラッシュへ進む。
 		if (armorPlates_ == 0 && AllAccessoriesRemoved()) { ChangeState(BossState::ArmorCurl); break; }
-		// 【直した原因③】射撃で横へノックバックした後、そのまま位置がズレ続けていた。
-		// 毎回同じ位置へ戻さず、新しい巡回地点へ向かう。
+		// ノックバック後は新しい巡回地点へ向かう。
 		UpdateFlight();
 		const bool stage2Ready = !coasterStage_ ||
 			(position_.x > 210.0f && position_.x < 1070.0f &&
@@ -887,6 +959,8 @@ void Boss::Update() {
 			TriggerFinishRushScreenEffect(false);
 			TriggerBossHpGaugeFocus(false);
 
+			StartVibration(dataFinishRush.shakeGamepadFinishPow, dataFinishRush.shakeGamepadFinishTime);
+
 			//削り切ったらクリア処理へ
 			if (hp_ <= 0) {
 				ChangeState(BossState::Defeated);
@@ -1031,6 +1105,11 @@ void Boss::Update() {
 
 		break;
 	}
+	case BossState::BounceCutter: {
+		UpdateBounceCutter();
+
+		break;
+	}
 
 	case BossState::Defeated: break;
 	}
@@ -1052,7 +1131,6 @@ void Boss::Update() {
 void Boss::ChangeState(BossState next) {
 	state_ = next;
 	stateFrame_ = 0;
-	// 【注目】【状態別の開始処理】新状態になった瞬間に目標固定・弾消去・カメラ演出等を行う。
 	switch (state_) {
 	case BossState::Idle: {
 		// 攻撃終了地点を出発点にして、次の巡回先を新しく選ぶ。
@@ -1144,6 +1222,8 @@ void Boss::ChangeState(BossState next) {
 			// 最初はアームと同じ位置に玩具を置く
 			toyPosition_ = armPosition_;
 
+			PlaySe(SeType::MoveArm);
+
 		}
 
 		visual_.SetMode(BossVfxMode::Warning);
@@ -1182,7 +1262,11 @@ void Boss::ChangeState(BossState next) {
 	case BossState::ArmorImpact:
 		// 【激突】機体が一瞬潰れる。追加パーティクルなしで画面揺れを強める。
 		visual_.OnImpact(position_);
-		ShakeCamera(11.0f, 14);
+		//ShakeCamera(11.0f, 14);
+
+		PlaySe(SeType::BossDown);
+		ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
+
 		break;
 	case BossState::ArmorStun:
 		//mashCount_ = 0; // 毎回の連打タイムでリセット
@@ -1192,6 +1276,8 @@ void Boss::ChangeState(BossState next) {
 		armIsAlive_ = false;
 		armOpen_ = false;
 		armEasingT_ = 0.0f;
+
+		TriggerFinishRushGuide(position_);
 
 		break;
 
@@ -1240,6 +1326,9 @@ void Boss::ChangeState(BossState next) {
 	case BossState::Return: {
 		dataReturn.easingT = 0.0f;
 		position_ = dataReturn.firstPos;
+
+		PlaySe(SeType::FusionBossToObj);
+		TriggerFlashPanel();
 
 		break;
 	}
@@ -1293,6 +1382,9 @@ void Boss::ChangeState(BossState next) {
 		}
 
 		ShakeCamera(2.5f, 4); // 手から放り投げる反動
+
+		PlaySe(SeType::ShootObj);
+
 		break;
 	}
 
@@ -1353,6 +1445,8 @@ void Boss::StartFinishRush() {
 	TriggerFinishRushScreenEffect(true);
 
 	TriggerBossHpGaugeFocus(true);
+
+	BreakFinishRushGuide();
 }
 
 /// <summary>
@@ -1370,12 +1464,15 @@ void Boss::DamageByFinishRash(void) {
 		effectPos.x += ToFloat(GetRand(-60, 60));
 		effectPos.y += ToFloat(GetRand(-60, 60));
 		CreateFinishRushHitEffect(effectPos, TypeDrawEffect::Obj);
+		ScoreSystem::AddRush(ScoreSystem::kRushHit, position_.x, position_.y + 90.0f);   // 1発ごとに加点(表示はまとめて1つ)
 	}
 	CreatePieceEffect(position_, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
 	for (int i = 0; i < 2; i++) {
 		CreatePieceEffect(position_, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 	}
+
 	PlaySe(SeType::HitFinishRush);
+	StartVibration(dataFinishRush.shakeGamepadPow, dataFinishRush.shakeGamepadTime);
 
 	if (hp_ - dataFinishRush.damage >= 0) {
 		hp_ -= dataFinishRush.damage;

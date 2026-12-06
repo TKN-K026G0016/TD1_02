@@ -30,7 +30,7 @@ namespace RenderCamera {
     inline const Setting* Current() { return partOverride ? partOverride : (group == None ? nullptr : &stages[stage][group]); }
     inline bool Visible() { const auto* s = Current();return !s || s->visible; }
     inline bool IsOverride() { const auto* s = Current(); return s && s->mode != Legacy; }
-    // スコープ終了時に必ず元のモードに戻す。別の描画や更新に漏れない。
+    // スコープ終了時に必ず直前のモードに戻す。別の描画や更新に漏れない。
     struct Scope {
         Group previous;
         explicit Scope(Group g) :previous(group) { group = g; }

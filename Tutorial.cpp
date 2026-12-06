@@ -11,6 +11,9 @@
 #include "AssetEditor.h"
 #include "GripPathMath.h"
 #include "TextureLoad.h"
+#include "Texture.h"
+#include "Se.h"
+#include "Bgm.h"
 #include <Novice.h>
 #include <dinput.h>
 #include <cmath>
@@ -51,7 +54,7 @@ namespace {
     enum Phase { kTalk, kPractice, kEnd };
     enum Step { kStepLoose = 5, kStepSwing = 7, kStepRelease = 8, kStepPeel = 9 };
 
-    // 画面座標系(main_1.cpp と同じ。Y下向き)の寸法
+    // 画面座標系(Y下向き)の寸法
     constexpr float kFloorY = 656.0f;
     constexpr float kPlayerHalfW = 32.0f, kPlayerHalfH = 64.0f;
     constexpr int kPlayerSpriteW = 32, kPlayerSpriteH = 64, kAnimFrames = 6, kAnimSpeed = 5;
@@ -91,10 +94,8 @@ namespace {
     constexpr int kKeyLeft = 1, kKeyRight = 2, kKeyUp = 4, kKeyDown = 8;
     constexpr int kKeyJump = 16, kKeyTentL = 32, kKeyTentR = 64, kKeyRelease = 128;
 
-    // ------------------------------------------------------------------
-    // ステップごとの配置(main_1.cpp の画面座標のまま)
-    //  screw : true なら本編の「ボスのネジ」として扱う(緩み・引き剥がしあり)
-    // ------------------------------------------------------------------
+    // ステップごとの配置
+    // screwがtrueの杭は緩めて引きはがせる。
     constexpr Vector2 kGpStep1 = { 760.0f, 260.0f };
     constexpr Vector2 kGpStep2 = { 820.0f, 300.0f };
     constexpr Vector2 kGpStep3 = { 820.0f, 220.0f };
@@ -157,7 +158,7 @@ namespace {
     float Clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
     float Lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
-    // 手本の動き(main_1.cpp の GhostCompute をそのまま移植。画面座標)
+    // 手本の動きを計算する。
     void GhostCompute(int step, int t, GhostPose& g) {
         const float gy = kFloorY - kPlayerHalfH;
         const float sx0 = kSteps[step].startX;
@@ -354,6 +355,7 @@ namespace {
     int texHitBody = -1, texHitRing = -1, texBullet = -1, texEnemy = -1, texPopHit = -1, texPopThrough = -1;
     int texPeelNow = -1, texPeelNeed = -1, texPeelSlash = -1, texPeelPx = -1;
     int texWakabaL = -1, texWakabaR = -1, texConfirmText = -1, texChoiceYes = -1, texChoiceNo = -1, texCursor = -1;
+    Texture boltTex = {}, boltMeterTex = {};   // ネジとゆるみゲージ
     int texGripMark = -1, texLR = -1, texBlock = -1, texStake = -1, texNumber = -1;
     int hitCapTex[3] = { -1, -1, -1 };
     int peelGuideTex[6] = { -1, -1, -1, -1, -1, -1 };
@@ -433,6 +435,8 @@ namespace {
         // 本編側と共通の画像(プレイヤーの絵・触手・ゲートは AssetEditor のものを描画時に使う)
         const char* sample = "./resources/texture/player/video_sample/";
         auto Sample = [&](const char* name) { std::snprintf(path, sizeof(path), "%s%s", sample, name); return TextureLoad::Optional(path); };
+        boltTex = GetTexture(TextureType::Bolt);
+        boltMeterTex = GetTexture(TextureType::BoltMeter);
         texGripMark = Sample("grip_mark.png");
         texLR = Sample("ui_lr.png");
         texBlock = Sample("chip_block.png");
@@ -840,6 +844,7 @@ namespace {
         if (finished) return;
         finished = true;
         ExactPlayerBattle::SetStartX(420.0f);          // 本編の開始位置へ戻す
+        ExactPlayerBattle::SetBattleLook(true);        // 本編は戦闘の見た目へ(Reset後に0からフェードで切り替わる)
         ExactPlayerBattle::SetPlayerTint(0xFFFFFFFF);
         ExactPlayerBattle::SetPlayerShake(0.0f, 0.0f);
         ExactPlayerBattle::SetDrawHidden(false);
@@ -869,9 +874,19 @@ namespace {
         cPreDecide = decideHold;
 
         if (cDecided < 0 && cT >= kConfirmInputT) {
-            if (goLeft) cChoice = 0;
-            if (goRight) cChoice = 1;
-            if (decidePress) { cDecided = cChoice; cOutT = 0; }
+            if (goLeft) { 
+                cChoice = 0; 
+                PlaySe(SeType::MoveCursor);
+            }
+
+            if (goRight) { 
+                cChoice = 1; 
+                PlaySe(SeType::MoveCursor);
+            }
+            if (decidePress) { 
+                cDecided = cChoice; cOutT = 0; 
+                PlaySe(SeType::Confirm);
+            }
         }
         cCursorX += ((cChoice == 0 ? kConfirmYesX : kConfirmNoX) - cCursorX) * 0.3f;
         if (cDecided >= 0 && ++cOutT >= kConfirmOutFrames) {
@@ -879,10 +894,15 @@ namespace {
                 inConfirm = false;
                 transT = kTransHalf; transNext = 0;
                 preNextHold = true;                    // 押しっぱなしで最初のセリフを飛ばさない
+                PlayBgmFade(BgmType::Tutorial);            // 「はい」: ここからチュートリアルBGM(最初の選択までは無音)
+
             }
             else Finish();                             // いいえ: 本編へ
         }
-        if (curKeys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) Finish();
+        if (curKeys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) {
+            Finish();
+            PlaySe(SeType::Confirm);
+        };
     }
 
     void DrawConfirm() {
@@ -899,10 +919,14 @@ namespace {
         const float wcy = kWakabaY + kWakabaH * 0.5f;
         DrawSpr(texWakabaL, 640.0f - offX - kWakabaW * 0.5f, wcy, kWakabaW, kWakabaH, 1.0f, 1.0f, 0xFFFFFFFF);
         DrawSpr(texWakabaR, 640.0f + offX + kWakabaW * 0.5f, wcy, kWakabaW, kWakabaH, 1.0f, 1.0f, 0xFFFFFFFF);
-        if (cT >= kWakabaInFrames && cT < kWakabaInFrames + 5 && cDecided < 0) {   // 合体した時に光る
+        if (cT >= kWakabaInFrames && cT < kWakabaInFrames + 5 && cDecided < 0) {   // 合体した時に光る(音)
             Novice::SetBlendMode(kBlendModeAdd);
             Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00u | static_cast<unsigned int>(70.0f * (1.0f - (cT - kWakabaInFrames) / 5.0f)), kFillModeSolid);
             Novice::SetBlendMode(kBlendModeNormal);
+
+            if (!CheckIsPlayingSe(SeType::WakabaCombine)) {
+                PlaySe(SeType::WakabaCombine);
+            }
         }
         const unsigned int aAll = static_cast<unsigned int>(255.0f * alphaAll);
         if (cT >= kConfirmTextT) {
@@ -1222,7 +1246,7 @@ namespace {
         const float tentLabelCy = float(kBoardY + kBoardPad + kBoardLabelH / 2);
         const float moveLabelCy = float(ctrlTop + 135 + 8 + kBoardLabelH / 2);
         const float sideLabelCx = float(padBoardX + 222) + 95.0f;
-        // 本編のボタン配置: 解除=A(下側)、ジャンプ=X(上側)。元とは入れ替わっているのでラベルの高さも入れ替える
+        // 本編のボタン配置に合わせ、解除=A(下側)、ジャンプ=X(上側)にする。
         const float jumpLabelCy = float(ctrlTop) + 22.0f;
         const float releaseLabelCy = float(ctrlTop) + 70.0f;
         if (hasTent) {
@@ -1296,6 +1320,7 @@ void Init() {
 
     ExactPlayerBattle::SetLargeArena(false);
     ExactPlayerBattle::SetAlternate(false);
+    ExactPlayerBattle::SetBattleLook(false);       // チュートリアル中は通常の見た目のまま
     ExactPlayerBattle::SetPlayerTint(0xFFFFFFFF);
     ExactPlayerBattle::SetPlayerShake(0.0f, 0.0f);
     ExactPlayerBattle::SetDrawHidden(false);
@@ -1447,9 +1472,8 @@ void Draw() {
     if (screwOn) {
         const float loose = tension.Loosen(kScrewPart);
         PortalDraw::Circle(screwPos, 38.0f, 0xFFFFFF60);               // 壁の柄に埋もれない白いもや
-        PortalDraw::Circle(screwPos, 22.0f, 0xE5B65CFF);
-        PortalDraw::Circle(screwPos, 15.0f, 0x384053FF);
-        PortalDraw::Line({ screwPos.x - 10.0f, screwPos.y }, { screwPos.x + 10.0f, screwPos.y }, 0xFFFFFFFF);
+        DrawTextureAsObj(boltTex, screwPos, { 32.0f, 32.0f }, 0.0f, false);              // ネジ
+        DrawGaugeYAsObj(boltMeterTex, screwPos, { 32.0f, 32.0f }, loose);                 // ゆるみゲージ
         PortalDraw::Box({ screwPos.x, screwPos.y + 32.0f }, 42.0f, 5.0f, 0x303040FF);
         if (loose > 0.0f) PortalDraw::Box({ screwPos.x - 21.0f + 21.0f * loose, screwPos.y + 32.0f }, 42.0f * loose, 5.0f, 0xFFCB65FF);
     }

@@ -2,6 +2,8 @@
 #include "Input.h"
 #include "Scene_Manager.h"
 #include "Se.h"
+#include "Bgm.h"
+#include "Settings.h"
 #include "Vector2.h"
 
 #include <Novice.h>
@@ -16,7 +18,7 @@ const char kTexDir[] = "./resources/texture/title/";         // 画像の置き�
 const unsigned int kPink = 0xFF78BCFF;                       // 触手L(ピンク)
 const unsigned int kViolet = 0xB07CFFFF;
 const unsigned int kMint = 0x62E07AFF;                       // 触手R(緑)
-const unsigned int kModeColor[2] = { 0x62E07AFF, 0xFF5A7AFF };   // NORMAL=ミント / HARD=赤
+const unsigned int kModeColor[2] = { 0x62E07AFF, 0xB07CFFFF };   // START=ミント / OPTION=紫
 const unsigned int kWhite = 0xFFFFFFFF;
 
 const float kPi = 3.14159265f;
@@ -74,12 +76,12 @@ const int kFadeInHold = 20;                                  // 最初、真っ�
 const int kFadeInLen = 50;                                   // 黒から画面が現れるまでの時間
 const int kFadeInIntroStart = kFadeInHold + kFadeInLen - 10; // 外装の降下が始まるフレーム(フェードの終わり際に少し重ねる)
 
-// 引っこ抜かれた文字の動き(外装が剥がれた時に、その方向へ少し引っぱられて、元の位置に戻る)
+// 外装が剥がれた文字を引っぱり、初期位置へ戻す。
 const float kKickDist = 22.0f;                               // 引っぱられる最大の距離(px)
 const float kKickSideRatio = 0.24f;                          // 横への寄り方(外装の飛んでいく向きと同じ割合。左右の文字ほど横へ)
 const float kKickTilt = 0.10f;                               // 引っぱられて傾く角度(ラジアン)
 const int kKickOut = 8;                                      // 引っぱられきるまでのフレーム(短いほど勢いよく)
-const int kKickBack = 26;                                    // 元の位置に戻るまでのフレーム(kRipLenより短くする)
+const int kKickBack = 26;                                    // 初期位置に戻るまでのフレーム(kRipLenより短くする)
 
 const int kPickReach = 24;                                   // 触手が選択肢のGPまで伸びる
 const int kPickGrab = 44;                                    // ぐっと引っぱって、ここで板が引き剥がされ、同時に画面ぜんぶ(外装)が一括で外れる
@@ -87,6 +89,31 @@ const int kPickPullLen = 36;                                 // 引き剥がさ�
 const int kFallLen = 54;                                     // 外れた画面が重みで落ちきるまで
 const int kPickEnd = kPickGrab + kFallLen + 14;              // 落ちきって少し待ってから、フェードして次のシーンへ
 const float kFallGravity = 0.9f;                             // 画面が落ちる重さ(大きいほど速く落ちる)
+
+// モード選択の板(板の番号と中身)
+const int kChoiceStart = 0;                                  // 左の板: ゲームスタート
+const int kChoiceOption = 1;                                 // 右の板: オプション
+const char kPlateFile[2][24] = { "plate_normal.png", "plate_option.png" };   // 板の画像(左がSTART、右がOPTION)
+
+// オプション画面(画像はすべて kTexDir に置く)
+const int kOptRows = 5;                                      // 0=BGM 1=SE 2=VIBRATION 3=FULLSCREEN 4=BACK
+const float kOptRowY[kOptRows] = { 235.0f, 320.0f, 405.0f, 490.0f, 575.0f };
+const float kOptRowW = 900.0f;
+const float kOptRowH = 72.0f;
+const float kOptPanelY = 410.0f;
+const float kOptCursorX = 222.0f;                            // 選択中の行に出るGP(カーソル)のx
+const float kOptLabelX = 400.0f;                             // 項目名の中心x
+const float kOptCtrlX = 780.0f;                              // スライダー・スイッチの中心x
+const float kOptDigitRight = 1070.0f;                        // 数字の右端x
+const float kSliderW = 360.0f;
+const float kKnobSize = 40.0f;
+const int kDigitW = 28;                                      // 数字の画像1文字分の幅(opt_digits.png は 28x40 が10個)
+const int kDigitH = 40;
+const unsigned int kOptAccent[kOptRows] = { 0xFF78BCFF, 0x62E07AFF, 0xB07CFFFF, 0x5AC8FFFF, 0xFFFFFFFF };
+const int kOptOpenGuard = 12;                                // 開いた直後は、前の決定ボタンを拾わないための待ち
+const int kReturnLen = 44;                                   // 画面が戻ってきて落ち着くまで
+const int kPickOptionStart = kPickGrab + 100;                // OPTIONを選んだ時、外れた画面や散った文字が完全に画面外へ出てから設定画面の操作を始める
+const int kVibTestFrames = 24;                               // VIBRATIONをONにした時の試し振動
 
 // イージング
 float Clamp01(float t) { return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t); }
@@ -116,6 +143,7 @@ struct Spr {
 struct Sprites {
 	bool loaded = false;
 	Spr bgTitle, bgNext, logo[5], armor, gp, bead, plate[2], getReady, hint;
+	Spr optBg, optDeco, optPanel, optTitle, optRow, optLabel[kOptRows], optTrack, optFill, optKnob, optOff, optOn, optDigits, optHint;   // オプション画面
 	int tentacleTex = -1;            // 本編の触手の画像
 };
 Sprites spr;
@@ -137,9 +165,26 @@ void LoadSprites() {
 	}
 	spr.armor = LoadSpr("armor_piece.png", 220.0f, 220.0f);
 	spr.gp = LoadSpr("gp.png", 64.0f, 64.0f);
-	spr.plate[0] = LoadSpr("plate_normal.png", 420.0f, 92.0f);
-	spr.plate[1] = LoadSpr("plate_hard.png", 420.0f, 92.0f);
+	for (int i = 0; i < 2; ++i) { spr.plate[i] = LoadSpr(kPlateFile[i], 420.0f, 92.0f); }
+	// オプション画面の画像(仮絵は resources/texture/title/opt_*.png)
 	spr.hint = LoadSpr("hint.png", 460.0f, 36.0f);
+	spr.optBg = LoadSpr("opt_bg.png", 1280.0f, 720.0f);
+	spr.optDeco = LoadSpr("opt_deco.png", 600.0f, 600.0f);
+	spr.optPanel = LoadSpr("opt_panel.png", 960.0f, 480.0f);
+	spr.optTitle = LoadSpr("opt_title.png", 420.0f, 90.0f);
+	spr.optRow = LoadSpr("opt_row.png", 900.0f, 72.0f);
+	spr.optLabel[0] = LoadSpr("opt_label_bgm.png", 300.0f, 56.0f);
+	spr.optLabel[1] = LoadSpr("opt_label_se.png", 300.0f, 56.0f);
+	spr.optLabel[2] = LoadSpr("opt_label_vibration.png", 300.0f, 56.0f);
+	spr.optLabel[3] = LoadSpr("opt_label_fullscreen.png", 300.0f, 56.0f);
+	spr.optLabel[4] = LoadSpr("opt_label_back.png", 300.0f, 56.0f);
+	spr.optTrack = LoadSpr("opt_slider_track.png", 360.0f, 24.0f);
+	spr.optFill = LoadSpr("opt_slider_fill.png", 360.0f, 24.0f);
+	spr.optKnob = LoadSpr("opt_knob.png", 40.0f, 40.0f);
+	spr.optOff = LoadSpr("opt_toggle_off.png", 140.0f, 56.0f);
+	spr.optOn = LoadSpr("opt_toggle_on.png", 140.0f, 56.0f);
+	spr.optDigits = LoadSpr("opt_digits.png", 280.0f, 40.0f);
+	spr.optHint = LoadSpr("opt_hint.png", 640.0f, 36.0f);
 	spr.tentacleTex = Novice::LoadTexture(kTentacleTex);
 }
 
@@ -182,6 +227,20 @@ void DrawSpr(const Spr& s, float cx, float cy, float w, float h, float ang, unsi
 	}
 	Novice::DrawQuad(vx[0], vy[0], vx[1], vy[1], vx[2], vy[2], vx[3], vy[3],
 		0, 0, static_cast<int>(s.w), static_cast<int>(s.h), s.handle, color);
+}
+
+// スプライトの一部分(srcXからsrcW幅)を、左端基準・等倍で描く。スライダーの塗りと数字に使う
+void DrawSprPart(const Spr& s, float left, float cy, int srcX, int srcW, unsigned int color) {
+	if (srcW <= 0) { return; }
+	const int h = static_cast<int>(s.h);
+	const Vector2 p = ToSheet(left + srcW * 0.5f, cy);
+	const int x0 = Round(p.x - srcW * 0.5f);
+	const int y0 = Round(p.y - h * 0.5f);
+	if (s.handle < 0) {
+		Novice::DrawBox(x0, y0, srcW, h, 0.0f, color, kFillModeSolid);
+		return;
+	}
+	Novice::DrawQuad(x0, y0, x0 + srcW, y0, x0, y0 + h, x0 + srcW, y0 + h, srcX, 0, srcW, h, s.handle, color);
 }
 
 // 単色の四角
@@ -375,16 +434,20 @@ void GripPoint(float x, float y, float r, unsigned int color, float spin, float 
 }
 
 // 状態
-enum class Phase { Intro, Menu, Pick, Done };
+enum class Phase { Intro, Menu, Pick, Done, Option, Return };   // Option=設定画面 / Return=設定画面からタイトルへ画面が戻ってくる
 
 Phase phase = Phase::Intro;
 int frame = 0;                       // タイトルに入ってからの経過
 int introT = 0, menuT = 0, pickT = 0;   // 各場面の経過
 int fadeInT = 0;                     // 最初の暗転フェードの経過
-int selected = 0;                    // 今選んでいるモード(0=NORMAL 1=HARD)
-int chosen = 0;                      // 決定したモード
+int selected = 0;                    // 今選んでいる板(0=START 1=OPTION)
+int chosen = 0;                      // 決定した板
 float flash = 0.0f;                  // 白い閃光(0〜1。画面が外れる瞬間だけ光る)
-Difficulty difficulty = Difficulty::Normal;
+int optRow = 0;                      // オプション画面で選んでいる行
+int optT = 0;                        // オプション画面を開いてからの経過
+int returnT = 0;                     // 画面が戻ってくる演出の経過
+float optDisp[2] = { 10.0f, 10.0f }; // スライダーの見た目の値(目標へなめらかに追いかける)
+float optToggle[2] = { 1.0f, 0.0f }; // スイッチの見た目(0=OFF 1=ON)
 float swingTheta[2] = { 0.0f, 0.0f };      // 板の揺れの角度(ラジアン。0がまっすぐ)
 float swingOmega[2] = { 0.0f, 0.0f };      // 板の揺れの速さ
 float swingPivotX[2] = { 0.0f, 0.0f };     // 1フレーム前のGPのx
@@ -423,7 +486,7 @@ Pose PiecePose(int i) {
 	return p;
 }
 
-// 引っこ抜かれた時の動き。さっと引っぱられて(0→1)、ゆっくり元に戻る(1→0)。ripは剥がれてからのフレーム
+// 引っこ抜かれた時の動き。さっと引っぱられて(0→1)、ゆっくり戻る(1→0)。ripは剥がれてからのフレーム
 float KickCurve(int rip) {
 	if (rip < 0) { return 0.0f; }
 	if (rip < kKickOut) { return EaseOutCubic(static_cast<float>(rip) / kKickOut); }
@@ -431,7 +494,7 @@ float KickCurve(int rip) {
 	return 1.0f - u * u * (3.0f - 2.0f * u);
 }
 
-// 文字iの今の位置。外装が引っこ抜かれた時に、その方向へ少し引っぱられて、元の位置に戻る
+// 文字iの今の位置。外装が引っこ抜かれた時に、その方向へ少し引っぱられて、初期位置に戻る
 Pose LogoPose(int i) {
 	Pose p = { PieceHomeX(i), kTitleY, 0.0f, 1.0f };
 	if (phase != Phase::Intro) { return p; }
@@ -538,6 +601,100 @@ Pose PlatePose(int i) {
 }
 
 
+// オプション画面の操作
+// スライダーとスイッチの見た目を、設定の値へなめらかに近づける(snap=trueで即座に合わせる)
+void SyncOptionAnim(bool snap) {
+	const float vol[2] = { static_cast<float>(GetBgmVolumeStep()), static_cast<float>(GetSeVolumeStep()) };
+	const float tog[2] = { GetVibrationEnabled() ? 1.0f : 0.0f, GetFullscreen() ? 1.0f : 0.0f };
+	for (int i = 0; i < 2; ++i) {
+		optDisp[i] = snap ? vol[i] : optDisp[i] + (vol[i] - optDisp[i]) * 0.3f;
+		optToggle[i] = snap ? tog[i] : optToggle[i] + (tog[i] - optToggle[i]) * 0.25f;
+	}
+}
+
+// 画面が外れ終わったら、奥にあった設定画面で操作できるようにする
+void StartOption() {
+	phase = Phase::Option;
+	optT = 0;
+	optRow = 0;
+	SyncOptionAnim(true);
+}
+
+// 設定を保存して、引きはがした画面を戻す
+void CloseOption() {
+	SaveSettings();
+	PlaySe(SeType::Cancel);
+	selected = kChoiceOption;
+	phase = Phase::Return;
+	returnT = 0;
+	menuT = 100;                     // 板は出きった状態
+	ResetSwing(menuT);
+}
+
+void UpdateOption() {
+	++optT;
+	if (optT < kOptOpenGuard) { return; }
+
+	if (CheckInputAction(InputAction::SelectUp)) {
+		optRow = (optRow + kOptRows - 1) % kOptRows;
+		PlaySe(SeType::MoveCursor);
+	}
+	if (CheckInputAction(InputAction::SelectDown)) {
+		optRow = (optRow + 1) % kOptRows;
+		PlaySe(SeType::MoveCursor);
+	}
+
+	int dir = 0;                     // 左右の入力(-1 / +1)
+	if (CheckInputAction(InputAction::SelectLeft)) { dir = -1; }
+	else if (CheckInputAction(InputAction::SelectRight)) { dir = 1; }
+	const bool decide = CheckInputAction(InputAction::Confirm);
+
+	switch (optRow) {
+	case 0: {                        // BGM音量
+		const int now = GetBgmVolumeStep();
+		if (dir != 0) {
+			SetBgmVolumeStep(now + dir);
+			if (GetBgmVolumeStep() != now) { PlaySe(SeType::MoveCursor); }
+		}
+		break;
+	}
+	case 1: {                        // SE音量(変えた音量で、確認用のSEが鳴る)
+		const int now = GetSeVolumeStep();
+		if (dir != 0) {
+			SetSeVolumeStep(now + dir);
+			if (GetSeVolumeStep() != now) { PlaySe(SeType::MoveCursor); }
+		}
+		break;
+	}
+	case 2: {                        // 振動
+		if (dir != 0 || decide) {
+			const bool on = (dir != 0) ? (dir > 0) : !GetVibrationEnabled();
+			if (on != GetVibrationEnabled()) {
+				SetVibrationEnabled(on);
+				PlaySe(SeType::Confirm);
+				if (on) { StartVibration(0.7f, kVibTestFrames); }   // ONにした瞬間、試しに震わせる
+			}
+		}
+		break;
+	}
+	case 3: {                        // フルスクリーン
+		if (dir != 0 || decide) {
+			const bool on = (dir != 0) ? (dir > 0) : !GetFullscreen();
+			if (on != GetFullscreen()) {
+				SetFullscreen(on);
+				PlaySe(SeType::Confirm);
+			}
+		}
+		break;
+	}
+	case 4: {                        // BACK
+		if (decide) { CloseOption(); return; }
+		break;
+	}
+	}
+	if (CheckInputAction(InputAction::Cancel)) { CloseOption(); }
+}
+
 // 更新
 void UpdateImpl() {
 	++frame;
@@ -556,16 +713,29 @@ void UpdateImpl() {
 	case Phase::Menu: {
 		++menuT;
 		if (menuT >= kMenuReady && canInput) {
-			if (CheckInputAction(InputAction::SelectLeft)) { selected = 0; }
-			if (CheckInputAction(InputAction::SelectRight)) { selected = 1; }
+			if (CheckInputAction(InputAction::SelectLeft)) { 
+				selected = 0; 
+
+				PlaySe(SeType::MoveCursor);
+
+			}
+			if (CheckInputAction(InputAction::SelectRight)) { 
+				selected = 1; 
+
+				PlaySe(SeType::MoveCursor);
+			}
 			if (CheckInputAction(InputAction::Confirm)) {
 				chosen = selected;
-				difficulty = (chosen == 0) ? Difficulty::Normal : Difficulty::Hard;
-
-				//PlaySe(SeType::Sample); //効果音（仮）
-
 				phase = Phase::Pick;
 				pickT = 0;
+				if (chosen == kChoiceStart) {
+					PlaySe(SeType::GameStartJingle);
+					ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.012f);   // ゲームスタート: BGMをフェードアウト(約1.4秒)
+				}
+				else {
+					PlaySe(SeType::Confirm);                           // OPTION: BGMは流したまま
+					optRow = 0;
+				}
 			}
 		}
 		break;
@@ -574,16 +744,31 @@ void UpdateImpl() {
 		++pickT;
 		if (pickT == kPickGrab) { flash = 0.6f; }            // 板が引き剥がされて、画面ぜんぶが外れた瞬間
 		if (pickT >= kPickEnd) {                             // 画面が落ちきったら、既存のフェードで次のシーンへ
-			phase = Phase::Done;
-			ChangeModeFade(ModeFade::FadeOut);
-			ChangeFadeTarget(FadeTarget::Story);   // タイトル → OP演出(Story) → Play
+			if (chosen == kChoiceOption) {
+				if (pickT >= kPickOptionStart) { StartOption(); }   // 外れたものが画面外へ出きるまで、そのまま描き続ける
+			}
+			else {
+				phase = Phase::Done;
+				ChangeModeFade(ModeFade::FadeOut);
+				ChangeFadeTarget(FadeTarget::Story);   // タイトル → OP演出(Story) → Play
+			}
 		}
+		break;
+	}
+	case Phase::Option:
+		UpdateOption();
+		break;
+	case Phase::Return: {
+		++returnT;
+		++menuT;
+		if (returnT >= kReturnLen) { phase = Phase::Menu; }
 		break;
 	}
 	case Phase::Done:
 		break;
 	}
 	if (phase != Phase::Intro) { UpdateSwing(); }          // 板のハンガー揺れ
+	SyncOptionAnim(false);
 }
 
 // 描画(パーツごと)
@@ -600,11 +785,17 @@ void ApplySheet() {
 		// 触手が板のGPを掴んで引っぱる間:画面ぜんぶが触手の側へ引かれて、ガタガタ震える(外れそうな感じ)
 		const float p = Clamp01(static_cast<float>(pickT - kPickReach) / (kPickGrab - kPickReach));
 		sheet.off = { dir * 14.0f * p * p + std::sin(pickT * 2.6f) * 3.0f * p, std::sin(pickT * 3.1f + 1.0f) * 2.0f * p };
+	} else if (phase == Phase::Return) {
+		// 設定画面から、引きはがした画面が上から戻ってくる(行き過ぎずにすっと落ち着く)
+		const float u = Clamp01(static_cast<float>(returnT) / kReturnLen);
+		sheet.off = { 0.0f, -760.0f * (1.0f - EaseOutCubic(u)) };
 	}
 }
 
 // 外装が外れたあとに見える真っ黒な画面
+void DrawOptionScreen();                                     // 下で定義
 void DrawBackdrop() {
+	if (chosen == kChoiceOption) { DrawOptionScreen(); return; }   // OPTIONを選んだ時は、外れた奥に設定画面がある
 	Novice::DrawBox(0, 0, 1280, 720, 0.0f, BLACK, kFillModeSolid);
 }
 
@@ -627,7 +818,7 @@ float UnderlineLen() {
 	return 760.0f * EaseOutCubic((introT - (kRipStart + kRipGap * (kLogoCount - 1) + 10)) / 40.0f);
 }
 
-// 本タイトル。1文字ずつ(ハ→ガ→シ→タ→コ)。剥がされた文字は、引っこ抜かれた方向へ少し寄って、元の位置に戻る
+// 本タイトル。1文字ずつ(ハ→ガ→シ→タ→コ)。剥がされた文字は、引っこ抜かれた方向へ少し寄って、初期位置に戻る
 void DrawTitleLogo() {
 	for (int i = 0; i < kLogoCount; ++i) {
 		const Pose p = LogoPose(i);
@@ -678,7 +869,7 @@ void DrawArmor() {
 // 選択肢の板。位置pは呼ぶ側が決める
 void DrawPlate(int i, const Pose& p) {
 	if (p.alpha <= 0.01f) { return; }
-	const bool sel = (phase == Phase::Menu && i == selected) || ((phase == Phase::Pick || phase == Phase::Done) && i == chosen);
+	const bool sel = ((phase == Phase::Menu || phase == Phase::Return) && i == selected) || ((phase == Phase::Pick || phase == Phase::Done) && i == chosen);
 	const unsigned int col = kModeColor[i];
 	const float pulse = sel ? 0.5f + 0.5f * std::sin(frame * 0.12f) : 0.0f;
 	const float a = p.alpha;
@@ -702,11 +893,84 @@ void DrawPickTentacle(const Vector2& gp) {
 	Tentacle(root, gp, reach, chosen == 0 ? 1.0f : -1.0f, loose, chosen == 0 ? kPink : kMint, frame);                               // 左から来たらピンク、右なら緑(本編と同じ)
 }
 
+// 衝撃の閃光と、最初の暗転(どの画面にも一番上にかぶせる)
+void DrawOverlays() {
+	if (flash > 0.02f) {
+		Novice::DrawBox(0, 0, 1280, 720, 0.0f, Alpha(kWhite, flash * 0.6f), kFillModeSolid);
+	}
+	if (fadeInT < kFadeInHold + kFadeInLen) {
+		const float t = Clamp01(static_cast<float>(fadeInT - kFadeInHold) / kFadeInLen);
+		const float a = 1.0f - t * t * (3.0f - 2.0f * t);   // なめらかに明るくなる
+		Novice::DrawBox(0, 0, 1280, 720, 0.0f, Alpha(0x000000FF, a), kFillModeSolid);
+	}
+}
+
+// 数字を右端そろえで描く(opt_digits.png)
+void DrawDigits(int value, float rightX, float cy, unsigned int color) {
+	const std::string s = std::to_string(value < 0 ? 0 : value);
+	const float left = rightX - static_cast<float>(s.size()) * kDigitW;
+	for (size_t k = 0; k < s.size(); ++k) {
+		DrawSprPart(spr.optDigits, left + static_cast<float>(k) * kDigitW, cy, (s[k] - '0') * kDigitW, kDigitW, color);
+	}
+}
+
+// 設定画面。引きはがされた画面の奥に最初からあるもの(外れる前から描かれている)
+void DrawOptionScreen() {
+	const bool active = (phase == Phase::Option);
+	DrawSpr(spr.optBg, 640.0f, 360.0f, kScreenW, kScreenH, 0.0f, kWhite);
+	DrawSpr(spr.optDeco, 1130.0f, 130.0f, 560.0f, 560.0f, frame * 0.004f, Alpha(kWhite, 0.55f));    // ゆっくり回る飾り
+	DrawSpr(spr.optDeco, 130.0f, 640.0f, 440.0f, 440.0f, -frame * 0.006f, Alpha(kWhite, 0.40f));
+
+	DrawSpr(spr.optTitle, 640.0f, 92.0f, 420.0f, 90.0f, 0.0f, kWhite);
+	Box(640.0f - 95.0f, 146.0f, 190.0f, 4.0f, 0.0f, kPink);                                         // タイトルと同じピンク/ミントの下線
+	Box(640.0f + 95.0f, 146.0f, 190.0f, 4.0f, 0.0f, kMint);
+	DrawSpr(spr.optPanel, 640.0f, kOptPanelY, 960.0f, 480.0f, 0.0f, kWhite);
+
+	for (int r = 0; r < kOptRows; ++r) {
+		const bool sel = (r == optRow);
+		const float y = kOptRowY[r];
+		const unsigned int accent = kOptAccent[r];
+		const float pulse = sel ? 0.5f + 0.5f * std::sin(frame * 0.12f) : 0.0f;
+
+		DrawSpr(spr.optRow, 640.0f, y, kOptRowW, kOptRowH, 0.0f, Alpha(kWhite, sel ? 0.75f + 0.25f * pulse : 0.28f));
+		if (sel) { Box(640.0f - kOptRowW * 0.5f + 3.0f, y, 6.0f, kOptRowH - 14.0f, 0.0f, accent); }   // 左のアクセント線
+
+		const unsigned int labelCol = sel ? kWhite : 0x9AA0B8FF;
+		if (r == 4) {                                                                                // BACKは中央
+			DrawSpr(spr.optLabel[r], 640.0f, y, 300.0f, 56.0f, 0.0f, labelCol);
+			if (sel) { GripPoint(640.0f - 130.0f, y, 13.0f, accent, frame * 0.10f, 1.0f); }
+			continue;
+		}
+		DrawSpr(spr.optLabel[r], kOptLabelX, y, 300.0f, 56.0f, 0.0f, labelCol);
+		if (sel) { GripPoint(kOptCursorX, y, 13.0f, accent, frame * 0.10f, 1.0f); }                  // カーソルは、ゲーム中のGP
+
+		if (r < 2) {                                                                                 // スライダー(BGM / SE)
+			const float v = Clamp01(optDisp[r] / kVolumeStepMax);
+			const float left = kOptCtrlX - kSliderW * 0.5f;
+			const int fillW = static_cast<int>(kSliderW * v + 0.5f);
+			DrawSpr(spr.optTrack, kOptCtrlX, y, kSliderW, 24.0f, 0.0f, kWhite);
+			DrawSprPart(spr.optFill, left, y, 0, fillW, sel ? accent : Alpha(accent, 0.55f));
+			const float knob = kKnobSize * (1.0f + 0.15f * pulse);
+			DrawSpr(spr.optKnob, left + kSliderW * v, y, knob, knob, 0.0f, kWhite);
+			DrawDigits(Round(optDisp[r] * 10.0f), kOptDigitRight, y, sel ? kWhite : 0x9AA0B8FF);
+		} else {                                                                                     // スイッチ(VIBRATION / FULLSCREEN)
+			const float on = Clamp01(optToggle[r - 2]);
+			DrawSpr(spr.optOff, kOptCtrlX, y, 140.0f, 56.0f, 0.0f, Alpha(kWhite, 1.0f - on));
+			DrawSpr(spr.optOn, kOptCtrlX, y, 140.0f, 56.0f, 0.0f, Alpha(sel ? accent : kWhite, on));
+		}
+	}
+
+	if (active && optT >= kOptOpenGuard) {                                                           // 操作のヒント
+		DrawSpr(spr.optHint, 640.0f, 682.0f, 640.0f, 36.0f, 0.0f, Alpha(kWhite, 0.6f + 0.4f * std::sin(frame * 0.08f)));
+	}
+}
+
 }  // namespace(衝突しないように)
 
 //関数
 void InitTitle(void) {
 	LoadSprites();
+	PlayBgmFade(BgmType::Title);
 	phase = Phase::Intro;
 	frame = 0;
 	introT = menuT = pickT = 0;
@@ -714,7 +978,10 @@ void InitTitle(void) {
 	selected = 0;
 	chosen = 0;
 	flash = 0.0f;
-	difficulty = Difficulty::Normal;
+	optRow = 0;
+	optT = 0;
+	returnT = 0;
+	SyncOptionAnim(true);
 	ResetSwing(0);
 	sheet = Sheet();
 }
@@ -725,13 +992,19 @@ void UpdateTitle(void) {
 
 void DrawTitle(void) {
 	sheet = Sheet();
+	if (phase == Phase::Option) {                      // 画面が外れたあと。奥にあった設定画面だけを描く
+		DrawOptionScreen();
+		DrawOverlays();
+		return;
+	}
 	const float dir = (chosen == 0) ? -1.0f : 1.0f;
 	// 板が引き剥がされて、画面ぜんぶ(外装)が外れたあとか
 	const bool released = (phase == Phase::Pick && pickT >= kPickGrab) || phase == Phase::Done;
-	if (released || (phase == Phase::Pick && pickT >= kPickReach)) { DrawBackdrop(); }   // 外れた先の次の画面
+	const bool lifted = released || phase == Phase::Return;   // 画面が浮いている(外れて落ちる / 戻ってくる)
+	if (lifted || (phase == Phase::Pick && pickT >= kPickReach)) { DrawBackdrop(); }   // 外れた先の画面(STARTなら真っ黒 / OPTIONなら設定画面)
 
 	ApplySheet();                                      // ここから先は、すべてシートの上に描く
-	if (released) {                                    // 影(外れて浮いている感じ)
+	if (lifted) {                                     // 影(浮いている感じ)
 		const Vector2 keep = sheet.off;
 		sheet.off = { keep.x + 16.0f, keep.y + 18.0f };
 		Box(640.0f, 360.0f, 1280.0f, 720.0f, 0.0f, 0x00000077);
@@ -741,7 +1014,7 @@ void DrawTitle(void) {
 	if (!released && (phase != Phase::Intro || introT >= kRipStart)) { DrawTitleLogo(); }
 	DrawArmor();
 	Vector2 gpOnScreen = { 0.0f, 0.0f };               // 引っぱられている板のGPの、画面上の位置
-	if (phase == Phase::Menu || (phase == Phase::Pick && !released)) {
+	if (phase == Phase::Menu || phase == Phase::Return || (phase == Phase::Pick && !released)) {
 		DrawPlate(0, PlatePose(0));                    // 外れるまでは、板もシートの上にある
 		DrawPlate(1, PlatePose(1));
 		if (phase == Phase::Pick) {
@@ -765,16 +1038,9 @@ void DrawTitle(void) {
 		}
 		DrawPickTentacle(gpOnScreen);
 	}
-	if (flash > 0.02f) {                               // 衝撃の閃光
-		Novice::DrawBox(0, 0, 1280, 720, 0.0f, Alpha(kWhite, flash * 0.6f), kFillModeSolid);
-	}
-	if (fadeInT < kFadeInHold + kFadeInLen) {          // 最初の暗転(真っ黒から現れる)
-		const float t = Clamp01(static_cast<float>(fadeInT - kFadeInHold) / kFadeInLen);
-		const float a = 1.0f - t * t * (3.0f - 2.0f * t);   // なめらかに明るくなる
-		Novice::DrawBox(0, 0, 1280, 720, 0.0f, Alpha(0x000000FF, a), kFillModeSolid);
-	}
+	DrawOverlays();
 }
 
 Difficulty GetDifficulty() {
-	return difficulty;
+	return Difficulty::Normal;
 }

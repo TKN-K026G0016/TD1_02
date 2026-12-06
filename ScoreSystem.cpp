@@ -41,12 +41,17 @@ namespace {
     int digitsTex = -1;
     bool texLoaded = false;
     bool hudVisible = true;
+    bool hudEvent = false;      // 演出中
+    float hudAlpha = 1.0f;      // 左上の合計の濃さ(演出に入るとフェードアウト)
+    float popupAlpha = 1.0f;    // ワールド上の加点表示の濃さ
     bool pendingYank = false;      // PortalArena が記録した直近の剥がし方
     int  pendingFrame = -1000;
     int  tickFrame = 0;
     float shownScore = 0.0f;       // HUDのカウントアップ表示
     float hudPop = 0.0f;
     int  lastHp = 0, lastMaxHp = 0;
+    float reelPool = 0.0f;         // 巻き取りで貯まった、まだ表示していない点数
+    int rushPool = 0;              // ラッシュで貯まった、まだ表示していない点数
 
     float EaseOutBack(float t) {
         const float c1 = 1.70158f, c3 = c1 + 1.0f;
@@ -54,7 +59,7 @@ namespace {
     }
     int Slot(int stageId) { return (std::max)(0, (std::min)(kStageSlots - 1, stageId)); }
 
-    void PushPopup(int points, float x, float y, bool screen, bool big) {
+    void PushPopup(int points, float x, float y, bool screen, bool big, bool addScore = true) {
         Popup& p = popups[popupNext];
         popupNext = (popupNext + 1) % kMaxPopups;
         p.points = points;
@@ -66,7 +71,7 @@ namespace {
         // 高得点ほど派手な色・大きさ
         p.row = points >= 3000 ? 3 : (points >= ScoreSystem::kScrewYank ? 2 : (points >= 500 ? 1 : 0));
         p.scale = big ? 0.95f : (points >= ScoreSystem::kScrewYank ? 0.75f : 0.55f);
-        run.score += points;
+        if (addScore) run.score += points;
         hudPop = 0.35f;
     }
 }
@@ -83,7 +88,8 @@ namespace ScoreSystem {
         run = Run{};
         for (int i = 0; i < kStageSlots; ++i) { runAtStart[i] = Run{}; entered[i] = false; }
         for (auto& p : popups) p.t = -1;
-        shownScore = 0.0f; hudPop = 0.0f; tickFrame = 0; pendingYank = false; hudVisible = true;
+        shownScore = 0.0f; hudPop = 0.0f; tickFrame = 0; pendingYank = false; hudVisible = true; reelPool = 0.0f; rushPool = 0;
+        hudEvent = false; hudAlpha = 1.0f; popupAlpha = 1.0f;
         LoadTextures();
     }
 
@@ -102,7 +108,10 @@ namespace ScoreSystem {
         for (auto& p : popups) p.t = -1;
         shownScore = static_cast<float>(run.score);
         hudVisible = true;
+        popupAlpha = 1.0f;
         pendingYank = false;
+        reelPool = 0.0f;
+        rushPool = 0;
         LoadTextures();
     }
 
@@ -137,6 +146,26 @@ namespace ScoreSystem {
     void AddScreen(int points, float sx, float sy, bool big) {
         if (points <= 0) return;
         PushPopup(points, sx, sy, true, big);
+    }
+
+    void AddRush(int points, float wx, float wy) {
+        if (points <= 0) return;
+        run.score += points;      // 点数は毎発すぐ入る
+        hudPop = 0.35f;
+        rushPool += points;
+        if (rushPool >= kRushChunk) {   // 表示は数発に1回、たまった分を1つにまとめる
+            PushPopup(rushPool, wx, wy, false, false, false);
+            rushPool = 0;
+        }
+    }
+
+    void AddReel(float loosenDelta, float wx, float wy) {
+        if (loosenDelta <= 0.0f) return;
+        reelPool += loosenDelta * static_cast<float>(kReelPerFull);
+        while (reelPool >= static_cast<float>(kReelChunk)) {
+            reelPool -= static_cast<float>(kReelChunk);
+            AddWorld(kReelChunk, wx, wy);
+        }
     }
 
     void OnStageCleared(int stageId) {
@@ -213,8 +242,18 @@ namespace ScoreSystem {
     }
 
     void SetHudVisible(bool visible) { hudVisible = visible; }
+    void SetHudEvent(bool onEvent) { hudEvent = onEvent; }
 
     void DrawPopups() {
+        const float popupGoal = hudEvent ? 0.0f : 1.0f;
+        popupAlpha += (popupGoal - popupAlpha) * 0.08f;
+        if (popupAlpha < 0.01f) popupAlpha = 0.0f;
+        if (popupAlpha > 0.99f && popupGoal > 0.5f) popupAlpha = 1.0f;
+        if (hudEvent && popupAlpha <= 0.0f) {
+            for (auto& popup : popups) popup.t = -1;
+        }
+        if (popupAlpha <= 0.0f) return;
+
         for (const auto& p : popups) {
             if (p.t < 0) continue;
             float sx = p.x, sy = p.y;
@@ -227,6 +266,7 @@ namespace ScoreSystem {
             const float rise = 46.0f * (1.0f - (1.0f - static_cast<float>(p.t) / kPopupLife) * (1.0f - static_cast<float>(p.t) / kPopupLife));
             int alpha = 255;
             if (p.t > kPopupLife - 20) alpha = (kPopupLife - p.t) * 255 / 20;
+            alpha = static_cast<int>(static_cast<float>(alpha) * popupAlpha);
             // 影を先に描いて読みやすくする
             DrawNumber(p.points, sx + 3.0f, sy - rise + 3.0f, scale, 0, alpha / 3);
             DrawNumber(p.points, sx, sy - rise, scale, p.row, alpha);
@@ -234,13 +274,18 @@ namespace ScoreSystem {
     }
 
     void DrawHud() {
-        if (!hudVisible) return;
+        float hudGoal = 0.0f;
+        if (hudVisible && !hudEvent) hudGoal = 1.0f;
+        hudAlpha += (hudGoal - hudAlpha) * 0.08f;
+        if (hudAlpha < 0.01f) hudAlpha = 0.0f;
+        if (hudAlpha > 0.99f && hudGoal > 0.5f) hudAlpha = 1.0f;
+        if (hudAlpha <= 0.0f) return;
         const float scale = 0.8f + hudPop * 0.5f;
         const int shown = static_cast<int>(shownScore);
         const float w = NumberWidth(shown, scale);
         // 表示位置(左上)。左端と中心のYはここで調整する。
         constexpr float kHudLeft = 18.0f, kHudY = 30.0f;
         const float cx = kHudLeft + w * 0.5f;   // 左揃え(数字が増えても左端は動かない)
-        DrawNumber(shown, cx, kHudY, scale, MedalFor(shown) == 0 ? 0 : MedalFor(shown));
+        DrawNumber(shown, cx, kHudY, scale, MedalFor(shown) == 0 ? 0 : MedalFor(shown), static_cast<int>(255.0f * hudAlpha));
     }
 }

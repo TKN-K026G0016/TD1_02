@@ -4,6 +4,8 @@
 #include "Input.h"
 #include "Scene_Manager.h"
 #include "Se.h"
+#include "Stage4.h"
+#include "Bgm.h"
 
 #include <Novice.h>
 #include <algorithm>
@@ -26,7 +28,12 @@ namespace {
     int rankScore[kRankCount] = {};
     int newRank = -1;
 
+    // スコア確定の「デーン!」のSE。専用のSEを登録したら、ここを差し替える
+    constexpr SeType kScoreDonSe = SeType::Sample;
+    bool finalBgmStarted = false;   // スコア確定後のBGMを始めたか
+
     bool decided = false;
+    bool toEnding = false;   // メダル後にリザルトを閉じて、第四ボス後の会話へ進む
     float openT = 0.0f;
     int phase = 0, timer = 0, frame = 0;
     int displayScore = 0, bonusIndex = 0;
@@ -88,6 +95,13 @@ namespace {
             break;
         }
     }
+    // スコア確定: デーン!のSE → 確定後のBGM
+    void StartFinalBgm() {
+        if (finalBgmStarted) return;
+        finalBgmStarted = true;
+        PlaySe(kScoreDonSe);
+        PlayBgmFade(BgmType::ResultFinal, 0.06f);   // デーンの余韻に重ねて素早く切り替え
+    }
     int NextBonus(int from) {
         while (from < ScoreSystem::kBonusCount && data.bonusGet[from] == 0) ++from;
         return from;
@@ -116,6 +130,8 @@ void InitResult(void) {
     LoadRanking();
     newRank = -1;
     decided = false;
+    toEnding = false;
+    finalBgmStarted = false;
     openT = 0.0f; phase = 0; timer = 0; frame = 0;
     displayScore = 0; bonusIndex = 0; scorePop = 0.0f;
     for (int i = 0; i < kMaxParticle; ++i) spLife[i] = 0;
@@ -123,31 +139,37 @@ void InitResult(void) {
 
 void UpdateResult(void) {
     ++frame;
-    const bool canInput = !decided && GetNowModeFade() == ModeFade::Standby;
+    const bool canInput = !decided && !toEnding && GetNowModeFade() == ModeFade::Standby;
 
     // 決定: 途中なら結果までスキップ、結果まで行っていればタイトルへ
     if (canInput && openT >= 1.0f && CheckInputAction(InputAction::Confirm)) {
         if (phase == 5) {
-            decided = true;
             PlaySe(SeType::Sample);
-            ChangeModeFade(ModeFade::FadeOut);
-            ChangeFadeTarget(FadeTarget::Title);
+            toEnding = true;
         } else if (phase >= 1) {
             if (phase < 4) RegisterRanking();   // 4以降は登録済み
+            StartFinalBgm();                    // スキップでもスコア確定のSEとBGM
             displayScore = data.finalScore;
             phase = 5; timer = 0;
         }
     }
 
     // 窓の開け閉め
-    openT += decided ? -1.0f / 25.0f : 1.0f / 25.0f;
+    openT += (decided || toEnding) ? -1.0f / 25.0f : 1.0f / 25.0f;
     if (openT > 1.0f) openT = 1.0f;
     if (openT < 0.0f) openT = 0.0f;
+    if (toEnding && openT <= 0.0f) {   // 閉じ終わったら、止まっていたステージ4へ戻って会話
+        toEnding = false;
+        PlayBgmFade(BgmType::Epilogue);   // リザルトを閉じたら、会話のBGM
+        Stage4::StartEndingTalk();
+        ChangeSceneImmediate(Scene::Play);
+        return;
+    }
 
     if (openT >= 1.0f && !decided) {
         ++timer;
         if (phase == 0) {
-            if (timer >= 50) { phase = 1; timer = 0; }
+            if (timer >= 50) { phase = 1; timer = 0; PlayBgmFade(BgmType::ResultDrum, 0.03f); }   // スコアカウント開始: ドラムロール
         } else if (phase == 1) {
             displayScore += 150 + data.baseScore / 200;   // 点数が大きくても数秒で終わる
             if (displayScore >= data.baseScore) {
@@ -172,6 +194,7 @@ void UpdateResult(void) {
                 phase = 4; timer = 0;
                 displayScore = data.finalScore;
                 RegisterRanking();
+                StartFinalBgm();
             }
         } else if (phase == 4) {
             if (timer == 45) Burst(24, 0, 800.0f, 288.0f, 304.0f, 304.0f, 35, 15);

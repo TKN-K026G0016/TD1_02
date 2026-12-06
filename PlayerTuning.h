@@ -1,5 +1,5 @@
 #pragma once
-// プレイヤーのゲーム内調整値。初期値は移植用サンプルと完全に同じ。
+// プレイヤーの調整値。
 #include <cstdio>
 #include <algorithm>
 #include <cstring>
@@ -78,7 +78,7 @@ namespace PlayerTuning {
     }
 #ifdef USE_IMGUI
     inline void DrawPanel(bool supportsDamage) {
-        ImGui::TextUnformatted("変更した数値はその場で反映されます。初期値は元のサンプルと同じです。");
+        ImGui::TextUnformatted("変更した数値はその場で反映されます。");
         if (ImGui::CollapsingHeader("移動・ジャンプ", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::SliderFloat("左右移動速度", &values.moveSpeed, 0.0f, 30.0f, "%.1f px/f");
             ImGui::SliderFloat("重力", &values.gravity, 0.0f, 3.0f, "%.2f");

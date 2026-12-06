@@ -73,6 +73,7 @@ enum class TextureType {
 	BossForm1Shot,
 
 	//form2
+	BossForm2,
 	BossForm2Body,
 
 	BossForm2Propeller,
@@ -90,6 +91,13 @@ enum class TextureType {
 
 
 	//form4
+	BossForm4Eye,
+	BossForm4WarnSign,
+	BossForm4ExplosionBullet,
+	BossForm4NapalmBullet,
+	BossForm4NapalmFlame,
+	BossForm4Cutter,
+
 
 	//MapChip
 	SampleMapChip,
@@ -132,6 +140,33 @@ enum class TextureType {
 	BossHpGaugeFrame,
 	BossHpGaugeMeter,
 	BossHpGaugeDelayMeter,
+
+	TentacleGuideL,
+	TentacleGuideR,
+	TentacleGuideJ,
+	TentacleGuideK,
+
+	FinishRushGuide,
+
+
+	ControllerGuideBody,
+	ControllerGuideStick,
+	ControllerGuideButtonA,
+	ControllerGuideButtonX,
+	ControllerGuideButtonL,
+	ControllerGuideButtonR,
+
+	KeyboardGuideBody,
+	KeyboardGuideW,
+	KeyboardGuideA,
+	KeyboardGuideS,
+	KeyboardGuideD,
+	KeyboardGuideSpace,
+	KeyboardGuideJ,
+	KeyboardGuideK,
+	KeyboardGuideI,
+
+	PeelOffGuide,
 
 	//===============
 	//Gameover

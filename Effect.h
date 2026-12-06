@@ -270,3 +270,6 @@ void TriggerFinishRushScreenEffect(bool enable);
 void CreatePieceEffect(Vector2 pos, unsigned int color, TypePieceEffect typePiece, TypeDrawEffect typeDraw);
 void TriggerHitStopEffect(int time);
 bool GetIsHitStop(void);
+
+void CreateEnemyAfterimage(Vector2 pos, const Texture& texture, Vector2 size, float rotateTheta, bool isFlipX);
+void TriggerFlashPanel(void);

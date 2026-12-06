@@ -4,6 +4,8 @@ class Boss;
 namespace ExactPlayerBattle {
 
     void SetBoss(Boss* boss);
+    float GetLookBlend();
+    void SetBattleLook(bool on);
     void SetIsFinishRush(bool enabled);
     void SetFinishRushTarget(Vector2 targetPos);
     void SetFinishRushHitCallback(void (*onHit)());
@@ -31,6 +33,9 @@ namespace ExactPlayerBattle {
     void SetBossAnchorStart(int index);
     void SetGripPriorityTarget(int index);
     int GripPriorityTarget();
+    // 0以上なら、その番号の杭だけを狙える(他の杭は見えたまま、触手の狙い先から外す)。-1で解除。
+    void SetGripOnlyTarget(int index);
+    int GripOnlyTarget();
     // 第2ステージでスクロールする背景GPの個数（0なら通常ステージ）。
     void SetMovingAnchorCount(int count);
     void RequestReleaseBossGrips();
@@ -65,4 +70,6 @@ namespace ExactPlayerBattle {
     void SetScriptedInput(bool locked, bool holdLeftTentacle);
     // 指定番号の杭の耐久・外れ状態を初期化する(落ちてきた杭の使い回し用)。
     void RequestResetStake(int index);
+
+    Vector2 GetArenaSize();
 }

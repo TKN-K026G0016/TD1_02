@@ -1,3 +1,4 @@
+
 #pragma once
 #include "RenderCameraDraw.h"
 // ボス1～4共通の軽量パーツ配置エディター。
@@ -131,7 +132,7 @@ namespace BossPartsEditor {
         d.lpstrTitle = "ボスのパーツPNGを選択";
         d.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
         if (!GetOpenFileNameA(&d)) return false;
-        // 元の場所からPNGをプロジェクト内へコピーし、再起動後も参照できるようにする。
+        // 選択したPNGをプロジェクト内へコピーし、再起動後も参照できるようにする。
         const std::string bossDir = resourceRoot + "\\texture\\boss";
         const std::string destDir = bossDir + "\\editor_parts";
         CreateDirectoryA(bossDir.c_str(), nullptr);
@@ -191,8 +192,7 @@ namespace BossPartsEditor {
                     std::istringstream extra(remains);
                     if (!(extra >> p.collisionType >> p.colliderScale >> p.contactDamage)) {
                         p.collisionType = 0; p.colliderScale = 1.f; p.contactDamage = 5;
-                    }
-                    else if (extra >> p.spin) {
+                    } else if (extra >> p.spin) {
                         if (!std::isfinite(p.spin)) p.spin = 0.f;
                         p.spin = (std::max)(-1440.f, (std::min)(1440.f, p.spin));
                         for (auto& c : p.clips) {
@@ -267,10 +267,11 @@ namespace BossPartsEditor {
         const float hw = w * p.scale * zoom * 0.5f;
         const float hh = h * p.scale * zoom * 0.5f;
         const float sx = flipX ? -1.f : 1.f;
-        auto corner = [&](float u, float v) {
-            const float px = u * sx * hw, py = v * hh;
-            return std::pair<int, int>(int(std::lround(x + c * px - s * py)),
-                int(std::lround(y + s * px + c * py)));
+        auto corner = [&](float u, float v)
+            {
+                const float px = u * sx * hw, py = v * hh;
+                return std::pair<int, int>(int(std::lround(x + c * px - s * py)),
+                    int(std::lround(y + s * px + c * py)));
             };
         const auto a = corner(-1.f, -1.f), b = corner(1.f, -1.f);
         const auto c2 = corner(-1.f, 1.f), d = corner(1.f, 1.f);
@@ -312,16 +313,29 @@ namespace BossPartsEditor {
                 if (RenderCamera::Visible()) {
                     DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, angle, groupAngle);
                 }
-            }
-            else {
-                if (wasVisible[index] && p.clips[3].enabled) {
-                    breaking[index] = true; breakTime[index] = 0.f;
+            } else {
+                if (wasVisible[index] && !basePart /*&& p.clips[3].enabled*/) {
+                    breaking[index] = true;
+                    breakTime[index] = 0.f;
                     breakX[index] = screenX; breakY[index] = screenY;
                 }
-                if (breaking[index] && breakTime[index] < .65f) {
+                if (breaking[index] && breakTime[index] < 1.5f) {
                     const float t = breakTime[index];
+                    // パーツがボスの中心より左にあれば左へ、右にあれば右へ飛び散る（反転も考慮）
+                    const float localX = flipX ? -p.x : p.x;
+                    const float dir = (localX != 0.0f) ? (localX < 0.0f ? -1.0f : 1.0f) : ((index % 2 == 0) ? -1.0f : 1.0f);
+
+                    // 放物線計算（スクリーン座標系：Yは下がプラス）
+                    const float vx = dir * 200.0f;   // 横方向への飛び散り速度
+                    const float vy = -150.0f;         // 初速（マイナス値で一度上へ少し跳ねる）
+                    const float gravity = 1000.0f;     // 重力加速度
+
+                    const float fallX = breakX[index] + vx * t;
+                    const float fallY = breakY[index] + vy * t + 0.5f * gravity * t * t;
+                    const float fallAngle = dir * 180.0f * t; // 飛び散る方向に回転
+
                     if (RenderCamera::Visible()) {
-                        DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t, groupAngle);
+                        DrawPart(p, fallX, fallY, cameraZoom, flipX, 3, t, fallAngle, groupAngle);
                     }
                 }
             }
@@ -468,8 +482,7 @@ namespace BossPartsEditor {
             if (ImGui::Button("このパーツを削除")) {
                 pf.parts.erase(pf.parts.begin() + selectedPart); ResetAnimation();selectedPart = -1;
             }
-        }
-        else {
+        } else {
             ImGui::TextUnformatted("左の一覧でパーツを選択してください。");
         }
         ImGui::EndGroup();

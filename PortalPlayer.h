@@ -43,6 +43,7 @@ public:
         return { &damageBodyCenter_,1 };
     }
     void DrawDamageHitboxes(bool enabled) const;
+    void DrawDamageHitboxGlow(bool visible) const;
     Vector2 GetVelocity() const { return velocity_; }
     int GetSelectedAnchor() const { return selectedAnchor_; }
     bool IsGripping() const;
@@ -125,9 +126,9 @@ private:
     int spinFrames_ = 0;          // 0なら回転攻撃していない
     int hurtFrames_ = 0;          // ダメージ後の無敵時間
     int hp_ = kMaxHp;
-    // 【元プレイヤー移植】下攻撃の反動は通常移動と分離して管理する。
-    float sourceKnockX_ = 0.0f; // 横反動の残量（A/Dで射出方向は変えない）
-    int sourceKnockHold_ = 0; // 元コードでは6F維持してから摩擦0.92
+    // 下攻撃の横反動
+    float sourceKnockX_ = 0.0f; // A/D入力とは分けて管理する
+    int sourceKnockHold_ = 0; // 摩擦をかけるまでの残り時間
     bool sourceAirDownUsed_ = false; // 着地まで下攻撃の上昇反動は1回だけ
     bool jumpCutArmed_ = false; // SPACEジャンプの長押し/短押しを反映
     bool grounded_ = false;

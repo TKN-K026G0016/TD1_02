@@ -15,18 +15,69 @@ enum class SeType {
 	Sample,
 
 	//Menu
+	Confirm,
+	Cancel,
+	MoveCursor,
+
+	GameStartJingle,
+
+	Pause,
 
 	//Player
 
+	Jump,
+
+	ShootTenacle,
+	TentacleJump,
+
 	WingScrew,
 	BreakPartsByWing,
-	BreakPartsByPeelOff,
-
+	BreakPartsByPeelOff1,
+	BreakPartsByPeelOff2,
 	HitFinishRush,
 
-	//Boss
+	DamagePlayer,
+	RecoveryPlayer,
+	AlarmPlayer,
+	DeadPlayer,
 
-	//Enemy
+	//Boss
+	BossDown,
+
+	MoveArm,
+	ShootObj,
+	ReflectGyro,
+
+	FlyCutter,
+	MissileSearch,
+	PassForm2,
+
+	Frog,
+	Thunder,
+	SearchAlarm,
+	Explosion,
+
+	//Stage
+	Ready,
+	Go,
+
+	//Event
+	SceneChange,
+	MessageSkip,
+	VoicePlayer,
+	VoiceBoss,
+	FusionBossToObj,
+	WarningEventJingle,
+
+	//Tutorial
+	WakabaCombine,
+
+	//Result
+	ClearJingle,
+	DrumRoll,
+	CountUpScore,
+	BonusScore,
+	RankUp,
 
 	Count
 };
@@ -40,3 +91,9 @@ void PlaySeContinuous(SeType type);
 void StopPlayingSe(SeType type);
 
 bool CheckIsPlayingSe(SeType type);
+
+/// <summary>
+/// SE全体の音量(0〜1)。OPTIONの設定から呼ばれる
+/// </summary>
+/// <param name="volume">0.0〜1.0</param>
+void SetSeMasterVolume(float volume);

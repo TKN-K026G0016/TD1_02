@@ -1,4 +1,7 @@
 #pragma once
+
+#include "Vector2.h"
+
 class PortalPlayer;
 namespace Stage4 {
     void Init();
@@ -15,4 +18,10 @@ namespace Stage4 {
     void DrawAttackPanel();
     void DrawScrewPanel();
 #endif
+    bool IsEnding();
+    void StartEndingTalk();
 }
+
+Vector2 GetPlayerPosStage4(void);
+Vector2 GetArenaSizeStage4(void);
+bool TryDamagePlayerStage4(Vector2 attackPos, float attackRadius, int damageAmount);

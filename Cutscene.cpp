@@ -9,6 +9,8 @@
 #include <fstream>
 #include <map>
 
+#include "Se.h"
+
 namespace Cutscene {
 
 Anchors anchors;
@@ -109,6 +111,17 @@ bool ConsumePress() { const bool p = pressed; pressed = false; return p; }
 bool Held() { return held; }
 bool Fast() { return held && heldFrames >= kFastHold; }
 
+// 演出中ずっと右上に出す小さな案内(邪魔にならないよう少し透かす)
+void DrawEventHint() {
+    static int hintTex = -2;
+    if (hintTex == -2) hintTex = TextureLoad::Optional("./resources/texture/cutscene/event_hint.png");
+    if (hintTex >= 0) {
+        Novice::DrawQuad(970, 10, 1270, 10, 970, 38, 1270, 38, 0, 0, 300, 28, hintTex, 0xFFFFFFC0);
+    } else {
+        Novice::ScreenPrintf(980, 12, "HOLD: FAST / TAB: SKIP");
+    }
+}
+
 void SetSkipping(bool on) { skipping = on; }
 bool IsSkipping() { return skipping; }
 
@@ -178,6 +191,13 @@ void BubbleOpen(int tex, const std::string& key, const LineMeta& meta, bool useO
     b.ov = overrideAnchor;
 }
 
+bool BubbleFullyShown() { return b.st == BState::Showing && b.reveal >= (float)b.meta.w; }
+
+void BubbleRequestClose() {
+    if (b.st == BState::Off || b.st == BState::Closing) return;
+    b.st = BState::Closing; b.t = 0;
+}
+
 bool BubbleUpdate() {
     if (skipping) { b.st = BState::Off; return true; }   // スキップ中は会話を待たない
     ++b.age;
@@ -210,7 +230,8 @@ void BubbleDraw() {
     if (b.st == BState::Off) return;
     const Vector2 a = AnchorNow();
     const BoxStyle st = StyleOf(b.meta.who);
-    const float bw = (float)b.meta.w + 28.0f, bh = (float)b.meta.h + 22.0f;
+    const float sc = b.meta.scale;
+    const float bw = (float)b.meta.w * sc + 28.0f, bh = (float)b.meta.h * sc + 22.0f;
     const bool tail = b.meta.who != Speaker::Voice;
     float l, t;
     if (!tail) { l = a.x - bw * 0.5f; t = a.y - bh * 0.5f; }
@@ -242,8 +263,9 @@ void BubbleDraw() {
     if (b.tex >= 0) {
         if (rw > 0) {
             const int x0 = (int)l + 14, y0 = (int)t + 11;
-            Novice::DrawQuad(x0, y0, x0 + rw, y0, x0, y0 + b.meta.h, x0 + rw, y0 + b.meta.h,
-                0, 0, rw, b.meta.h, b.tex, 0xFFFFFFFF);   // 画像の実寸で切り出す
+            const int dw = (int)((float)rw * sc), dh = (int)((float)b.meta.h * sc);
+            Novice::DrawQuad(x0, y0, x0 + dw, y0, x0, y0 + dh, x0 + dw, y0 + dh,
+                0, 0, rw, b.meta.h, b.tex, 0xFFFFFFFF);   // 画像の実寸から切り出し、scale倍で表示
         }
     }
     else {
@@ -286,22 +308,79 @@ void DrawCurtain(float amount) {
         DrawTex(texCurtainL, { -640.0f + off + 320.0f, 360.0f }, 640, 720, 0, 0, 0, 640, 720, 0xFFFFFFFF, false, 0);
         DrawTex(texCurtainR, { 1280.0f - off + 320.0f, 360.0f }, 640, 720, 0, 0, 0, 640, 720, 0xFFFFFFFF, false, 0);
     }
-    else {   // 画像が無い時は赤い板
+    else {   // 素材がない場合
         Novice::DrawBox((int)(off - 640.0f), 0, 640, 720, 0.0f, 0x9A1A2EFF, kFillModeSolid);
         Novice::DrawBox((int)(1280.0f - off), 0, 640, 720, 0.0f, 0x9A1A2EFF, kFillModeSolid);
     }
 }
 
+// 星型ブラインドを描画する。amountは0で開き、1で閉じる。
 void DrawBlinds(float amount) {
     amount = Clamp01(amount);
-    if (amount <= 0.001f) return;
-    for (int i = 0; i < 16; ++i) {
-        const float p = Clamp01(amount * 1.7f - i * 0.045f);
-        const int h = (int)(720.0f * p);
-        if (h <= 0) continue;
-        if (i % 2 == 0) Novice::DrawBox(i * 80, 0, 81, h, 0.0f, 0x000000FF, kFillModeSolid);
-        else Novice::DrawBox(i * 80, 720 - h, 81, h, 0.0f, 0x000000FF, kFillModeSolid);
+
+    static float prevAmount = 0.0f;
+    // 完全に開いた状態(0.0f)から閉じ始めた瞬間だけ1回鳴らす
+    if (prevAmount <= 0.0f && amount > 0.0f) {
+        PlaySe(SeType::SceneChange);
     }
+    prevAmount = amount;
+
+    if (amount <= 0.001f) return;
+
+    static bool loaded = false;
+    static int texWhite = -1, texHole = -1, texRim = -1;
+    if (!loaded) {
+        loaded = true;
+        const std::string dir = "./resources/texture/transition/";
+        texWhite = TextureLoad::Optional((dir + "white_posterized.png").c_str());
+        texHole = TextureLoad::Optional((dir + "star_hole_posterized.png").c_str());
+        texRim = TextureLoad::Optional((dir + "star_rim_posterized.png").c_str());
+    }
+
+    if (texWhite < 0 || texHole < 0 || texRim < 0) {   // 素材がない場合
+        for (int i = 0; i < 16; ++i) {
+            const float p = Clamp01(amount * 1.7f - i * 0.045f);
+            const int h = (int)(720.0f * p);
+            if (h <= 0) continue;
+            if (i % 2 == 0) Novice::DrawBox(i * 80, 0, 81, h, 0.0f, 0x000000FF, kFillModeSolid);
+            else Novice::DrawBox(i * 80, 720 - h, 81, h, 0.0f, 0x000000FF, kFillModeSolid);
+        }
+        return;
+    }
+
+    constexpr unsigned int kInk = 0x241747FF;   // 背景色
+    constexpr unsigned int kRimColor = 0x6FDDB8FF;   // ふちの色
+    const float radius = 1500.0f * (1.0f - amount) * (1.0f - amount);
+    const float angle = 1.25663706f * amount;
+
+    // 回転した四角形を描画する
+    auto quad = [](int tex, int srcSize, float cx, float cy, float w, float h, float rot, unsigned int color) {
+        const float c = std::cos(rot), sn = std::sin(rot), hw = w * 0.5f, hh = h * 0.5f;
+        auto X = [&](float lx, float ly) { return (int)std::lround(cx + lx * c - ly * sn); };
+        auto Y = [&](float lx, float ly) { return (int)std::lround(cy + lx * sn + ly * c); };
+        Novice::DrawQuad(X(-hw, -hh), Y(-hw, -hh), X(hw, -hh), Y(hw, -hh), X(-hw, hh), Y(-hw, hh), X(hw, hh), Y(hw, hh),
+            0, 0, srcSize, srcSize, tex, color);
+    };
+
+    if (radius < 2.0f) {   // 閉じた状態
+        quad(texWhite, 8, 640.0f, 360.0f, 1280.0f, 720.0f, 0.0f, kInk);
+        return;
+    }
+
+    const float size = 1024.0f * radius / 300.0f;
+    const float half = size * 0.5f;
+    quad(texHole, 1024, 640.0f, 360.0f, size, size, angle, kInk);
+    if (half < 4000.0f) {   // 周囲を覆って隙間を防ぐ
+        const float edge = half - 3.0f;
+        const float center = (4000.0f + edge) * 0.5f;
+        const float thick = 4000.0f - edge;
+        const float c = std::cos(angle), sn = std::sin(angle);
+        quad(texWhite, 8, 640.0f - center * c, 360.0f - center * sn, thick, 8000.0f, angle, kInk);               // 左
+        quad(texWhite, 8, 640.0f + center * c, 360.0f + center * sn, thick, 8000.0f, angle, kInk);               // 右
+        quad(texWhite, 8, 640.0f + center * sn, 360.0f - center * c, edge * 2.0f + 6.0f, thick, angle, kInk);    // 上
+        quad(texWhite, 8, 640.0f - center * sn, 360.0f + center * c, edge * 2.0f + 6.0f, thick, angle, kInk);    // 下
+    }
+    quad(texRim, 1024, 640.0f, 360.0f, size, size, angle, kRimColor);
 }
 
 void DrawFade(unsigned int rgb, float alpha) {
@@ -469,7 +548,7 @@ Sequence& Sequence::SayImpl(const char* key, bool over, Vector2 anchor) {
     Step s;
     s.begin = [this, idx, over, anchor](Step&) {
         LineMeta m = GetLineMeta(lines_[idx].key);
-        if (lines_[idx].w > 0 && lines_[idx].h > 0) { m.w = lines_[idx].w; m.h = lines_[idx].h; }   // 枠はPNGの実寸に合わせる
+        if (lines_[idx].w > 0 && lines_[idx].h > 0) { m.w = lines_[idx].w; m.h = lines_[idx].h; }   // 枠を画像サイズに合わせる
         BubbleOpen(lines_[idx].tex, lines_[idx].key, m, over, anchor);
     };
     s.update = [](Step&) { return BubbleUpdate(); };
@@ -519,7 +598,7 @@ void Sequence::Tick() {
         finished_ = true;
         std::function<void()> f = std::move(onFinish_);
         onFinish_ = nullptr;
-        if (f) f();   // この中でシーン切替されても安全なよう最後に呼ぶ
+        if (f) f();   // シーケンス終了後に実行
     }
 }
 

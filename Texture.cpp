@@ -87,6 +87,7 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/boss/form1/arms/shot.png"), { 128, 128 }, {7}, 3, 0, WHITE },
 
 		//form2
+		{ Novice::LoadTexture("./resources/texture/boss/form2/boss_new.png"), { 512, 512 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form2/boss_body.png"), { 512, 256 }, {0}, 0, 0, WHITE },
 
 		{ Novice::LoadTexture("./resources/texture/boss/form2/propeller_front.png"), { 256, 256 }, {0}, 0, 0, WHITE },
@@ -105,7 +106,13 @@ void InitTexture(void) {
 
 
 		//form4
+		{ Novice::LoadTexture("./resources/texture/boss/form4/boss_eye_anim.png"), { 512, 512 }, {7}, 3, 0, WHITE },
 
+		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/warn_sign.png"), { 256, 256 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/explosion_bullet.png"), { 128, 128 }, {4}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/napalm_bullet.png"), { 256, 256 }, {5}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/napalm_flame.png"), { 256, 256 }, {5}, 3, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/cutter.png"), { 256, 256 }, {0}, 0, 0, WHITE },
 
 		//MapChip
 		{ AssetEditor::Handle(AssetEditor::MapChip), { 32, 32 }, {0}, 0, 0, WHITE },
@@ -145,9 +152,35 @@ void InitTexture(void) {
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge_meter.png"), { 512, 256 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/ui/01_play/player_hp_gauge_delay_meter.png"), { 512, 256 }, {0}, 0, 0, WHITE },
 
-		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge.png"), { 512, 64 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge.png"), { 512, 64 }, {0}, 0, 0, BLUE },
-		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge.png"), { 512, 64 }, {0}, 0, 0, RED },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge_frame.png"), { 512, 60 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge_meter.png"), { 512, 60 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/boss_hp_gauge_delay_meter.png"), { 512, 60 }, {0}, 0, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_l.png"), { 64, 64 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_r.png"), { 64, 64 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_j.png"), { 64, 64 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/tentacle_guide_k.png"), { 64, 64 }, {0}, 1, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/finish_rush_guide.png"), { 512, 512 }, {7}, 3, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_body.png"), { 200, 200 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_stick.png"), { 200, 200 }, {0}, 8, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_a.png"), { 200, 200 }, {0}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_x.png"), { 200, 200 }, {0}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_l.png"), { 200, 200 }, {0}, 2, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/controller_guide_button_r.png"), { 200, 200 }, {0}, 2, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_body.png"), { 200, 200 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_w.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_a.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_s.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_d.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_space.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_j.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_k.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/keyboard_guide_i.png"), { 200, 200 }, {0}, 1, 0, WHITE },
+
+		{ Novice::LoadTexture("./resources/texture/ui/01_play/peel_off_guide.png"), { 256, 256 }, {0}, 1, 0, WHITE },
 
 		//===============
 		//Gameover
@@ -451,8 +484,7 @@ void UpdateAnimation(Texture& texture) {
 
 		if (texture.animNum < texture.animLimit) {
 			texture.animNum++;
-		}
-		else {
+		} else {
 			texture.animNum = 0;
 		}
 
