@@ -1015,6 +1015,8 @@ static void InitExplosionEffect(void) {
 void CreateExplosionEffect(Vector2 pos, TypeDrawEffect typeDraw) {
 	if (!CanDrawTexture(dataExplosionEffect.texture)) return;
 	animEffects.push_back(AnimEffect(pos, dataExplosionEffect.texture, dataExplosionEffect.size, typeDraw));
+
+	PlaySe(SeType::Explosion);
 }
 
 

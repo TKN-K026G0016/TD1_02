@@ -23,3 +23,4 @@ namespace Stage4 {
 }
 
 Vector2 GetPlayerPosStage4(void);
+bool TryDamagePlayerStage4(Vector2 attackPos, float attackRadius, int damageAmount);

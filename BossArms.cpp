@@ -14,6 +14,9 @@
 #include <algorithm>
 #include <vector>
 
+Vector2 GetPlayerPosStage4(void);
+bool TryDamagePlayerStage4(Vector2 attackPos, float attackRadius, int damageAmount);
+
 #pragma region データ: BounceCutter
 
 struct DataBounceCutter {
@@ -73,8 +76,6 @@ static std::vector<BounceCutter> bounceCutters;
 
 #pragma endregion
 
-Vector2 GetPlayerPosStage4(void);
-
 #pragma region データ: ExplosionBulletSight
 
 class ExplosionBulletSight {
@@ -111,9 +112,11 @@ static ExplosionBulletSight explosionBulletSight;
 struct DataExplosionBullet {
 	Vector2 size = { 128, 128 };
 
-	float hitRadius = 50.0f;
+	float hitRadius = 80.0f;
 
-	float moveSpeed = 15.0f;
+	float moveSpeed = 25.0f;
+
+	int damage = 20;
 
 	Texture texture = {};
 };
@@ -362,13 +365,16 @@ void ExplosionBulletSight::Update(void) {
 
 	if (disTotal <= moveSpeedMin_) {
 		pos_ = targetPos;
+
 	}
+	else {
+		float speed = disTotal * speedFactor_;
+		speed = std::clamp(speed, moveSpeedMin_, moveSpeedMax_);
 
-	float speed = disTotal * speedFactor_;
-	speed = std::clamp(speed, moveSpeedMin_, moveSpeedMax_);
 
-	pos_.x += (diff.x / disTotal) * speed;
-	pos_.y += (diff.y / disTotal) * speed;
+		pos_.x += (diff.x / disTotal) * speed;
+		pos_.y += (diff.y / disTotal) * speed;
+	}
 
 #pragma region SE
 
@@ -438,6 +444,8 @@ static void DrawExplosionBullet(void) {
 /// <param name="shootPos">射撃座標</param>
 void ShootExplosionBullet(Vector2 shootPos) {
 	explosionBullets.push_back(ExplosionBullet(shootPos));
+
+	PlaySe(SeType::ShootObj);
 }
 
 ExplosionBullet::ExplosionBullet(Vector2 pos) {
@@ -459,13 +467,13 @@ void ExplosionBullet::Update(void) {
 		CreateExplosionEffect(pos_, TypeDrawEffect::Obj);
 
 		//ダメージ判定
-
+		TryDamagePlayerStage4(pos_, dataExplosionBullet.hitRadius, dataExplosionBullet.damage);
 
 		isShoot_ = false;
 	}
 	else {
-		pos_.x += (diff.x / disTotal) + dataExplosionBullet.moveSpeed;
-		pos_.y += (diff.y / disTotal) + dataExplosionBullet.moveSpeed;
+		pos_.x += (diff.x / disTotal) * dataExplosionBullet.moveSpeed;
+		pos_.y += (diff.y / disTotal) * dataExplosionBullet.moveSpeed;
 	}
 
 }
@@ -475,6 +483,9 @@ void ExplosionBullet::Draw(void) {
 	float angle = atan2f(diff.y, diff.x);
 
 	DrawTextureAsObj(dataExplosionBullet.texture, pos_, dataExplosionBullet.size, angle, false);
+
+	//爆発予告の表示
+	DrawHitCircle(targetPos_, dataExplosionBullet.hitRadius, RED, true);
 }
 
 #pragma endregion

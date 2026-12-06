@@ -28,6 +28,7 @@
 #include "Cutscene.h"
 #include "TextureLoad.h"
 #include "Texture.h"
+#include "BossArms.h"
 
 #include <string>
 #include <filesystem>
@@ -75,6 +76,16 @@ struct DataForm4Return {
 	EasingMode easingMode = EasingMode::EaseInOut;
 };
 
+struct DataAttackExplosionBullet {
+	int shootTimeMax = 60;
+	int shootTimeMin = 10;
+	int shootTime = shootTimeMax;
+	int reduceShootTimeValue = 8;
+
+	int shootBulletCount = 0;
+	int shootBulletLimit = 40;
+};
+static DataAttackExplosionBullet dataAttackExplosionBullet;
 
 void SetCameraZoomOverride(float zoom);   // Camera.cpp: 演出でカメラを寄せる(0で解除)
 void SetLargeArenaCameraFree(bool enabled);   // Camera.cpp: trueでステージ外も映す(撃破後イベント)
@@ -106,6 +117,7 @@ namespace {
 	constexpr int kRushHitDamage = 4, kCoreDamagePerScore = 10;
 	constexpr std::array<Vector2, 4> defaultScrewOffsets = { {{227,251},{-344,-170},{535,-17},{-171,146}} };
 	constexpr std::array<Vector2, 4> emitterOffsets = { {{100,221},{-424,-149},{535,-17},{-172,375}} };
+
 	struct Tuning {
 		int restFrames = 65;
 		int playerMaxHp = 100;
@@ -113,8 +125,8 @@ namespace {
 		float bulletSpeed = 19.0f;
 		float cutterSpeed = 13.0f;
 		int flameDamage = 5;
-		std::array<bool, 4> enabled = { { true, true, true, true } };
-		std::array<int, 4> warning = { { 75, 45, 45, 75 } };
+		std::array<bool, 5> enabled = { { true, true, true, true, true } }; 
+		std::array<int, 5> warning = { { 75, 45, 45, 75, 60 } };
 		std::array<int, 3> damage = { { 15, 8, 20 } };
 
 		bool Valid() const {
@@ -128,6 +140,8 @@ namespace {
 		}
 	};
 	Tuning tuning;
+
+
 	Vector2 body = kInitialBody;
 	Vector2 eye = { kInitialBody.x, kInitialBody.y + 5.0f };
 	float patrolDirection = -1.0f;
@@ -317,7 +331,17 @@ namespace {
 		return n;
 	}
 	bool canRemoveGrip() { return std::count(s.gp.begin(), s.gp.end(), true) > 3; }
+
+	/// <summary>
+	/// 攻撃が使えるかのチェック
+	/// </summary>
+	/// <param name="i">攻撃の番号</param>
+	/// <returns></returns>
 	bool usableAttack(int i) {
+		if (i == 3) return false; // ★本来のアーム攻撃（GP引き抜き）を選択されないようにする
+
+		if (i == 4) return s.parts[3] > 0;
+
 		if (s.parts[i] <= 0) return false;
 		if (i != 3) return true;
 		if (!canRemoveGrip()) return false;
@@ -325,7 +349,14 @@ namespace {
 			if (arena.IsForm4GripAvailable(id)) return true;
 		return false;
 	}
-	void endAttack() { s.attack = -1; s.age = 0; s.removed = -1; s.rest = tuning.restFrames; }
+
+	void endAttack() { 
+		s.attack = -1; 
+		s.age = 0; s.removed = -1; 
+		s.rest = tuning.restFrames; 
+
+		TriggerExplosionBulletSight(false, {});
+	}
 	void updatePatrol() {
 		if (s.stagger > 0) { --s.stagger; return; }
 		if (remaining() == 0 || tuning.patrolSpeed <= 0.0f) return;
@@ -988,12 +1019,15 @@ void Stage4::Update() {
 		// 攻撃用の内部目標座標。常時照準・レーザーは表示しない。
 		s.aim.x += (s.p.x - s.aim.x) * AimSpeed;s.aim.y += (s.p.y - s.aim.y) * AimSpeed;
 		if (s.stagger == 0) updateRepair();
+
+#pragma region 攻撃の選択処理
 		if (s.attack < 0 && s.repair < 0 && s.stagger == 0 && remaining() > 0) {
 			if (s.rest > 0) --s.rest;
-			else for (int j = 0; j < 4; ++j) {
-				const int i = (s.next + j) % 4;
+
+			else for (int j = 0; j < 5; ++j) {
+				const int i = (s.next + j) % 5;
 				if (!tuning.enabled[i] || !usableAttack(i)) continue;
-				s.attack = i; s.warning = tuning.warning[i]; s.next = (i + 1) % 4; s.age = 0; s.locked = s.aim; s.removed = -1;
+				s.attack = i; s.warning = tuning.warning[i]; s.next = (i + 1) % 5; s.age = 0; s.locked = s.aim; s.removed = -1;
 				if (i == 3) {
 					float best = 1e9f;
 					for (int k = 0;k < 8;++k) if (arena.IsForm4GripAvailable(k)) {
@@ -1004,6 +1038,10 @@ void Stage4::Update() {
 				break;
 			}
 		}
+
+#pragma endregion
+
+#pragma region 攻撃処理
 		if (s.attack >= 0) {
 			++s.age;
 			switch (s.attack) {
@@ -1053,9 +1091,42 @@ void Stage4::Update() {
 				}
 				if (s.age >= s.warning + 20) endAttack();
 				break;
+
+			//連射弾
+			case 4: {
+				//最初のみ
+				if (s.age == 1) {
+					TriggerExplosionBulletSight(true, emitter(3));
+				}
+
+				//射撃処理(だんだん発射レートが上がっていく)
+				if (s.age % dataAttackExplosionBullet.shootTime == 0) {
+
+					ShootExplosionBullet(emitter(3));
+
+					if (dataAttackExplosionBullet.shootTime > dataAttackExplosionBullet.shootTimeMin) {
+						dataAttackExplosionBullet.shootTime -= dataAttackExplosionBullet.reduceShootTimeValue;
+					}
+
+					//一定数射撃したら終わる
+					dataAttackExplosionBullet.shootBulletCount++;
+					if (dataAttackExplosionBullet.shootBulletCount >= dataAttackExplosionBullet.shootBulletLimit) {
+						dataAttackExplosionBullet = {};
+						TriggerExplosionBulletSight(false, {});
+						endAttack();
+					}
+
+				}
+
+
+				break;
+			}
+
 			}
 		}
 		updateShots();
+
+#pragma endregion
 
 		break;
 	}
@@ -1370,12 +1441,13 @@ void Stage4::Draw() {
 	camera.Set(RenderCamera::Text);
 	if (s.end < 1) RenderCameraDraw::Print(20, 190, "FORM 4 / PARTS %d/%d", remaining(), s.maxParts);
 	if (s.rushing) RenderCameraDraw::Print(20, 212, "FINISH RUSH!");
-	// 攻撃予告を表示する。
-	const char* attackNames[] = { "NAPALM", "BURST", "CUTTER", "GRIP BREAK" };
-	if (s.attack >= 0) RenderCameraDraw::Print(20, 212, "%s", attackNames[s.attack]);
-	else if (s.repair >= 0) RenderCameraDraw::Print(20, 212, "REPAIR / PART %d", s.repair);
-	else if (!remaining() && !s.cleared) RenderCameraDraw::Print(20, 212, "CORE OPEN");
-	else if (!s.cleared) RenderCameraDraw::Print(20, 212, "REST");
+
+	//// 攻撃予告を表示する。
+	//const char* attackNames[] = { "NAPALM", "BURST", "CUTTER", "GRIP BREAK" };
+	//if (s.attack >= 0) RenderCameraDraw::Print(20, 212, "%s", attackNames[s.attack]);
+	//else if (s.repair >= 0) RenderCameraDraw::Print(20, 212, "REPAIR / PART %d", s.repair);
+	//else if (!remaining() && !s.cleared) RenderCameraDraw::Print(20, 212, "CORE OPEN");
+	//else if (!s.cleared) RenderCameraDraw::Print(20, 212, "REST");
 	camera.Set(RenderCamera::None);
 	if (s.end >= 1 && s.end <= 6) {
 		// 撃破後の画面演出
@@ -1633,4 +1705,28 @@ void ChangeForm4State(BossForm4State next) {
 /// <returns>player.pos</returns>
 Vector2 GetPlayerPosStage4(void) {
 	return Stage4::GetPlayer().GetPosition();
+}
+
+/// <summary>
+/// Stage4の自機との当たり判定
+/// </summary>
+/// <param name="attackPos">攻撃の座標</param>
+/// <param name="attackRadius">攻撃の当たり判定の大きさ</param>
+/// <param name="damageAmount">ダメージ量</param>
+/// <returns></returns>
+bool TryDamagePlayerStage4(Vector2 attackPos, float attackRadius, int damageAmount) {
+	if (damageAmount <= 0 || !GameHudEditor::UsesHp()) return false;
+
+	auto& player = arena.GetPlayer();
+	if (!player.CanTakeDamage()) return false;
+
+	for (Vector2 center : player.DamageCenters()) {
+		
+		if (CheckCollisionCircleVsCircle(attackPos, attackRadius, center, PortalPlayer::DamageRadius())) {
+			return player.TakeDamage(damageAmount, attackPos);
+		}
+		
+	}
+
+	return false;
 }
