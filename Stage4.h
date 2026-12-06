@@ -1,4 +1,7 @@
 #pragma once
+
+#include "Vector2.h"
+
 class PortalPlayer;
 namespace Stage4 {
     void Init();
@@ -18,3 +21,5 @@ namespace Stage4 {
     bool IsEnding();
     void StartEndingTalk();
 }
+
+Vector2 GetPlayerPosStage4(void);

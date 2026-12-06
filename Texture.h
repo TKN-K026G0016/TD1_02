@@ -92,6 +92,12 @@ enum class TextureType {
 
 	//form4
 	BossForm4Eye,
+	BossForm4WarnSign,
+	BossForm4ExplosionBullet,
+	BossForm4NapalmBullet,
+	BossForm4NapalmFlame,
+	BossForm4Cutter,
+
 
 	//MapChip
 	SampleMapChip,

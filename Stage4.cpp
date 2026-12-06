@@ -1626,3 +1626,11 @@ void ChangeForm4State(BossForm4State next) {
 		break;
 	}
 }
+
+/// <summary>
+/// Stage4の自機の座標取得
+/// </summary>
+/// <returns>player.pos</returns>
+Vector2 GetPlayerPosStage4(void) {
+	return Stage4::GetPlayer().GetPosition();
+}
