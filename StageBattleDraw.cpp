@@ -149,7 +149,7 @@ void StageBattle::Draw() {
     case BossAttack::Top:attack = "TOP";break;
     case BossAttack::YoYo:attack = "YOYO";break;
     }
-    RenderCameraDraw::Print(18, 189, "AI attack: %s, cycle: %d", attack, battleContext.boss.GetAttackCount());
+   
 #endif
     camera.Set(RenderCamera::None);
     DrawGameOverStageOverlay();
