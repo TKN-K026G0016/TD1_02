@@ -1482,10 +1482,10 @@ void Stage4::Draw() {
 	arena.DrawPlayer();
 	arena.GetPlayer().DrawDamageHitboxGlow(s.end < 1 && !GetGameOverEffect().playerHidden);
 	DrawEffectAsUI();
-	if (s.end < 1) GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, kBossMaxHp, remaining(), s.maxParts, s.rushing);
-	camera.Set(RenderCamera::Text);
-	if (s.end < 1) RenderCameraDraw::Print(20, 190, "FORM 4 / PARTS %d/%d", remaining(), s.maxParts);
-	if (s.rushing) RenderCameraDraw::Print(20, 212, "FINISH RUSH!");
+	//if (s.end < 1) GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, kBossMaxHp, remaining(), s.maxParts, s.rushing);
+	//camera.Set(RenderCamera::Text);
+	//if (s.end < 1) RenderCameraDraw::Print(20, 190, "FORM 4 / PARTS %d/%d", remaining(), s.maxParts);
+	//if (s.rushing) RenderCameraDraw::Print(20, 212, "FINISH RUSH!");
 
 	//// 攻撃予告を表示する。
 	//const char* attackNames[] = { "NAPALM", "BURST", "CUTTER", "GRIP BREAK" };

@@ -117,7 +117,7 @@ struct DataExplosionBullet {
 	float moveSpeed = 25.0f;
 
 	//ダメージ量
-	int damage = 20;
+	int damage = 10;
 	float hitRadius = 80.0f;
 
 	float shakeCameraPow = 10.0f;

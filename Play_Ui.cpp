@@ -6,6 +6,7 @@
 #include "BossBase.h"
 #include "StageBattle.h"
 #include "CloudStage.h"
+#include "Stage4.h"
 
 #include "Tool.h"
 #include "Input.h"
@@ -249,6 +250,12 @@ void PlayerHpGauge::Update(void) {
 		hp = ToFloat(cloudPlayer.GetHp());
 		maxHp = ToFloat(cloudPlayer.GetMaxHp());
 	}
+	//最終ステージは専用のプレイヤーを見る
+	else if (GetStageId() == StageId::Form4) {
+		const PortalPlayer& form4Player = Stage4::GetPlayer();
+		hp = ToFloat(form4Player.GetHp());
+		maxHp = ToFloat(form4Player.GetMaxHp());
+	}
 	else {
 		const PortalPlayer& player = StageBattleInternal::battleContext.arena.GetPlayer();
 		hp = ToFloat(player.GetHp());
@@ -318,6 +325,9 @@ void BossHpGauge::Update(void) {
 	if (GetStageId() == StageId::Cloud) {
 		// 雲ボスの残りHP率
 		meterRate_ = CloudBossHpRate();
+	}
+	else if (GetStageId() == StageId::Form4) {
+		meterRate_ = ToFloat(Stage4::GetBossHp()) / ToFloat(Stage4::GetBossMaxHp());
 	}
 	else {
 		const Boss& boss = StageBattleInternal::battleContext.boss;
