@@ -3,8 +3,6 @@
 #include "Tutorial.h"
 #include "Scene_Manager.h"
 #include "Bgm.h"
-#include "Effect.h"
-#include "Se.h"
 #include "PortalDraw.h"
 #include "RenderCamera.h"
 #include "Texture.h"
@@ -832,7 +830,7 @@ void BuildPre(std::function<void()> fin) {
     s.Wait(15);
     s.Say("pre_02");
     s.Say("pre_03");
-    // ゴミの塊を集めて画面を白く
+    // ゴミの塊を集めて画面を白く(メタトンEX風)
     s.Do([] { InitGather(); });
     s.Frames(170, [](float k) {
         w.gather = k;

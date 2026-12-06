@@ -359,23 +359,7 @@ void Boss::Draw(const PortalArena& arena) const {
 		// カスタムパーツはボスの描画だけ置き換える。GP・装甲・物理は既存を使用。
 
 #pragma region 反転処理
-		bool flip = false;
-
-		//form1
-		if (!coasterStage_) {
-			////内積
-			//float playerX = targetPosition_->x;
-			//if (position_.x < playerX) {
-			//	flip = true;
-			//}
-
-		}
-		//Form2
-		else if (coasterStage_) {
-			if (state_ != BossState::TackleHorizonForm2 && GetNowHoveringSide() == HoveringSide::Right) {
-				flip = true;
-			}
-		}
+		bool flip = GetIsForm2Flipped();
 #pragma endregion
 
 #pragma region 回転処理

@@ -233,7 +233,7 @@
     <ClCompile Include="Ending.cpp">
       <Filter>Scene\cut</Filter>
     </ClCompile>
-    <ClCompile Include="BossArms.cpp">
+    <ClCompile Include="Boss_Arms.cpp">
       <Filter>Boss\Boss_Arms</Filter>
     </ClCompile>
   </ItemGroup>
@@ -515,7 +515,7 @@
     <ClInclude Include="Ending.h">
       <Filter>Scene\cut</Filter>
     </ClInclude>
-    <ClInclude Include="BossArms.h">
+    <ClInclude Include="Boss_Arms.h">
       <Filter>Boss\Boss_Arms</Filter>
     </ClInclude>
   </ItemGroup>
