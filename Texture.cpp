@@ -106,7 +106,7 @@ void InitTexture(void) {
 
 
 		//form4
-
+		{ Novice::LoadTexture("./resources/texture/boss/form4/boss_eye.png"), { 512, 512 }, {0}, 0, 0, WHITE },
 
 		//MapChip
 		{ AssetEditor::Handle(AssetEditor::MapChip), { 32, 32 }, {0}, 0, 0, WHITE },

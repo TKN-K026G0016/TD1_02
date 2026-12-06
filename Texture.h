@@ -91,6 +91,7 @@ enum class TextureType {
 
 
 	//form4
+	BossForm4Eye,
 
 	//MapChip
 	SampleMapChip,

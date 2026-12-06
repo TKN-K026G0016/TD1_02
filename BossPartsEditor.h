@@ -314,17 +314,12 @@ namespace BossPartsEditor {
                 }
             }
             else {
-                if (wasVisible[index] /*&& p.clips[3].enabled*/) {
+                if (wasVisible[index] && !basePart /*&& p.clips[3].enabled*/) {
                     breaking[index] = true;
                     breakTime[index] = 0.f;
                     breakX[index] = screenX; breakY[index] = screenY;
                 }
                 if (breaking[index] && breakTime[index] < 1.5f) {
- /*                   const float t = breakTime[index];
-                    if (RenderCamera::Visible()) {
-                        DrawPart(p, breakX[index], breakY[index] + 280.f * t * t, cameraZoom, flipX, 3, t, 240.f * t, groupAngle);
-                    }*/
-
                     const float t = breakTime[index];
                     // パーツがボスの中心より左にあれば左へ、右にあれば右へ飛び散る（反転も考慮）
                     const float localX = flipX ? -p.x : p.x;

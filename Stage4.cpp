@@ -35,15 +35,57 @@
 #include <utility>
 #include <vector>
 
+enum class BossForm4State {
+	Battle,
+	EyeFalling,
+	EyeImpact,
+	EyeStun,
+	BeHittedFinishRush,
+	BlowAwayAfterRush,
+	//パーツの復活演出
+	Return,
+	//撃破後の処理
+	Defeated,
+};
+
+struct DataForm4FinishRush {
+	int totalDamage = 0;
+	int totalDamageLimit = 100; // 1回のラッシュで与える上限ダメージ
+	int damage = 4;             // 1ヒットあたりのダメージ
+	float shakeCameraPow = 30.0f;
+	int shakeCameraTime = 3;
+};
+
+struct DataForm4BlowAway {
+	float moveSpeedX = 35.0f;
+	float moveSpeedY = 12.0f;
+	bool blowToRight = false;
+	int remainTime = 35;
+};
+
+struct DataForm4Return {
+	//Timer waitTimer{ 45 };
+	// 吹き飛び後の待機時間
+	int waitTime = 45;
+
+	Vector2 startPos = {};
+	float easingT = 0.0f;
+	float easingSpeed = 0.025f;
+	EasingMode easingMode = EasingMode::EaseInOut;
+};
+
+
 void SetCameraZoomOverride(float zoom);   // Camera.cpp: 演出でカメラを寄せる(0で解除)
 void SetLargeArenaCameraFree(bool enabled);   // Camera.cpp: trueでステージ外も映す(撃破後イベント)
 
 int GetOwnerParts(int target);
+void ChangeForm4State(BossForm4State next);
 
 #pragma region データ: テクスチャ
 
 static Texture boltTexture = {};
 static Texture boltMeterTexture = {};
+static Texture eyeTexture = {};
 
 #pragma endregion
 
@@ -55,7 +97,7 @@ namespace {
 	constexpr int NapalmCount = 5, NapalmStep = 22;
 	constexpr int NapalmBlast = 18, NapalmEnd = 80;
 	constexpr float NapalmHalfWidth = 122.5f, FlameHeight = 80.0f;
-	constexpr int kBossMaxHp = 100;
+	constexpr int kBossMaxHp = 300;
 	constexpr Vector2 kInitialBody = { 1340.0f, Floor + 438.0f };
 	constexpr Vector2 kEyeOffset = { 204.0f, -104.0f };
 	constexpr float kPatrolLeft = 800.0f, kPatrolRight = 1840.0f;
@@ -124,6 +166,21 @@ namespace {
 		bool cleared = false;
 		int clearWait = 0;
 
+#pragma region データ: 状態
+		BossForm4State formState = BossForm4State::Battle;
+		int formStateFrame = 0;
+
+		// 目玉パーツの独立座標・物理挙動
+		bool isEyeDetached = false; // trueの間はボス本体の「目」を非表示にし、独立描画する
+		Vector2 detachedEyePos = {};
+		float eyeFallVelocity = 0.0f;
+
+		DataForm4FinishRush rushData{};
+		DataForm4BlowAway blowData{};
+		DataForm4Return returnData{};
+
+#pragma endregion
+
 		// 撃破後イベント
 		// end: 0=戦闘 1=崩壊 2=リザルト 3=会話 4=K.O. 5=撃墜 6=白フェード 7=エンディング
 		int end = 0, endT = 0, talk = 0, hitStop = 0, anim = 0, burstT = -1, orbHit = 0;
@@ -165,6 +222,9 @@ namespace {
 	int edW[6] = {}, edH[6] = {};
 	bool endSkipPrev = false;
 	constexpr int GripArmLink = 10;
+
+	constexpr int EyePartLink = 11;
+
 	constexpr int CoreGripIndex = 8 + BossBattleSettings::kArmorHooks + PortalArena::kExtraBossPoints - 1;
 	constexpr int partLink(int weapon) { return weapon == 3 ? GripArmLink : weapon + 1; }
 	Vector2 onBoss(Vector2 offset) { return { body.x + offset.x, body.y + offset.y }; }
@@ -188,7 +248,7 @@ namespace {
 				{ "右履帯", "form4/boss_caterpiller.png", 351,-356,-1 },
 				{ "連射砲・下部", "form4/part_cannon.png", -338,-218,partLink(1) },
 				{ "反射カッター", "form2/arms/cutter2.png", 535,-17,partLink(2),1.65f },
-				{ "目", "form4/boss_eye.png", 261,-83,-1 },
+				{ "目", "form4/boss_eye.png", 261,-83, EyePartLink },
 			};
 			for (const Piece& piece : pieces) {
 				BossPartsEditor::Part part;
@@ -207,10 +267,18 @@ namespace {
 		if (profile.parts.empty()) {
 			profile.parts = defaultArt;
 			profile.enabled = true;
+		} else {
+			// 既存プロファイルがロード済みの場合でも、「目」の link を EyePartLink に同期する
+			for (auto& part : profile.parts) {
+				if (part.name == "目") {
+					part.link = EyePartLink;
+				}
+			}
 		}
 	}
 
 	bool linkedPartVisible(int link) {
+		if (link == EyePartLink) return !s.isEyeDetached; // 分離中は本体側の目を消す
 		if (link >= 100) {
 			const int id = link - 100;
 			return PeelEditor::CustomTarget(id) && s.custom[id - PeelEditor::kCustomFirst];
@@ -327,17 +395,23 @@ namespace {
 		}
 	}
 	void hitCoreInRush() {
-		if (s.bossHp <= 0) return;
-		const Vector2 target = eyePosition();
+		if (s.bossHp <= 0 || s.formState != BossForm4State::BeHittedFinishRush) return;
+		const Vector2 target = s.detachedEyePos; // ★落下した目玉の座標にする
+
+		//ラッシュ中の累計ダメージを加算
+		s.rushData.totalDamage += s.rushData.damage;
+
 		const int damageBefore = kBossMaxHp - s.bossHp;
-		s.bossHp = (std::max)(0, s.bossHp - kRushHitDamage);
+		s.bossHp = (std::max)(0, s.bossHp - s.rushData.damage);
 		const int damageAfter = kBossMaxHp - s.bossHp;
+
 		if (damageAfter / kCoreDamagePerScore > damageBefore / kCoreDamagePerScore)
-			ScoreSystem::AddRush(ScoreSystem::kCoreHit, target.x, target.y + 90.0f);   // ラッシュ中は表示をまとめる
+			ScoreSystem::AddRush(ScoreSystem::kCoreHit, target.x, target.y + 90.0f);
+
 		const Vector2 impact = { target.x + static_cast<float>(GetRand(-27, 27)),
 			target.y + static_cast<float>(GetRand(-27, 27)) };
 		CreateFinishRushHitEffect(impact, TypeDrawEffect::Obj);
-		ScoreSystem::AddRush(ScoreSystem::kRushHit, target.x, target.y + 90.0f);   // 1発ごとに加点
+		ScoreSystem::AddRush(ScoreSystem::kRushHit, target.x, target.y + 90.0f);
 		PlaySe(SeType::HitFinishRush);
 		ShakeCamera(s.bossHp > 0 ? 5.0f : 12.0f, s.bossHp > 0 ? 7 : 18);
 	}
@@ -356,6 +430,36 @@ namespace {
 		ExactPlayerBattle::RequestReleaseAllGrips();
 		TriggerFinishRushScreenEffect(false);
 		SetBossMashCamera(false, 640.0f, 360.0f);
+	}
+
+	void resetScrewsAndParts() {
+		s.parts = { {0, 0, 0, 0} };
+
+		// 1. 基本ネジの初期化＆集計
+		for (int i = 0; i < 4; ++i) {
+			const auto& screw = PeelEditor::runtime[3].screws[i];
+			const bool alive = PeelEditor::Enabled(3, i + 1);
+			s.isBaseScrewAlive[i] = alive;
+			if (alive) {
+				s.parts[i] += 1;
+			}
+			const Vector2 offset = screw.customPosition ? Vector2{ screw.x, screw.y } : defaultScrewOffsets[i];
+			partPos[i] = onBoss(offset);
+		}
+
+		// 2. カスタムネジの初期化＆集計
+		std::fill(std::begin(s.custom), std::end(s.custom), false);
+		for (int id = 5; id <= PeelEditor::RuntimeCount(3); ++id) {
+			if (PeelEditor::Enabled(3, id)) {
+				const int target = PeelEditor::TargetId(3, id);
+				s.custom[target - PeelEditor::kCustomFirst] = true;
+
+				const int partIdx = GetOwnerParts(target);
+				if (partIdx >= 0) {
+					s.parts[partIdx] += 1;
+				}
+			}
+		}
 	}
 
 	/// <summary>
@@ -380,10 +484,20 @@ static void SyncTargets() {
 	bool enabled[BossBattleSettings::kArmorHooks] = {
 		false, s.isBaseScrewAlive[0], s.isBaseScrewAlive[1], s.isBaseScrewAlive[2]
 	};
-	Vector2 extra[PortalArena::kExtraBossPoints] = { partPos[3],{},{},{},{},eyePosition() };
 
-	bool ex[PortalArena::kExtraBossPoints] = { s.isBaseScrewAlive[3],false,false,false,false,remaining() == 0 };
+	//Vector2 extra[PortalArena::kExtraBossPoints] = { partPos[3],{},{},{},{},eyePosition() };
 
+	//bool ex[PortalArena::kExtraBossPoints] = { s.isBaseScrewAlive[3],false,false,false,false,remaining() == 0 };
+
+	// extra の目玉座標と有効フラグを「EyeStun中かつ分離中」の座標にする
+	Vector2 extra[PortalArena::kExtraBossPoints] = {
+		partPos[3], {}, {}, {}, {},
+		s.isEyeDetached ? s.detachedEyePos : eyePosition()
+	};
+	bool ex[PortalArena::kExtraBossPoints] = {
+		s.isBaseScrewAlive[3], false, false, false, false,
+		(s.formState == BossForm4State::EyeStun)
+	};
 
 	arena.SetBossArmorTargets(armor, enabled);
 	arena.SetBossExtraTargets(extra, ex);
@@ -468,6 +582,7 @@ void Stage4::Init() {
 
 	boltTexture = GetTexture(TextureType::Bolt);
 	boltMeterTexture = GetTexture(TextureType::BoltMeter);
+	eyeTexture = GetTexture(TextureType::BossForm4Eye);
 
 #pragma endregion
 
@@ -655,6 +770,11 @@ void Stage4::Update() {
 			if (s.endT > 20) {
 				s.crumble = static_cast<float>(s.endT - 20) / 170.0f;
 				if (s.crumble > 1.0f) s.crumble = 1.0f;
+
+				// 目玉もボス本体と同じように震えながら画面下へ沈み込む
+				s.detachedEyePos.x += std::sin(static_cast<float>(s.anim) * 1.7f) * 14.0f * (1.0f - s.crumble);
+				s.detachedEyePos.y -= s.crumble * 28.0f;
+
 			}
 			if (s.endT == 60) {   // 黒丸が上昇する
 				s.orbMode = 1;
@@ -851,18 +971,190 @@ void Stage4::Update() {
 	GameHudEditor::Tick(!player.IsDefeated());
 	for (int peel = player.ConsumeArmorPeelRequest(); peel >= 0; peel = player.ConsumeArmorPeelRequest())
 		PeelPart(peel, player);
-	if (s.rushing) {
-		const Vector2 target = eyePosition();
-		SetBossMashCamera(true, (s.p.x + target.x) * 0.5f, (s.p.y + target.y) * 0.5f);
-		if (s.bossHp <= 0) {
-			stopCoreRush();
-			CreateExplosionEffect(target, TypeDrawEffect::Obj);
-			s.cleared = true;
-			ScoreSystem::OnFinalClear(player.GetHp(), player.GetMaxHp());
-		} else {
-			return;
+
+	++s.formStateFrame;
+
+	switch (s.formState) {
+	case BossForm4State::Battle: {
+		// すべてのネジ・パーツが剥がれたら目玉落下へ遷移
+		if (remaining() == 0) {
+			ChangeForm4State(BossForm4State::EyeFalling);
+			break;
 		}
+	
+		if (!GameHudEditor::UsesHp())player.SetCurrentHpForEditor(player.GetMaxHp());
+		if (player.IsDefeated() || GameHudEditor::IsTimeUp()) { ChangeScene(Scene::GameOver);return; }
+		// 攻撃用の内部目標座標。常時照準・レーザーは表示しない。
+		s.aim.x += (s.p.x - s.aim.x) * AimSpeed;s.aim.y += (s.p.y - s.aim.y) * AimSpeed;
+		if (s.stagger == 0) updateRepair();
+		if (s.attack < 0 && s.repair < 0 && s.stagger == 0 && remaining() > 0) {
+			if (s.rest > 0) --s.rest;
+			else for (int j = 0; j < 4; ++j) {
+				const int i = (s.next + j) % 4;
+				if (!tuning.enabled[i] || !usableAttack(i)) continue;
+				s.attack = i; s.warning = tuning.warning[i]; s.next = (i + 1) % 4; s.age = 0; s.locked = s.aim; s.removed = -1;
+				if (i == 3) {
+					float best = 1e9f;
+					for (int k = 0;k < 8;++k) if (arena.IsForm4GripAvailable(k)) {
+						const float d = len(sub(gpPos[k], s.p));
+						if (d < best) { best = d; s.removed = k; }
+					}
+				}
+				break;
+			}
+		}
+		if (s.attack >= 0) {
+			++s.age;
+			switch (s.attack) {
+			case 0: // ナパーム：固定した落下地点を順番に攻撃し、床に炎が残る。
+				for (int i = 0;i < NapalmCount;++i) {
+					const int t = s.age - s.warning - i * NapalmStep;
+					const float x = napalmX(i);
+					const float radius = PortalPlayer::DamageRadius();
+					for (Vector2 center : player.DamageCenters()) {
+						const float dx = std::fabs(center.x - x);
+						if (t >= 0 && t < NapalmBlast && dx < NapalmHalfWidth + radius) {
+							if (damage(tuning.damage[0], { x,center.y })) break;
+						} else if (t >= NapalmBlast && t < NapalmEnd && dx < 115 + radius &&
+							center.y - radius < Floor + FlameHeight) {
+							if (damage(tuning.flameDamage, { x,Floor })) break;
+						}
+					}
+				}
+				if (s.age >= s.warning + (NapalmCount - 1) * NapalmStep + NapalmEnd) endAttack();
+				break;
+			case 1: // 連射：予兆で照準を固定し、3回の連射ごとに狙い直す。
+				if (s.age >= s.warning && s.age < s.warning + 165) {
+					const int burst = (s.age - s.warning) % 55;
+					if (burst == 0) s.locked = s.aim;
+					if (burst < 36 && burst % 6 == 0) {
+						const Vector2 origin = emitter(1);
+						const Vector2 u = unit(sub(s.locked, origin));
+						spawn(origin, { u.x * tuning.bulletSpeed,u.y * tuning.bulletSpeed }, false);
+					}
+				}
+				if (s.age >= s.warning + 165) endAttack();
+				break;
+			case 2: // 反射カッター：斜めに2発、残り2部位以下なら3発。
+				if (s.age == s.warning || s.age == s.warning + 35 || (remaining() <= 2 && s.age == s.warning + 70)) {
+					const Vector2 origin = emitter(2);
+					const Vector2 d = sub(s.locked, origin);
+					const float v = tuning.cutterSpeed * 0.70710678f;
+					const float vy = d.y < 0 ? -v : v;
+					spawn(origin, { d.x < 0 ? -v : v,s.age == s.warning + 35 ? -vy : vy }, true);
+				}
+				if (s.age > s.warning + 80) endAttack();
+				break;
+			case 3: // GP引き抜き：予兆中に別のGPへ逃げる。最低3点は残す。
+				if (s.age == s.warning && s.removed >= 0 && arena.IsForm4GripAvailable(s.removed) && canRemoveGrip()) {
+					s.gp[s.removed] = false;
+					arena.RemoveForm4Grip(s.removed);
+				}
+				if (s.age >= s.warning + 20) endAttack();
+				break;
+			}
+		}
+		updateShots();
+
+		break;
 	}
+
+	case BossForm4State::EyeFalling: {
+		// 重力落下して床に着地させる（目玉の半径を約55.0fと仮定）
+		constexpr float kEyeRadius = 55.0f;
+		s.eyeFallVelocity -= 1.2f;
+		if (s.eyeFallVelocity < -24.0f) s.eyeFallVelocity = -24.0f;
+		s.detachedEyePos.y += s.eyeFallVelocity;
+
+		if (s.detachedEyePos.y <= Floor + kEyeRadius) {
+			s.detachedEyePos.y = Floor + kEyeRadius;
+			ChangeForm4State(BossForm4State::EyeImpact);
+		}
+		break;
+	}
+
+	case BossForm4State::EyeImpact: {
+		if (s.formStateFrame >= 15) {
+			ChangeForm4State(BossForm4State::EyeStun);
+		}
+		break;
+	}
+
+	case BossForm4State::EyeStun: {
+		// 目玉に触手（グラップルまたは攻撃）が当たったらFinishRush開始
+		const auto snapshot = ExactPlayerBattle::GetSnapshot();
+		const bool grippedEye = (snapshot.handGripIndex[0] == CoreGripIndex && snapshot.handAttached[0]) ||
+			(snapshot.handGripIndex[1] == CoreGripIndex && snapshot.handAttached[1]);
+		if (grippedEye || player.HitTestEnemy(s.detachedEyePos, 65.0f) != PortalAttackKind::None) {
+			ChangeForm4State(BossForm4State::BeHittedFinishRush);
+		}
+		break;
+	}
+
+	case BossForm4State::BeHittedFinishRush: {
+		ExactPlayerBattle::SetFinishRushTarget(s.detachedEyePos);
+		SetBossMashCamera(true, (s.p.x + s.detachedEyePos.x) * 0.5f, (s.p.y + s.detachedEyePos.y) * 0.5f);
+
+		// 一定ダメージ到達、またはHP0でラッシュ終了
+		if (s.bossHp <= 0) {
+			ChangeForm4State(BossForm4State::Defeated);
+		} else if (s.rushData.totalDamage >= s.rushData.totalDamageLimit) {
+			ChangeForm4State(BossForm4State::BlowAwayAfterRush);
+		}
+		break;
+	}
+
+	case BossForm4State::BlowAwayAfterRush: {
+		s.detachedEyePos.x += s.blowData.blowToRight ? s.blowData.moveSpeedX : -s.blowData.moveSpeedX;
+		s.detachedEyePos.y += s.blowData.moveSpeedY;
+		// 画面端で止める場合は clamp を入れる
+		s.detachedEyePos.x = clamp(s.detachedEyePos.x, 100.0f, W - 100.0f);
+
+		if (s.formStateFrame >= s.blowData.remainTime) {
+			ChangeForm4State(BossForm4State::Return);
+		}
+		break;
+	}
+
+	case BossForm4State::Return: {
+		if (s.formStateFrame < s.returnData.waitTime) break;
+
+		s.returnData.easingT += s.returnData.easingSpeed;
+		if (s.returnData.easingT >= 1.0f) {
+			s.returnData.easingT = 1.0f;
+			// ボス本体の目の位置へ戻りきったら、全パーツ・全ネジを復活させる
+			resetScrewsAndParts();
+			SyncTargets();
+			CreateExplosionEffect(eyePosition(), TypeDrawEffect::Obj);
+			ShakeCamera(12.0f, 15);
+			ChangeForm4State(BossForm4State::Battle);
+			break;
+		}
+
+		// イージングで目玉をボス本体の目の位置（eyePosition()）へ戻す
+		const Vector2 goal = eyePosition();
+		float easedT = CreateEasedT(s.returnData.easingT, s.returnData.easingMode);
+		s.detachedEyePos = UpdateValueByEasing(s.returnData.startPos, goal, easedT);
+
+		break;
+	}
+
+	case BossForm4State::Defeated:
+		break;
+	}
+
+	//if (s.rushing) {
+	//	const Vector2 target = eyePosition();
+	//	SetBossMashCamera(true, (s.p.x + target.x) * 0.5f, (s.p.y + target.y) * 0.5f);
+	//	if (s.bossHp <= 0) {
+	//		stopCoreRush();
+	//		CreateExplosionEffect(target, TypeDrawEffect::Obj);
+	//		s.cleared = true;
+	//		ScoreSystem::OnFinalClear(player.GetHp(), player.GetMaxHp());
+	//	} else {
+	//		return;
+	//	}
+	//}
 	if (s.cleared) {
 		endAttack(); s.repair = -1;
 		for (auto& b : s.shots) b.life = 0;
@@ -884,87 +1176,15 @@ void Stage4::Update() {
 		ShakeCamera(16.0f, 40);
 		return;
 	}
-	if (remaining() == 0) {
-		const auto snapshot = ExactPlayerBattle::GetSnapshot();
-		const bool grippedEye = (snapshot.handGripIndex[0] == CoreGripIndex && snapshot.handAttached[0]) ||
-			(snapshot.handGripIndex[1] == CoreGripIndex && snapshot.handAttached[1]);
-		if (grippedEye || player.HitTestEnemy(eyePosition(), 65.0f) != PortalAttackKind::None)
-			startCoreRush(eyePosition());
-		return;
-	}
-	if (!GameHudEditor::UsesHp())player.SetCurrentHpForEditor(player.GetMaxHp());
-	if (player.IsDefeated() || GameHudEditor::IsTimeUp()) { ChangeScene(Scene::GameOver);return; }
-	// 攻撃用の内部目標座標。常時照準・レーザーは表示しない。
-	s.aim.x += (s.p.x - s.aim.x) * AimSpeed;s.aim.y += (s.p.y - s.aim.y) * AimSpeed;
-	if (s.stagger == 0) updateRepair();
-	if (s.attack < 0 && s.repair < 0 && s.stagger == 0 && remaining() > 0) {
-		if (s.rest > 0) --s.rest;
-		else for (int j = 0; j < 4; ++j) {
-			const int i = (s.next + j) % 4;
-			if (!tuning.enabled[i] || !usableAttack(i)) continue;
-			s.attack = i; s.warning = tuning.warning[i]; s.next = (i + 1) % 4; s.age = 0; s.locked = s.aim; s.removed = -1;
-			if (i == 3) {
-				float best = 1e9f;
-				for (int k = 0;k < 8;++k) if (arena.IsForm4GripAvailable(k)) {
-					const float d = len(sub(gpPos[k], s.p));
-					if (d < best) { best = d; s.removed = k; }
-				}
-			}
-			break;
-		}
-	}
-	if (s.attack >= 0) {
-		++s.age;
-		switch (s.attack) {
-		case 0: // ナパーム：固定した落下地点を順番に攻撃し、床に炎が残る。
-			for (int i = 0;i < NapalmCount;++i) {
-				const int t = s.age - s.warning - i * NapalmStep;
-				const float x = napalmX(i);
-				const float radius = PortalPlayer::DamageRadius();
-				for (Vector2 center : player.DamageCenters()) {
-					const float dx = std::fabs(center.x - x);
-					if (t >= 0 && t < NapalmBlast && dx < NapalmHalfWidth + radius) {
-						if (damage(tuning.damage[0], { x,center.y })) break;
-					} else if (t >= NapalmBlast && t < NapalmEnd && dx < 115 + radius &&
-						center.y - radius < Floor + FlameHeight) {
-						if (damage(tuning.flameDamage, { x,Floor })) break;
-					}
-				}
-			}
-			if (s.age >= s.warning + (NapalmCount - 1) * NapalmStep + NapalmEnd) endAttack();
-			break;
-		case 1: // 連射：予兆で照準を固定し、3回の連射ごとに狙い直す。
-			if (s.age >= s.warning && s.age < s.warning + 165) {
-				const int burst = (s.age - s.warning) % 55;
-				if (burst == 0) s.locked = s.aim;
-				if (burst < 36 && burst % 6 == 0) {
-					const Vector2 origin = emitter(1);
-					const Vector2 u = unit(sub(s.locked, origin));
-					spawn(origin, { u.x * tuning.bulletSpeed,u.y * tuning.bulletSpeed }, false);
-				}
-			}
-			if (s.age >= s.warning + 165) endAttack();
-			break;
-		case 2: // 反射カッター：斜めに2発、残り2部位以下なら3発。
-			if (s.age == s.warning || s.age == s.warning + 35 || (remaining() <= 2 && s.age == s.warning + 70)) {
-				const Vector2 origin = emitter(2);
-				const Vector2 d = sub(s.locked, origin);
-				const float v = tuning.cutterSpeed * 0.70710678f;
-				const float vy = d.y < 0 ? -v : v;
-				spawn(origin, { d.x < 0 ? -v : v,s.age == s.warning + 35 ? -vy : vy }, true);
-			}
-			if (s.age > s.warning + 80) endAttack();
-			break;
-		case 3: // GP引き抜き：予兆中に別のGPへ逃げる。最低3点は残す。
-			if (s.age == s.warning && s.removed >= 0 && arena.IsForm4GripAvailable(s.removed) && canRemoveGrip()) {
-				s.gp[s.removed] = false;
-				arena.RemoveForm4Grip(s.removed);
-			}
-			if (s.age >= s.warning + 20) endAttack();
-			break;
-		}
-	}
-	updateShots();
+	//if (remaining() == 0) {
+	//	const auto snapshot = ExactPlayerBattle::GetSnapshot();
+	//	const bool grippedEye = (snapshot.handGripIndex[0] == CoreGripIndex && snapshot.handAttached[0]) ||
+	//		(snapshot.handGripIndex[1] == CoreGripIndex && snapshot.handAttached[1]);
+	//	if (grippedEye || player.HitTestEnemy(eyePosition(), 65.0f) != PortalAttackKind::None)
+	//		startCoreRush(eyePosition());
+	//	return;
+	//}
+
 }
 void Stage4::Draw() {
 	RenderCamera::Scope camera(RenderCamera::Background);
@@ -1020,7 +1240,7 @@ void Stage4::Draw() {
 
 #pragma endregion
 
-	if (!remaining() && !s.cleared)circle(eye, 65, 0xFF7055FF, false);
+	//if (!remaining() && !s.cleared)circle(eye, 65, 0xFF7055FF, false);
 	camera.Set(RenderCamera::Attack);
 	// 常時照準は描画しない。攻撃固有の予兆だけを表示する。
 	if (s.attack == 0 && s.age < s.warning) circle(emitter(0), 24.0f + s.age * 0.4f, 0xFA986CFF, false);
@@ -1130,6 +1350,14 @@ void Stage4::Draw() {
 			}
 		}
 	}
+
+	//ダウン時の目玉描写
+	{
+		if (s.formState != BossForm4State::Battle && !(s.end >= 1 && (s.crumble >= 1.0f || s.orbMode != 0))) {
+			DrawTextureAsObj(eyeTexture, s.detachedEyePos, { 512, 512 }, 0.0f, false);
+		}
+	}
+
 	PrepareGameOverStagePlayerDraw();
 	DrawEffectAsObj();
 	PrepareGameOverStagePlayerDraw();
@@ -1286,4 +1514,111 @@ int GetOwnerParts(int target) {
 	if (customIdx == 6 || customIdx == 7) return 3; // カスタム7・8本目 → アーム
 
 	return -1;
+}
+
+void ChangeForm4State(BossForm4State next) {
+	s.formState = next;
+	s.formStateFrame = 0;
+
+	switch (next) {
+	case BossForm4State::Battle:
+		s.isEyeDetached = false;
+		s.rest = tuning.restFrames;
+		break;
+
+	case BossForm4State::EyeFalling:
+		endAttack();
+		s.repair = -1;
+		for (auto& b : s.shots) b.life = 0; // 飛来中の弾を消す
+		s.isEyeDetached = true;
+		s.detachedEyePos = eyePosition();   // ボス本体の目の位置から分離開始
+		s.eyeFallVelocity = 0.0f;
+		ShakeCamera(10.0f, 15);
+		PunchCamera(0.11f, 10);
+		SyncTargets();
+		break;
+
+	case BossForm4State::EyeImpact:
+		PlaySe(SeType::BossDown);
+		ShakeCamera(18.0f, 15);
+		CreateExplosionEffect(s.detachedEyePos, TypeDrawEffect::Obj);
+		break;
+
+	case BossForm4State::EyeStun:
+		TriggerFinishRushGuide(s.detachedEyePos); // ガイド表示
+		SyncTargets();
+		break;
+
+	case BossForm4State::BeHittedFinishRush:
+		s.rushing = true;
+		s.rushData.totalDamage = 0;
+		ExactPlayerBattle::RequestReleaseAllGrips();
+		ExactPlayerBattle::SetFinishRushTarget(s.detachedEyePos);
+		ExactPlayerBattle::SetFinishRushHitCallback(hitCoreInRush);
+		ExactPlayerBattle::SetIsFinishRush(true);
+		SetBossMashCamera(true, s.detachedEyePos.x, s.detachedEyePos.y);
+		TriggerFinishRushScreenEffect(true);
+		TriggerBossHpGaugeFocus(true);
+		PunchCamera(0.2f, 20);
+		BreakFinishRushGuide();
+		break;
+
+	case BossForm4State::BlowAwayAfterRush:
+		s.rushing = false;
+		ExactPlayerBattle::SetIsFinishRush(false);
+		ExactPlayerBattle::SetFinishRushHitCallback(nullptr);
+		SetBossMashCamera(false, 640.0f, 360.0f);
+		TriggerFinishRushScreenEffect(false);
+		TriggerBossHpGaugeFocus(false);
+
+		// プレイヤーと逆方向へ吹き飛ばす
+		s.blowData.blowToRight = (s.detachedEyePos.x >= s.p.x);
+		ShakeCamera(15.0f, 20);
+		PunchCamera(0.3f, 15);
+		break;
+
+	case BossForm4State::Return:
+		s.returnData.easingT = 0.0f;
+		s.returnData.startPos = s.detachedEyePos;
+		PlaySe(SeType::FusionBossToObj);
+
+		for (int id = 1; id < PeelEditor::kTargetCount; ++id) {
+			arena.TightenScrew(id, 1.0f);
+		}
+
+		break;
+
+	case BossForm4State::Defeated:
+		s.rushing = false;
+		ExactPlayerBattle::SetIsFinishRush(false);
+		ExactPlayerBattle::SetFinishRushHitCallback(nullptr);
+		ExactPlayerBattle::RequestReleaseAllGrips();
+		SetBossMashCamera(false, 640.0f, 360.0f);
+		TriggerFinishRushScreenEffect(false);
+		TriggerBossHpGaugeFocus(false);
+		CreateExplosionEffect(s.detachedEyePos, TypeDrawEffect::Obj);
+		s.cleared = true;
+		ScoreSystem::OnFinalClear(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp());
+
+
+		// 既存の撃破後イベント初期化（s.end = 1 ...）をここで呼ぶ
+		endAttack();
+		s.repair = -1;
+		for (auto& b : s.shots) b.life = 0;
+		s.end = 1; s.endT = 0; s.flash = 1.0f;
+		s.playerP = { s.p.x, s.p.y - 34.0f };
+		if (s.playerP.y < Floor) s.playerP.y = Floor;
+		s.playerVy = 0.0f;
+		s.orbSide = (s.p.x > W - 520.0f) ? -1.0f : 1.0f;
+		s.orbLandX = clamp(s.p.x + s.orbSide * 380.0f, 150.0f, W - 150.0f);
+		s.baseX = (s.p.x + s.orbLandX) * 0.5f;
+		s.orbP = s.detachedEyePos; // 吹き飛んだ位置、または eye に合わせる
+		s.orbMode = 0;
+		s.dashTo = s.orbLandX - s.orbSide * 150.0f;
+		SetLargeArenaCameraFree(true);
+		ShakeCamera(16.0f, 40);
+
+
+		break;
+	}
 }
