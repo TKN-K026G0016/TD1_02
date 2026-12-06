@@ -110,7 +110,7 @@ void InitTexture(void) {
 
 		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/warn_sign.png"), { 256, 256 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/explosion_bullet.png"), { 128, 128 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/napalm_bullet.png"), { 128, 128 }, {0}, 0, 0, WHITE },
+		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/napalm_bullet.png"), { 256, 256 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/napalm_flame.png"), { 256, 256 }, {0}, 0, 0, WHITE },
 		{ Novice::LoadTexture("./resources/texture/boss/form4/arms/cutter.png"), { 256, 256 }, {0}, 0, 0, WHITE },
 

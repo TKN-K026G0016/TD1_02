@@ -154,14 +154,14 @@ static std::vector<ExplosionBullet> explosionBullets;
 #pragma region NapalmBullet
 
 struct DataNapalmBullet {
-	Vector2 size = { 256, 256 };
+	Vector2 size = { 200, 200 };
 
-	float moveSpeed = 20.0f;
+	float moveSpeed = 7.0f;
 	
 	float breakMargin = 0.5f;
 
-	float hitRadius = 100.0f;
-	int damage = 10;
+	float hitRadius = 90.0f;
+	int damage = 5;
 
 	Texture texture = {};
 };
@@ -195,15 +195,15 @@ static std::vector<NapalmBullet> napalmBullets;
 #pragma region データ: NapalmFlame
 
 struct DataNapalmFlame {
-	Vector2 sizeMax = { 128, 128 };
+	Vector2 sizeMax = { 200, 200 };
 	Vector2 sizeMin = { 0, 0 };
 
 	float easingSpeed = 0.08f;
 	EasingMode easingMode = EasingMode::EaseIn;
 
-	float hitRadiusMax = 100.0f;
+	float hitRadiusMax = 90.0f;
 	float hitRadiusMin = 0.0f;
-	int damage = 20;
+	int damage = 5;
 
 	Texture texture = {};
 };
@@ -676,6 +676,7 @@ void NapalmBullet::Move(void) {
 		isShoot_ = false;
 	}
 
+	CreateEnemyAfterimage(pos_, texture_, dataNapalmBullet.size, shootTheta_, false);
 }
 
 void NapalmBullet::Draw(void) {
@@ -762,6 +763,8 @@ void NapalmFlame::Update(void) {
 
 	//当たり判定
 	TryDamagePlayerStage4(pos_, hitRadius_, dataNapalmFlame.damage);
+
+	CreateEnemyAfterimage(pos_, texture_, size_, 0.0f, false);
 }
 
 void NapalmFlame::Draw(void) {

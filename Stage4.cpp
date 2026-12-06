@@ -92,7 +92,10 @@ static DataAttackExplosionBullet dataAttackExplosionBullet;
 //ナパーム弾射出用のデータ
 struct DataAttackNapalmBullet {
 	int shootTime = 120;
+
+	int finishTime = 250;
 };
+static DataAttackNapalmBullet dataAttackNapalmBullet;
 
 #pragma endregion
 
@@ -134,6 +137,9 @@ namespace {
 		float bulletSpeed = 19.0f;
 		float cutterSpeed = 13.0f;
 		int flameDamage = 5;
+
+		//攻撃の種類
+		int attackNum = 6;
 		std::array<bool, 6> enabled = { { true, true, true, true, true, true } }; 
 		std::array<int, 6> warning = { { 75, 45, 45, 75, 60, 45 } };
 		std::array<int, 3> damage = { { 15, 8, 20 } };
@@ -384,7 +390,11 @@ namespace {
 		for (Vector2& part : partPos) part.x += deltaX;
 	}
 	void stopPart(int i) {
-		if (s.attack == i) endAttack();
+
+		//攻撃の中断
+		if (s.attack == i || (i == 0 && s.attack == 5) || (i == 3 && s.attack == 4)) { 
+			endAttack(); 
+		}
 		for (auto& b : s.shots) if (b.owner == i) b.life = 0;
 		if (i == 3 || s.repair == i + 1) { s.repair = -1; s.repairAge = 0; }
 	}
@@ -1038,10 +1048,10 @@ void Stage4::Update() {
 		if (s.attack < 0 && s.repair < 0 && s.stagger == 0 && remaining() > 0) {
 			if (s.rest > 0) --s.rest;
 
-			else for (int j = 0; j < 5; ++j) {
-				const int i = (s.next + j) % 5;
+			else for (int j = 0; j < tuning.attackNum; ++j) {
+				const int i = (s.next + j) % tuning.attackNum;
 				if (!tuning.enabled[i] || !usableAttack(i)) continue;
-				s.attack = i; s.warning = tuning.warning[i]; s.next = (i + 1) % 5; s.age = 0; s.locked = s.aim; s.removed = -1;
+				s.attack = i; s.warning = tuning.warning[i]; s.next = (i + 1) % tuning.attackNum; s.age = 0; s.locked = s.aim; s.removed = -1;
 				if (i == 3) {
 					float best = 1e9f;
 					for (int k = 0;k < 8;++k) if (arena.IsForm4GripAvailable(k)) {
@@ -1132,6 +1142,26 @@ void Stage4::Update() {
 
 				}
 
+
+				break;
+			}
+			//ナパーム弾
+			case 5: {
+				if (s.age == 1) {
+					//チャージ音?
+				}
+
+				if (s.age == dataAttackNapalmBullet.shootTime) {
+					const Vector2 originPos = emitter(0);
+					const Vector2 targetPos = s.p;
+					Vector2 diff = { targetPos.x - originPos.x, targetPos.y - originPos.y };
+					float shootTheta = atan2f(diff.y, diff.x);
+					ShootNapalmBullet(originPos, shootTheta);
+				}
+
+				if (s.age == dataAttackNapalmBullet.finishTime) {
+					endAttack();
+				}
 
 				break;
 			}
