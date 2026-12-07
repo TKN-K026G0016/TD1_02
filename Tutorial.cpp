@@ -4,8 +4,9 @@
 #include "Camera.h"
 #include "Effect.h"
 #include "ExactPlayerBattle.h"
-#include "ArmorTensionSystem.h"
 #include "PeelEditorSettings.h"
+#include "PlayerTuning.h"
+#include "PortalPlayer.h"
 #include "RenderCamera.h"
 #include "CameraBackgroundTuning.h"
 #include "PortalDraw.h"
@@ -21,14 +22,18 @@
 #include <cstdio>
 #include <cstring>
 
+// Camera.cpp 側の定義(Camera.h には宣言が無いのでここで宣言する)
+void SetCameraZoomOverride(float zoom);
+void SetLargeArenaCameraFree(bool enabled);
+
 namespace {
 
     // ------------------------------------------------------------------
     // 定数
     // ------------------------------------------------------------------
     constexpr float kPi = 3.14159265f;
-    constexpr int kStepNum = 11;                 // 0〜10
-    constexpr int kStepHit = 10;                 // 当たり判定デモ
+    constexpr int kStepNum = 6;                  // 0〜5
+    constexpr int kStepHit = 5;                  // 当たり判定デモ
     constexpr int kLineMax = 3;                  // 1ステップのセリフ最大数
     constexpr int kLineRowH = 40;                // セリフ1行の高さ
     constexpr int kRevealSpeed = 22;             // 文字送りの速さ
@@ -36,8 +41,15 @@ namespace {
     constexpr int kLineX = 190, kLineY = 78, kLineW = 900;
     constexpr int kTransHalf = 26;               // 幕が閉じ切るまで
     constexpr int kTransLen = 52;                // 幕の転換の長さ
-    constexpr int kSwingNeed = 3;                // 交互に掴む杭の数
-    constexpr int kScrewRespawnFrames = 240;     // 外れたネジが戻るまで
+    constexpr int kPriorityNeed = 2;             // 「後に出した触手が勝つ」を何回見せるか
+    constexpr int kPeelRounds = 6;               // 引きはがしを何回成功させるか(数をこなして覚えさせる)
+    constexpr int kStakeRespawnWait = 180;       // 取れた杭が復活するまで(3秒)
+    constexpr int kPeelRoundWait = kStakeRespawnWait;   // 成功してから次のラウンドが始まるまで(杭の復活と同時にやり直す)
+    constexpr int kPeelPopLen = 50;              // 「お見事!」を出している長さ
+    constexpr float kPeelNeedPx = 400.0f;        // 引きはがしに必要な杭の距離(本編 kPeelNeedLen と同じ)
+    constexpr float kLaunchGoalDist = 150.0f;    // 「飛び出し」で、この距離以上巻き取ってから離す
+    constexpr int kReelGoalFrames = 30;          // 「巻き取り」で、巻き取り続けるフレーム数
+    constexpr int kOkOutFrames = 14;             // 「OK!」が縮んで消えるまで
     constexpr int kHitDemoLen = 540;             // 当たり判定デモ1周
     constexpr int kAutoNextFrames = 420;         // 「OK!」から自動で進むまで(60fpsで7秒)
     constexpr int kAutoNextGaugeStart = 30;      // 自動で進むゲージを出し始める(OK!から)フレーム
@@ -47,13 +59,12 @@ namespace {
     // 本編と同じ並び: [0,kAnchorSlots)=背景の杭 / その後ろ=ボス側ターゲット(ネジ)
     constexpr int kAnchorSlots = 3;
     constexpr int kTotal = kAnchorSlots + PeelEditor::kTargetCount;
-    constexpr int kScrewPart = 1;                // 練習用ネジの部位番号(0と9は本編で除外されている)
 
-    // 画像のファイル番号。最後の要素は終了メッセージ
-    const int kFileNo[kStepNum + 1] = { 1, 2, 3, 4, 5, 6, 7, 12, 8, 9, 10, 11 };
+    // 画像のファイル番号。最後の要素は終了メッセージ(旧チュートリアルの画像と混ざらないよう 31 から)
+    const int kFileNo[kStepNum + 1] = { 31, 32, 33, 35, 34, 36, 37 };   // 4番目(引きはがし)=35 / 5番目(自由練習)=34 の画像を使う
 
     enum Phase { kTalk, kPractice, kEnd };
-    enum Step { kStepLoose = 5, kStepSwing = 7, kStepRelease = 8, kStepPeel = 9 };
+    enum Step { kStepReel = 1, kStepLaunch = 2, kStepPeel = 3, kStepFree = 4 };
 
     // 画面座標系(Y下向き)の寸法
     constexpr float kFloorY = 656.0f;
@@ -83,7 +94,7 @@ namespace {
     constexpr float kDemoPlayerX = 300.0f, kDemoPlayerY = 436.0f, kDemoGpY = 240.0f, kDemoEnemyX = 1000.0f;
     constexpr int kDemoEnemyW = 96, kDemoEnemyH = 128, kDemoBulletSprite = 24;
     constexpr float kDemoBulletSpeed = 8.0f, kDemoBarrelDy = 6.0f, kDemoMuzzleDx = 56.0f;
-    constexpr float kTipHitRadius = 24.0f, kBulletRadius = 12.0f;
+    constexpr float kBulletRadius = 12.0f;
 
     // 確認画面
     constexpr int kWakabaW = 130, kWakabaH = 290, kWakabaInFrames = 18;
@@ -95,38 +106,25 @@ namespace {
     constexpr int kKeyLeft = 1, kKeyRight = 2, kKeyUp = 4, kKeyDown = 8;
     constexpr int kKeyJump = 16, kKeyTentL = 32, kKeyTentR = 64, kKeyRelease = 128;
 
-    // ステップごとの配置
-    // screwがtrueの杭は緩めて引きはがせる。
-    constexpr Vector2 kGpStep1 = { 760.0f, 260.0f };
-    constexpr Vector2 kGpStep2 = { 820.0f, 300.0f };
-    constexpr Vector2 kGpStep3 = { 820.0f, 220.0f };
-    constexpr Vector2 kGpStep4 = { 820.0f, 220.0f };
-    constexpr Vector2 kStakeStep5 = { 820.0f, 300.0f };
-    constexpr Vector2 kGpStep6L = { 440.0f, 230.0f };
-    constexpr Vector2 kGpStep6R = { 840.0f, 230.0f };
-    constexpr Vector2 kGpStepRelease = { 820.0f, 220.0f };
-    constexpr Vector2 kGpSwing1 = { 300.0f, 300.0f };
+    // ステップごとの配置(画面座標。Y下向き)
+    constexpr Vector2 kGpReel = { 820.0f, 300.0f };        // 1 巻き取り
+    constexpr Vector2 kGpLaunch = { 820.0f, 220.0f };      // 2 飛び出し
+    constexpr Vector2 kGpSwing1 = { 300.0f, 300.0f };      // 5 自由練習(優先ルール)
     constexpr Vector2 kGpSwing2 = { 620.0f, 230.0f };
     constexpr Vector2 kGpSwing3 = { 940.0f, 310.0f };
-    constexpr Vector2 kStakeStep7B = { 800.0f, 520.0f };   // 剥がす杭(耐久は半分)
-    constexpr float kStakeStep7BLoose = 0.5f;
-    constexpr Vector2 kGpStep7Far = { 320.0f, 520.0f };    // 杭から480px離れたGP
+    // 開始位置(x=560)から左右に等距離。2本の間は 420px(必要な 400px をわずかに超える)にして、立ったまま両方に届くようにする
+    constexpr Vector2 kStakePeelA = { 770.0f, 520.0f };    // 4 引きはがし: 右の杭
+    constexpr Vector2 kStakePeelB = { 350.0f, 520.0f };    // 4 引きはがし: 左の杭(Aから420px)
 
-    struct Gp { float x, y; bool screw; float loose; };
-    struct StepDef { float startX; int count; Gp gp[3]; };
-    constexpr Gp kNone = { 0.0f, 0.0f, false, 0.0f };
+    struct StepDef { float startX; int count; Vector2 gp[3]; };
+    constexpr Vector2 kNone = { 0.0f, 0.0f };
     const StepDef kSteps[kStepNum] = {
-        { 200.0f, 0, { kNone, kNone, kNone } },                                                           // 0 移動・ジャンプ
-        { 500.0f, 1, { { kGpStep1.x, kGpStep1.y, false, 0.0f }, kNone, kNone } },                         // 1 触手を撃つ
-        { 560.0f, 1, { { kGpStep2.x, kGpStep2.y, false, 0.0f }, kNone, kNone } },                         // 2 巻き取り
-        { 640.0f, 1, { { kGpStep3.x, kGpStep3.y, false, 0.0f }, kNone, kNone } },                         // 3 GPを離す
-        { 640.0f, 1, { { kGpStep4.x, kGpStep4.y, false, 0.0f }, kNone, kNone } },                         // 4 巻き取りから飛び出す
-        { 560.0f, 1, { { kStakeStep5.x, kStakeStep5.y, true, 0.0f }, kNone, kNone } },                    // 5 緩ませ
-        { 640.0f, 2, { { kGpStep6L.x, kGpStep6L.y, false, 0.0f }, { kGpStep6R.x, kGpStep6R.y, false, 0.0f }, kNone } },   // 6 2本目
-        { 140.0f, 3, { { kGpSwing1.x, kGpSwing1.y, false, 0.0f }, { kGpSwing2.x, kGpSwing2.y, false, 0.0f }, { kGpSwing3.x, kGpSwing3.y, false, 0.0f } } },  // 7 渡る
-        { 520.0f, 1, { { kGpStepRelease.x, kGpStepRelease.y, false, 0.0f }, kNone, kNone } },             // 8 緊急解除
-        { 560.0f, 2, { { kStakeStep7B.x, kStakeStep7B.y, true, kStakeStep7BLoose }, { kGpStep7Far.x, kGpStep7Far.y, false, 0.0f }, kNone } },   // 9 引き剥がし
-        { 200.0f, 0, { kNone, kNone, kNone } },                                                           // 10 当たり判定デモ(本体は隠す)
+        { 200.0f, 0, { kNone, kNone, kNone } },                              // 0 移動・ジャンプ
+        { 560.0f, 1, { kGpReel, kNone, kNone } },                            // 1 触手を撃って巻き取る
+        { 640.0f, 1, { kGpLaunch, kNone, kNone } },                          // 2 巻き取ってから離して飛び出す
+        { 560.0f, 2, { kStakePeelA, kStakePeelB, kNone } },                  // 3 引きはがし(数をこなす)
+        { 640.0f, 3, { kGpSwing1, kGpSwing2, kGpSwing3 } },                  // 4 自由に動き回る(後に出した触手が優先)
+        { 200.0f, 0, { kNone, kNone, kNone } },                              // 5 当たり判定デモ(本体は隠す)
     };
 
     // ------------------------------------------------------------------
@@ -141,18 +139,13 @@ namespace {
         float tentP[2];
         Vector2 tentTarget[2];
     };
-    const int kGhostLoop[kStepNum] = { 240, 200, 240, 240, 300, 360, 300, 260, 240, 400, 1 };
+    const int kGhostLoop[kStepNum] = { 240, 240, 300, 280, 260, 1 };
     const int kStepKeyMask[kStepNum] = {
         kKeyLeft | kKeyRight | kKeyJump,
         kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
         kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
         kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
         kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
-        kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
-        kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
-        kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
-        kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR | kKeyRelease,
-        kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR | kKeyRelease,
         0,
     };
 
@@ -169,8 +162,8 @@ namespace {
         for (int h = 0; h < 2; ++h) { g.tentOn[h] = false; g.tentTo[h] = g.pos; g.tentP[h] = 0.0f; g.tentTarget[h] = g.pos; }
         auto Shot = [&](int h, Vector2 target, int tt, int t0, int t1) {
             if (tt < t0 || tt >= t1) return;
-            float p = Clamp01((tt - t0) / 12.0f);
-            if (tt > t1 - 10) p = Clamp01((t1 - tt) / 10.0f);
+            float p = Clamp01((tt - t0) / 6.0f);
+            if (tt > t1 - 5) p = Clamp01((t1 - tt) / 5.0f);
             g.tentOn[h] = true;
             g.tentTo[h].x = Lerpf(g.pos.x, target.x, p);
             g.tentTo[h].y = Lerpf(g.pos.y, target.y, p);
@@ -188,146 +181,82 @@ namespace {
             }
             else { g.pos.x = Lerpf(500.0f, 250.0f, (t - 160) / 80.0f); g.faceRight = false; g.keys |= kKeyLeft; }
             break;
-        case 1:
-            if (t >= 15 && t < 45) g.keys |= kKeyUp | kKeyRight;
-            if (t >= 30 && t < 40) g.keys |= kKeyTentR;
-            Shot(1, kGpStep1, t, 30, 50);
-            break;
-        case 2: {
-            const float dx = kGpStep2.x - sx0, dy = kGpStep2.y - gy;
+        case 1: {
+            const float dx = kGpReel.x - sx0, dy = kGpReel.y - gy;
             const float dl = std::sqrt(dx * dx + dy * dy);
             if (t >= 15 && t < 135) g.keys |= kKeyUp | kKeyRight;
             if (t >= 30 && t < 135) g.keys |= kKeyTentR;
             if (t >= 45 && t < 100) {
                 const float p = Clamp01((t - 45) / 55.0f);
-                g.pos.x = Lerpf(sx0, kGpStep2.x, p);
-                g.pos.y = Lerpf(gy, kGpStep2.y, p);
+                g.pos.x = Lerpf(sx0, kGpReel.x, p);
+                g.pos.y = Lerpf(gy, kGpReel.y, p);
             }
             else if (t >= 135) {
                 const float q = Clamp01((t - 135) / 35.0f);
-                g.pos.x = kGpStep2.x + dx / dl * 90.0f * q;
-                g.pos.y = kGpStep2.y + dy / dl * 90.0f * q - 40.0f * std::sin(kPi * q);
+                g.pos.x = kGpReel.x + dx / dl * 90.0f * q;
+                g.pos.y = kGpReel.y + dy / dl * 90.0f * q - 40.0f * std::sin(kPi * q);
             }
-            Shot(1, kGpStep2, t, 30, 150);
+            Shot(1, kGpReel, t, 30, 150);
             break;
         }
-        case 3:
-            if (t >= 15 && t < 45) g.keys |= kKeyUp | kKeyRight;
-            if (t >= 30 && t < 48) g.keys |= kKeyTentR;
-            if (t >= 40) {
-                const float p = Clamp01((t - 40) / 12.0f) * 0.18f;
-                g.pos = { Lerpf(sx0, kGpStep3.x, p), Lerpf(gy, kGpStep3.y, p) };
-            }
-            Shot(1, kGpStep3, t, 30, 58);
-            break;
-        case 4:
+        case 2:
             if (t >= 15 && t < 72) g.keys |= kKeyUp | kKeyRight;
             if (t >= 30 && t < 72) g.keys |= kKeyTentR;
             if (t >= 42) {
                 const float p = Clamp01((t - 42) / 30.0f) * 0.5f;
                 const float q = Clamp01((t - 72) / 28.0f);
-                g.pos.x = Lerpf(sx0, kGpStep4.x, p) + 95.0f * q;
-                g.pos.y = Lerpf(gy, kGpStep4.y, p) - 70.0f * std::sin(kPi * q);
+                g.pos.x = Lerpf(sx0, kGpLaunch.x, p) + 95.0f * q;
+                g.pos.y = Lerpf(gy, kGpLaunch.y, p) - 70.0f * std::sin(kPi * q);
             }
-            Shot(1, kGpStep4, t, 30, 82);
+            Shot(1, kGpLaunch, t, 30, 82);
             break;
-        case 5: {
-            const int ct = t % 90;
-            const Vector2 mid = { sx0 + (kStakeStep5.x - sx0) * 0.55f, gy + (kStakeStep5.y - gy) * 0.55f };
-            if (ct >= 5 && ct < 65) g.keys |= kKeyUp | kKeyRight;
-            if (ct >= 15 && ct < 65) g.keys |= kKeyTentR;
-            if (ct >= 25 && ct < 60) {
-                const float p = Clamp01((ct - 25) / 35.0f);
-                g.pos.x = Lerpf(sx0, mid.x, p); g.pos.y = Lerpf(gy, mid.y, p);
+        case kStepFree: {
+            // 左の杭→右の杭の順につかみ、両方押したまま引き合う。後に出した右が勝ち、先の左は外れる
+            const Vector2 s1 = kGpSwing1, s3 = kGpSwing3;
+            const Vector2 nearL = { s1.x + 130.0f, s1.y + 50.0f };
+            const Vector2 nearR = { s3.x - 130.0f, s3.y + 50.0f };
+            if (t >= 20 && t < 70) g.keys |= kKeyUp | kKeyLeft;
+            if (t >= 75 && t < 170) g.keys |= kKeyUp | kKeyRight;
+            if (t >= 20 && t < 170) g.keys |= kKeyTentL;
+            if (t >= 75 && t < 170) g.keys |= kKeyTentR;
+            if (t >= 30 && t < 75) {
+                const float p = Clamp01((t - 30) / 45.0f);
+                g.pos = { Lerpf(sx0, nearL.x, p), Lerpf(gy, nearL.y, p) };
             }
-            else if (ct >= 60 && ct < 75) g.pos = mid;
-            else if (ct >= 75) {
-                const float p = Clamp01((ct - 75) / 15.0f);
-                g.pos.x = Lerpf(mid.x, sx0, p); g.pos.y = Lerpf(mid.y, gy, p);
+            else if (t >= 75 && t < 170) {
+                const float p = Clamp01((t - 90) / 80.0f);
+                g.pos = { Lerpf(nearL.x, nearR.x, p), Lerpf(nearL.y, nearR.y, p) };
             }
-            Shot(1, kStakeStep5, ct, 15, 80);
-            break;
-        }
-        case 6:
-            g.pos.x = 640.0f;
-            if (t >= 10 && t < 40) g.keys |= kKeyUp | kKeyLeft;
-            if (t >= 25 && t < 110) g.keys |= kKeyTentL;
-            if (t >= 70 && t < 100) g.keys |= kKeyUp | kKeyRight;
-            if (t >= 85 && t < 110) g.keys |= kKeyTentR;
-            Shot(0, kGpStep6L, t, 25, 120);
-            Shot(1, kGpStep6R, t, 85, 120);
-            break;
-        case 7: {
-            auto Dir = [](Vector2 from, Vector2 to, float& nx, float& ny) {
-                nx = to.x - from.x; ny = to.y - from.y;
-                const float l = std::sqrt(nx * nx + ny * ny);
-                nx /= l; ny /= l;
-                };
-            float n1x, n1y, n2x, n2y, n3x, n3y;
-            Dir({ sx0, gy }, kGpSwing1, n1x, n1y);
-            const Vector2 e1 = { kGpSwing1.x + n1x * 70.0f, kGpSwing1.y + n1y * 70.0f };
-            Dir(e1, kGpSwing2, n2x, n2y);
-            const Vector2 e2 = { kGpSwing2.x + n2x * 70.0f, kGpSwing2.y + n2y * 70.0f };
-            Dir(e2, kGpSwing3, n3x, n3y);
-            const Vector2 e3 = { kGpSwing3.x + n3x * 70.0f, kGpSwing3.y + n3y * 70.0f };
-            if (t >= 15 && t < 220) g.keys |= kKeyUp | kKeyRight;
-            if (t >= 25 && t < 75) g.keys |= kKeyTentL;
-            if (t >= 85 && t < 135) g.keys |= kKeyTentR;
-            if (t >= 145 && t < 200) g.keys |= kKeyTentL;
-            if (t < 30) { g.pos = { sx0, gy }; }
-            else if (t < 65) { const float p = (t - 30) / 35.0f; g.pos = { Lerpf(sx0, kGpSwing1.x, p), Lerpf(gy, kGpSwing1.y, p) }; }
-            else if (t < 90) { const float q = (t - 65) / 25.0f; g.pos = { kGpSwing1.x + n1x * 70.0f * q, kGpSwing1.y + n1y * 70.0f * q - 35.0f * std::sin(kPi * q) }; }
-            else if (t < 125) { const float p = (t - 90) / 35.0f; g.pos = { Lerpf(e1.x, kGpSwing2.x, p), Lerpf(e1.y, kGpSwing2.y, p) }; }
-            else if (t < 150) { const float q = (t - 125) / 25.0f; g.pos = { kGpSwing2.x + n2x * 70.0f * q, kGpSwing2.y + n2y * 70.0f * q - 35.0f * std::sin(kPi * q) }; }
-            else if (t < 185) { const float p = (t - 150) / 35.0f; g.pos = { Lerpf(e2.x, kGpSwing3.x, p), Lerpf(e2.y, kGpSwing3.y, p) }; }
-            else if (t < 215) { const float q = (t - 185) / 30.0f; g.pos = { kGpSwing3.x + n3x * 70.0f * q, kGpSwing3.y + n3y * 70.0f * q - 35.0f * std::sin(kPi * q) }; }
-            else g.pos = e3;
-            Shot(0, kGpSwing1, t, 25, 90);
-            Shot(1, kGpSwing2, t, 85, 150);
-            Shot(0, kGpSwing3, t, 145, 215);
+            else if (t >= 170) {
+                const float p = Clamp01((t - 190) / 60.0f);
+                g.pos = { Lerpf(nearR.x, sx0, p), Lerpf(nearR.y, gy, p) };
+                g.faceRight = false;
+            }
+            else g.pos = { sx0, gy };
+            Shot(0, s1, t, 20, 125);       // 先に出した左は途中で外れる
+            Shot(1, s3, t, 75, 175);
             break;
         }
-        case 8: {
-            const float dx = kGpStepRelease.x - sx0, dy = kGpStepRelease.y - gy;
-            const float dl = std::sqrt(dx * dx + dy * dy);
-            const Vector2 mid = { sx0 + dx * 0.45f, gy + dy * 0.45f };
-            const float lvx = dx / dl * 7.0f, lvy = dy / dl * 14.0f;
-            if (t >= 15 && t < 80) g.keys |= kKeyUp | kKeyRight;
-            if (t >= 30 && t < 80) g.keys |= kKeyTentR;
-            if (t >= 76 && t < 90) g.keys |= kKeyRelease;
-            if (t >= 45 && t < 80) {
-                const float p = Clamp01((t - 45) / 35.0f);
-                g.pos = { Lerpf(sx0, mid.x, p), Lerpf(gy, mid.y, p) };
+        case kStepPeel: {
+            // 立ったまま左右の杭を続けてつかみ、Bを巻き続ける。Aの縄が張って止まると、Aが抜ける
+            const Vector2 pullP = { sx0 + (kStakePeelA.x - sx0) * 0.12f, gy + (kStakePeelA.y - gy) * 0.12f };
+            if (t >= 10 && t < 30) g.keys |= kKeyUp | kKeyRight;
+            if (t >= 20 && t < 200) g.keys |= kKeyTentL;
+            if (t >= 40 && t < 200) g.keys |= kKeyUp | kKeyLeft;
+            if (t >= 50 && t < 200) g.keys |= kKeyTentR;
+            if (t >= 40 && t < 200) {
+                const float p = Clamp01((t - 40) / 40.0f);
+                g.pos = { Lerpf(sx0, pullP.x, p), Lerpf(gy, pullP.y, p) };
             }
-            else if (t >= 80) {
-                const float ft = static_cast<float>((t < 150 ? t : 150) - 80);
-                g.pos.x = mid.x + lvx * ft;
-                g.pos.y = mid.y + lvy * ft + 0.5f * kGravity * ft * ft;
-                if (g.pos.y > gy) g.pos.y = gy;
-                if (t >= 160) {
-                    const float landX = mid.x + lvx * 70.0f;
-                    g.pos.x = Lerpf(landX, sx0, Clamp01((t - 160) / 70.0f));
-                    g.faceRight = false;
-                    if (t < 230) g.keys |= kKeyLeft;
-                }
+            else if (t >= 200) {
+                const float p = Clamp01((t - 200) / 60.0f);
+                g.pos = { Lerpf(pullP.x, sx0, p), Lerpf(pullP.y, gy, p) };
+                g.faceRight = false;
             }
-            Shot(1, kGpStepRelease, t, 30, 90);
+            Shot(0, kStakePeelA, t, 20, 200);
+            Shot(1, kStakePeelB, t, 50, 200);
             break;
         }
-        case 9:
-            g.pos.x = sx0;
-            if (t >= 5 && t < 35) g.keys |= kKeyRight;
-            if (t >= 20 && t < 190) g.keys |= kKeyTentL;
-            if (t >= 80 && t < 190) g.keys |= kKeyLeft;
-            if (t >= 90 && t < 190) g.keys |= kKeyTentR;
-            if (t >= 110 && t < 160) {
-                const float p = Clamp01((t - 110) / 50.0f);
-                g.pos = { Lerpf(sx0, 400.0f, p), Lerpf(gy, 540.0f, p) };
-            }
-            else if (t >= 160) g.pos = { 400.0f, 540.0f };
-            Shot(0, kStakeStep7B, t, 20, 200);
-            Shot(1, kGpStep7Far, t, 90, 200);
-            break;
         default: break;
         }
     }
@@ -361,7 +290,10 @@ namespace {
     int texHitBody = -1, texHitRing = -1, texBullet = -1, texEnemy = -1, texPopHit = -1, texPopThrough = -1;
     int texPeelNow = -1, texPeelNeed = -1, texPeelSlash = -1, texPeelPx = -1;
     int texWakabaL = -1, texWakabaR = -1, texConfirmText = -1, texChoiceYes = -1, texChoiceNo = -1, texCursor = -1;
-    Texture boltTex = {}, boltMeterTex = {};   // ネジとゆるみゲージ
+    int texOkBurst = -1, texOkSpark = -1, texPeelNice = -1, texStampOn = -1, texStampOff = -1;   // 「OK!」演出・引きはがしの回数表示
+    int texPriNice = -1, texBadgeFirst = -1, texBadgeSecond = -1;   // 優先ルール練習の表示
+    int freeHintTex[3] = { -1, -1, -1 };
+    int peelFlowTex[3] = { -1, -1, -1 };
     int texGripMark = -1, texLR = -1, texBlock = -1, texStake = -1, texNumber = -1;
     int hitCapTex[3] = { -1, -1, -1 };
     int peelGuideTex[6] = { -1, -1, -1, -1, -1, -1 };
@@ -401,7 +333,20 @@ namespace {
         texFrame = Tex("stage/stage_frame.png");
         texArrow = Tex("stage/stage_arrow.png");
         texPad = Tex("stage/stage_pad.png");
-        texOk = Tex("ok_banner.png");
+        texOk = Tex("ok_banner.png");                 // 256x256(中心に帯)
+        texOkBurst = Tex("ok_burst.png");             // 256x256 放射状の光
+        texOkSpark = Tex("ok_spark.png");             // 64x64 きらめき
+        texPeelNice = Tex("peel_nice.png");           // 256x256 「お見事!」
+        texPriNice = Tex("pri_nice.png");             // 256x256 「後が勝ち!」
+        texBadgeFirst = Tex("ui/badge_first.png");    // 190x40 「先に出した触手」
+        texBadgeSecond = Tex("ui/badge_second.png");  // 190x40 「後に出した触手(優先)」
+        for (int i = 0; i < 3; ++i) {
+            char n[48];
+            std::snprintf(n, sizeof(n), "ui/free_hint_%d.png", i + 1); freeHintTex[i] = Tex(n);   // 460x40
+            std::snprintf(n, sizeof(n), "ui/peel_flow_%d.png", i + 1); peelFlowTex[i] = Tex(n);   // 250x44
+        }
+        texStampOn = Tex("peel_stamp_on.png");        // 64x64 引きはがし成功の印
+        texStampOff = Tex("peel_stamp_off.png");      // 64x64 まだの印
         texNext = Tex("prompt_next.png");
         texNextPad = Tex("prompt_next_pad.png");
         texTry = Tex("prompt_try.png");
@@ -441,8 +386,6 @@ namespace {
         // 本編側と共通の画像(プレイヤーの絵・触手・ゲートは AssetEditor のものを描画時に使う)
         const char* sample = "./resources/texture/player/video_sample/";
         auto Sample = [&](const char* name) { std::snprintf(path, sizeof(path), "%s%s", sample, name); return TextureLoad::Optional(path); };
-        boltTex = GetTexture(TextureType::Bolt);
-        boltMeterTex = GetTexture(TextureType::BoltMeter);
         texGripMark = Sample("grip_mark.png");
         texLR = Sample("ui_lr.png");
         texBlock = Sample("chip_block.png");
@@ -476,13 +419,12 @@ namespace {
     // ------------------------------------------------------------------
     // 状態
     // ------------------------------------------------------------------
-    ArmorTensionSystem tension;
     char curKeys[256] = {};
     char preKeys[256] = {};
     bool preNextHold = false;
-    bool preReleaseHold = false;
     bool isPadMode = false;
     bool preSkipHold = false;
+    int stakeRespawnT[kAnchorSlots] = { -1, -1, -1 };   // 取れた杭の復活までの残りフレーム(-1=待っていない)
     bool finished = false;             // チュートリアル終了(Story側が IsFinished() を見て次へ進む)
     int frameCount = 0;
     float padX = 0.0f, padY = 0.0f;    // 左スティック(上が-、画面基準)
@@ -496,12 +438,6 @@ namespace {
     // 配置(ワールド座標。Y上向き)
     Vector2 anchors[kAnchorSlots] = {};
     bool anchorOn[kAnchorSlots] = {};
-    Vector2 screwPos = {};
-    bool screwHas = false;             // このステップにネジがあるか
-    bool screwOn = false;              // いま取り付いているか
-    float screwBaseLoose = 0.0f;
-    int screwGone = 0;                 // 外れてから戻るまでの残りフレーム
-
     // 進行
     int step = 0, phase = kTalk, line = 0, timer = 0;
     int msgOpenT = 0, lineRevealT = 0, practiceT = 0, okT = -1;
@@ -509,16 +445,20 @@ namespace {
     bool goalDone = false;
 
     // 達成イベント
-    bool evMoved, evJumped, evCaught, evPull, evLetGo, evReelLaunch, evLoose, evTwo, evPeel, evRelease;
+    bool evMoved, evJumped, evReeled, evReelLaunch;
     int moveFrames = 0;
-    int swingCount = 0, swingLastHand = -1, swingLastIdx = -1;
+    int reelFrames = 0;                // 巻き取っているフレーム数
+    float reelDist = 0.0f;             // いまの巻き取りで進んだ距離(目安)
+    int peelCount = 0;                 // 引きはがしの成功回数
+    int peelWait = 0;                  // 成功してから次のラウンドまでの待ち
+    int peelPopT = -1;                 // 「お見事!」の経過フレーム(-1=出していない)
+    int heldIdx[2] = { -1, -1 };       // 各手が掴んでいる杭(-1=なし)
+    int priorityCount = 0;             // 「後に出した触手が勝つ」を見た回数
+    int priPopT = -1;                  // 「後が勝ち!」の経過フレーム(-1=出していない)
+    int grabOrder[2] = { 0, 0 };       // 掴んだ順(大きいほど後)
+    int grabCounter = 0;
     int prevGrip[2] = { -1, -1 };
     bool wasReeling[2] = { false, false };
-    bool prevAnyGrip = false;
-    int holdHand = -1;                 // 練習用ネジを掴んでいる手(引き剥がし案内用)
-    bool holdScrew = false, holdFar = false;
-    float lastGapNow = -1.0f;
-
     const Vector2 kHidden = { 100000.0f, 100000.0f };
 
     Vector2 ToScr(Vector2 w) { return { w.x, 720.0f - w.y }; }
@@ -598,8 +538,8 @@ namespace {
         }
         return n * 7 * scale;
     }
-    // 引き剥がしの距離表示(now<0なら「必要」だけ)
-    void DrawPeelGauge(int cx, int cy, int now, int need, bool isOk) {
+    // 引き剥がしの距離表示(now<0なら「必要」だけ)。いまは使っていない
+    [[maybe_unused]] void DrawPeelGauge(int cx, int cy, int now, int need, bool isOk) {
         const int sc = 2, labelH = 36, nowW = 64, needW = 104, slashW = 24, pxW = 36;
         const bool withNow = now >= 0;
         int total = needW + NumberWidth(need, sc) + 2 + pxW;
@@ -749,85 +689,78 @@ namespace {
     void SetupStep(int s) {
         step = s; phase = kTalk; line = 0; timer = 0; goalDone = false;
         msgOpenT = 0; lineRevealT = 0; practiceT = 0; okT = -1;
-        evMoved = evJumped = evCaught = evPull = evLetGo = evReelLaunch = evLoose = evTwo = evPeel = evRelease = false;
-        moveFrames = 0;
-        swingCount = 0; swingLastHand = -1; swingLastIdx = -1;
-        for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasReeling[h] = false; }
-        prevAnyGrip = false;
-        holdHand = -1; holdScrew = holdFar = false; lastGapNow = -1.0f;
+        evMoved = evJumped = evReeled = evReelLaunch = false;
+        moveFrames = 0; reelFrames = 0; reelDist = 0.0f;
+        priorityCount = 0; priPopT = -1; grabOrder[0] = grabOrder[1] = 0; grabCounter = 0;
+        peelCount = 0; peelWait = 0; peelPopT = -1;
+        for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasReeling[h] = false; heldIdx[h] = -1; }
+        for (int i = 0; i < kAnchorSlots; ++i) stakeRespawnT[i] = -1;
 
         const StepDef& d = kSteps[s];
-        ExactPlayerBattle::SetStartX(d.startX);        // 開始位置(要パッチ。下記)
+        ExactPlayerBattle::SetStartX(d.startX);        // 開始位置
         ExactPlayerBattle::Reset();
-        tension.Reset();
 
         for (int i = 0; i < kAnchorSlots; ++i) anchorOn[i] = false;
-        screwHas = false; screwOn = false; screwGone = 0;
-        int n = 0;
-        for (int i = 0; i < d.count; ++i) {
-            const Gp& g = d.gp[i];
-            const Vector2 p = { g.x, 720.0f - g.y };   // 画面座標 → ワールド座標
-            if (g.screw) {
-                screwPos = p; screwHas = true; screwOn = true; screwBaseLoose = g.loose;
-                tension.SetLoosen(kScrewPart, g.loose);
-            }
-            else if (n < kAnchorSlots) {
-                anchors[n] = p; anchorOn[n] = true; ++n;
-            }
+        for (int i = 0; i < d.count && i < kAnchorSlots; ++i) {
+            anchors[i] = { d.gp[i].x, 720.0f - d.gp[i].y };   // 画面座標 → ワールド座標
+            anchorOn[i] = true;
         }
     }
 
-    // 触手を出して違う杭を掴むたびに数える(同じ手が続く・同じ杭は数え直し)
-    void OnGrab(int hand, int idx) {
-        if (swingLastHand < 0) swingCount = 1;
-        else if (hand != swingLastHand && idx != swingLastIdx) ++swingCount;
-        else swingCount = 1;
-        swingLastHand = hand;
-        swingLastIdx = idx;
+    // 引きはがしの練習: 1回成功したら最初の位置・杭の状態に戻して、もう一度
+    void ResetPeelRound() {
+        ExactPlayerBattle::SetStartX(kSteps[kStepPeel].startX);
+        ExactPlayerBattle::Reset();                    // プレイヤー・触手・杭の耐久/外れ状態を最初に戻す
+        for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasReeling[h] = false; heldIdx[h] = -1; }
+        for (int i = 0; i < kAnchorSlots; ++i) stakeRespawnT[i] = -1;
     }
 
-    const char* GripLessonText(int lesson) {
-        if (lesson == 3) return "Release the arm button to detach from a GP.";
-        if (lesson == 4) return "Hold to reel in. Release while reeling to launch.";
-        return nullptr;
-    }
-
-    // スナップショットから達成状況を調べる
-    void EvaluateEvents(const ExactPlayerBattle::Snapshot& snap, bool releaseHeld) {
+    // スナップショットから達成状況を調べる(tentHold: 各触手のボタンを押しているか)
+    void EvaluateEvents(const ExactPlayerBattle::Snapshot& snap, const bool* tentHold) {
         bool grip[2];
+        bool anyPulling = false;
+        for (int h = 0; h < 2; ++h) grip[h] = snap.handGripIndex[h] >= 0;
 
-        holdHand = -1; holdScrew = holdFar = false;
+        // 後に出した触手が勝つ: 前のフレームは両方掴んでいたのに、先に掛けた方だけが外れた(ボタンは押したまま)
+        if (prevGrip[0] >= 0 && prevGrip[1] >= 0) {
+            const int older = grabOrder[0] < grabOrder[1] ? 0 : 1, newer = 1 - older;
+            if (!grip[older] && grip[newer] && tentHold[older] && phase == kPractice) {
+                ++priorityCount;
+                priPopT = 0;
+            }
+        }
+
         for (int h = 0; h < 2; ++h) {
             const int idx = snap.handGripIndex[h];
-            grip[h] = idx >= 0;
-            if (snap.handPulling[h]) evPull = true;
+            heldIdx[h] = idx;
+            if (snap.handPulling[h]) anyPulling = true;
+            if (grip[h] && idx != prevGrip[h]) { grabOrder[h] = ++grabCounter; reelDist = 0.0f; }   // 新しく掴んだ
             if (snap.releasedGrip[h] >= 0) {
-                evLetGo = true;
-                if (wasReeling[h]) evReelLaunch = true;
+                // 巻き取りの途中で離して、十分な距離を巻き取っていた → 飛び出し成功
+                if (wasReeling[h] && reelDist >= kLaunchGoalDist) evReelLaunch = true;
+                reelDist = 0.0f;
             }
-            if (grip[h] && idx != prevGrip[h]) OnGrab(h, idx);                                  // 新しく掴んだ
-            if (idx == kAnchorSlots + kScrewPart) { holdScrew = true; holdHand = h; }
-            if (idx == 0) holdFar = true;
             wasReeling[h] = snap.handPulling[h];
             prevGrip[h] = idx;
         }
-        if (grip[0] || grip[1]) evCaught = true;
-        if (grip[0] && grip[1]) evTwo = true;
-
-        // 掴んでいたのに、解除ボタンを押して外れた
-        const bool anyGrip = grip[0] || grip[1];
-        if (prevAnyGrip && !anyGrip && (releaseHeld || preReleaseHold)) evRelease = true;
-        prevAnyGrip = anyGrip;
+        if (anyPulling) {
+            ++reelFrames;
+            reelDist += std::sqrt(snap.velocity.x * snap.velocity.x + snap.velocity.y * snap.velocity.y);
+        }
+        else if (!(grip[0] || grip[1])) {
+            reelFrames = 0;
+        }
+        if (reelFrames >= kReelGoalFrames) evReeled = true;
 
         if (std::fabs(snap.velocity.x) > 1.0f) ++moveFrames;
         if (moveFrames >= 40) evMoved = true;
         if (snap.velocity.y > 10.0f) evJumped = true;                         // ワールドは上が+
-        if (step == kStepLoose && screwOn && tension.Loosen(kScrewPart) >= 0.5f) evLoose = true;
 
         // 解説中の操作は数えない
         if (phase != kPractice) {
-            evMoved = evJumped = evCaught = evPull = evLetGo = evReelLaunch = evLoose = evTwo = evPeel = evRelease = false;
-            moveFrames = 0; swingCount = 0; swingLastHand = -1; swingLastIdx = -1;
+            evMoved = evJumped = evReeled = evReelLaunch = false;
+            moveFrames = 0; reelFrames = 0; reelDist = 0.0f;
+            priorityCount = 0;
         }
     }
 
@@ -854,6 +787,7 @@ namespace {
     void Finish() {
         if (finished) return;
         finished = true;
+        SetCameraZoomOverride(0.0f);                   // 固定を解除(本編へ持ち越さない)
         ExactPlayerBattle::SetStartX(420.0f);          // 本編の開始位置へ戻す
         ExactPlayerBattle::SetBattleLook(true);        // 本編は戦闘の見た目へ(Reset後に0からフェードで切り替わる)
         ExactPlayerBattle::SetPlayerTint(0xFFFFFFFF);
@@ -1016,11 +950,22 @@ namespace {
         const int dt = timer % kHitDemoLen;
         const float dpx = kDemoPlayerX, dpy = kDemoPlayerY;
         const Vector2 base = { dpx, dpy }, gpPos = { dpx, kDemoGpY };
-        const bool demoOut = dt >= 170 && dt < 430;
-        const bool bodyActive = dt < 170 || dt >= 430;
+        const bool demoOut = dt >= 170 && dt < 420;
+        const bool bodyActive = dt < 170 || dt >= 420;
         float ext = 0.0f;
-        if (dt >= 170 && dt < 410) ext = Clamp01((dt - 170) / 20.0f);
-        else if (dt >= 410 && dt < 430) ext = 1.0f - (dt - 410) / 20.0f;
+        if (dt >= 170 && dt < 410) ext = Clamp01((dt - 170) / 10.0f);     // 触手はすばやく伸びる
+        else if (dt >= 410 && dt < 420) ext = 1.0f - (dt - 410) / 10.0f;
+
+        // 本編の被弾円の中心: 足元から絵の高さの半分だけ上(ExactPlayerBattle::BodyDamageCenter と同じ)
+        float bodyCy = dpy;
+        {
+            const int idleTex = AssetEditor::Handle(AssetEditor::PlayerIdle);
+            if (idleTex >= 0) {
+                const AssetEditor::Slot slot = AssetEditor::PlayerSlotForHandle(idleTex);
+                const AssetEditor::FrameSource fs = AssetEditor::GetFrame(slot, 0);
+                bodyCy = dpy + kPlayerHalfH - fs.h * AssetEditor::Scale(slot) * 0.5f;
+            }
+        }
 
         Vector2 dPath[kTentacleSeg + 1], fPath[kTentacleSeg + 1];
         float dLen = 0.0f, fLen = 0.0f;
@@ -1046,8 +991,11 @@ namespace {
             }
         }
         const int fireA = 30, fireB = 230, fireC = 330;
-        const float bodyHitX = dpx + kPlayerHalfW + kBulletRadius;
-        const float tipHitX = fullTip.x + kTipHitRadius + kBulletRadius;
+        const float damageRadius = PortalPlayer::DamageRadius();
+        const float bodyContactR = damageRadius + kBulletRadius;          // 弾が本体の円に触れる位置(円どうしの当たり)
+        const float bodyDy = lowBulletY - bodyCy;
+        const float bodyHitX = dpx + std::sqrt(bodyContactR * bodyContactR > bodyDy * bodyDy ? bodyContactR * bodyContactR - bodyDy * bodyDy : 0.0f);
+        const float tipHitX = fullTip.x + damageRadius + kBulletRadius;
         const int hitA = fireA + static_cast<int>((muzzleX - bodyHitX) / kDemoBulletSpeed);
         const int passB = fireB + static_cast<int>((muzzleX - dpx) / kDemoBulletSpeed);
         const int hitC = fireC + static_cast<int>((muzzleX - tipHitX) / kDemoBulletSpeed);
@@ -1071,21 +1019,26 @@ namespace {
         }
         float shake = 0.0f;
         if (dt >= hitA && dt < hitA + 10) shake = dt % 2 == 0 ? 3.0f : -3.0f;
-        DrawBodyAnim(dpx + shake, dpy, true, AssetEditor::Handle(AssetEditor::PlayerIdle), 0, bodyActive ? 0xFFFFFFFF : 0xFFFFFF70);
-        if (bodyActive) {                              // 本体の判定
-            DrawSpr(texHitBody, dpx + shake, dpy, 64, 128, 1.0f, 1.0f, 0xFFFFFFFF);
-            if (dt >= hitA && dt < hitA + 6) {
-                Novice::SetBlendMode(kBlendModeAdd);
-                DrawSpr(texHitBody, dpx + shake, dpy, 64, 128, 1.0f, 1.0f, 0xFFFFFFFF);
-                Novice::SetBlendMode(kBlendModeNormal);
-            }
+        ExactPlayerBattle::DrawBattlePlayerAt({ dpx + shake, dpy }, true,
+            AssetEditor::Handle(AssetEditor::PlayerIdle), 0);
+        ExactPlayerBattle::SetDrawHidden(false);
+        if (bodyActive) {
+            ExactPlayerBattle::DrawPlayerHitbox({ dpx + shake, 720.0f - bodyCy }, damageRadius, 0xFF0000FF);
         }
-        if (demoOut) {                                 // 触手先端の判定
-            DrawSpr(texHitRing, tipNow.x, tipNow.y, 48, 48, 1.0f, 1.0f, 0xFFFFFFFF);
+        if (demoOut) {
+            ExactPlayerBattle::DrawPlayerHitbox({ tipNow.x, 720.0f - tipNow.y }, damageRadius, 0xFF0000FF, true);
+        }
+        auto DrawHitboxGlow = [&](Vector2 center) {
             Novice::SetBlendMode(kBlendModeAdd);
-            DrawSpr(texHitRing, tipNow.x, tipNow.y, 48, 48, 1.0f, 1.0f, 0xFFFFFF5A);
+            for (int i = 3; i >= 1; --i) {
+                PortalDraw::Circle(center, damageRadius + i * 2.0f, 0xFF282830u);
+            }
+            PortalDraw::Circle(center, damageRadius, 0xFF3030FFu);
             Novice::SetBlendMode(kBlendModeNormal);
-        }
+        };
+        if (bodyActive) DrawHitboxGlow({ dpx + shake, 720.0f - bodyCy });
+        if (demoOut) DrawHitboxGlow({ tipNow.x, 720.0f - tipNow.y });
+        ExactPlayerBattle::SetDrawHidden(true);
         const float bulletY[3] = { lowBulletY, lowBulletY, upBulletY };
         for (int bi = 0; bi < 3; ++bi) {               // 弾 A:本体 B:すり抜け C:先端
             const float bx = muzzleX - kDemoBulletSpeed * (dt - fireT[bi]);
@@ -1126,36 +1079,45 @@ namespace {
     // ステップ9: 引き剥がしの距離表示と案内
     // ------------------------------------------------------------------
     void DrawPeelHelp() {
-        if (!screwOn) return;
-        const Vector2 sp = ToScr(screwPos);
-        const float loose = tension.Loosen(kScrewPart);
-        const int need = static_cast<int>(tension.RequiredTension(kScrewPart));
-        DrawPeelGauge(RoundPx(sp.x), RoundPx(sp.y) + kTileSize / 2 + 24, -1, need, true);
-        Vector2 farPos = {}; bool hasFar = false;
-        if (anchorOn[0]) { farPos = ToScr(anchors[0]); hasFar = true; }
+        if (!anchorOn[0] || !anchorOn[1]) return;
+        const Vector2 pa = ToScr(anchors[0]), pb = ToScr(anchors[1]);
+        const bool holdA = heldIdx[0] == 0 || heldIdx[1] == 0;
+        const bool holdB = heldIdx[0] == 1 || heldIdx[1] == 1;
 
-        if (holdScrew && holdFar && hasFar) {          // 両方掴んでいる: 線と距離
-            const float dx = sp.x - farPos.x, dy = sp.y - farPos.y;
+        if (holdA && holdB) {                          // 両方掴んでいる: 線と距離
+            const float dx = pa.x - pb.x, dy = pa.y - pb.y;
             const float ld = std::sqrt(dx * dx + dy * dy);
-            const bool ok = ld >= need;
-            GameViewport::DrawLine(RoundPx(sp.x), RoundPx(sp.y), RoundPx(farPos.x), RoundPx(farPos.y), ok ? 0x60FF60FF : 0xFF6060FF);
-            DrawPeelGauge(RoundPx((sp.x + farPos.x) * 0.5f), RoundPx((sp.y + farPos.y) * 0.5f) - 28, static_cast<int>(ld), need, ok);
+            const bool ok = ld >= kPeelNeedPx;
+            GameViewport::DrawLine(RoundPx(pa.x), RoundPx(pa.y), RoundPx(pb.x), RoundPx(pb.y), ok ? 0x60FF60FF : 0xFF6060FF);
+            // 距離(px)の数値表示は出さない。線の色(赤→緑)だけで知らせる
         }
-        (void)loose;
-        if (phase != kPractice || !hasFar) return;
+        if (phase != kPractice || peelWait > 0) return;
 
-        // 今やることを順番に光らせる(1:杭をつかむ → 2:遠いGPを巻く → 3:巻き続ける)
+        // 手順の表示(①杭をつかむ → ②遠い杭を別の触手で → ③巻き続ける)。いまの手順だけ明るくする
+        {
+            const int cur = (!holdA && !holdB) ? 0 : ((holdA && holdB) ? 2 : 1);
+            for (int i = 0; i < 3; ++i) {
+                const float x = 840.0f + (i - 1) * 270.0f;
+                const bool now = i == cur;
+                const float sc = now ? 1.08f + 0.04f * std::sin(frameCount * 0.2f) : 1.0f;
+                DrawSpr(peelFlowTex[i], x, 250.0f, 250, 44, sc, sc, now ? 0xFFFFFFFFu : 0x909090FFu);
+            }
+        }
+
+        // 今やることを順番に光らせる(1:杭をつかむ → 2:遠い杭を別の触手で → 3:巻き続ける)
         const float wave = 0.5f + 0.5f * std::sin(frameCount * 0.15f);
         int gx = 0, gy = 0, guideTexIdx = 0;
         unsigned int gcol = 0xFFE040FF;
-        if (!holdScrew) { gx = RoundPx(sp.x); gy = RoundPx(sp.y); guideTexIdx = 0; }
-        else if (!holdFar) {
-            gx = RoundPx(farPos.x); gy = RoundPx(farPos.y); gcol = 0x60FF60FF;
+        if (!holdA && !holdB) { gx = RoundPx(pa.x); gy = RoundPx(pa.y); guideTexIdx = 0; }
+        else if (!(holdA && holdB)) {
+            const Vector2 target = holdA ? pb : pa;                           // まだ掴んでいない方の杭
+            const int holdHand = (heldIdx[0] >= 0) ? 0 : 1;
             const int other = 1 - holdHand;                                   // 杭を掴んでいない方の手
+            gx = RoundPx(target.x); gy = RoundPx(target.y); gcol = 0x60FF60FF;
             guideTexIdx = isPadMode ? 1 + other : 3 + other;                  // 1:L 2:R 3:Q 4:E
         }
-        else { gx = RoundPx((sp.x + farPos.x) * 0.5f); gy = RoundPx(sp.y) - 70; gcol = 0x60FF60FF; guideTexIdx = 5; }
-        if (!holdScrew || !holdFar) {
+        else { gx = RoundPx((pa.x + pb.x) * 0.5f); gy = RoundPx((pa.y + pb.y) * 0.5f) - 70; gcol = 0x60FF60FF; guideTexIdx = 5; }
+        if (!(holdA && holdB)) {
             const int r = 44 + static_cast<int>(8.0f * wave);
             GameViewport::DrawEllipse(gx, gy, r, r, 0.0f, gcol, kFillModeWireFrame);
             GameViewport::DrawEllipse(gx, gy, r - 4, r - 4, 0.0f, gcol, kFillModeWireFrame);
@@ -1165,6 +1127,80 @@ namespace {
         if (gcx < 250) gcx = 250;
         if (gcx > 1280 - 250) gcx = 1280 - 250;
         DrawSpr(peelGuideTex[guideTexIdx], float(gcx), float(gy + 10), 460, 40, 1.0f, 1.0f, 0xFFFFFFFF);
+    }
+
+    // 成功回数の印(1つずつ弾んで埋まる)
+    void DrawStamps(int count, int total, int popT) {
+        const float spacing = 62.0f;
+        for (int i = 0; i < total; ++i) {
+            const float x = 760.0f + (i - (total - 1) * 0.5f) * spacing, y = 194.0f;
+            const bool on = i < count;
+            float s = 0.9f;
+            if (on && i == count - 1 && popT >= 0) s = 0.9f * (0.4f + 0.6f * EaseOutElastic(Clamp01(popT / 22.0f)));
+            DrawSpr(on ? texStampOn : texStampOff, x, y, 64, 64, s, s, 0xFFFFFFFF);
+        }
+    }
+
+    // 自由練習: 掴んだ順の表示(先/後)と、次にやることの案内
+    void DrawFreeHelp() {
+        int held = 0;
+        for (int h = 0; h < 2; ++h) if (heldIdx[h] >= 0 && heldIdx[h] < kAnchorSlots) ++held;
+        if (held == 2) {
+            const int newer = grabOrder[0] > grabOrder[1] ? 0 : 1, older = 1 - newer;
+            const Vector2 po = ToScr(anchors[heldIdx[older]]), pn = ToScr(anchors[heldIdx[newer]]);
+            DrawSpr(texBadgeFirst, po.x, po.y - 62.0f, 190, 40, 1.0f, 1.0f, 0xFFFFFFFF);
+            const float bob = 3.0f * std::sin(frameCount * 0.2f);
+            DrawSpr(texBadgeSecond, pn.x, pn.y - 62.0f + bob, 190, 40, 1.15f, 1.15f, 0xFFFFFFFF);
+        }
+        else if (held == 1) {
+            const int h = heldIdx[0] >= 0 ? 0 : 1;
+            const Vector2 p = ToScr(anchors[heldIdx[h]]);
+            DrawSpr(texBadgeFirst, p.x, p.y - 62.0f, 190, 40, 1.0f, 1.0f, 0xFFFFFFFF);
+        }
+        if (phase != kPractice || goalDone) return;
+        DrawSpr(freeHintTex[held > 2 ? 2 : held], 840.0f, 250.0f, 460, 40, 1.0f, 1.0f, 0xFFFFFFFF);
+    }
+
+    // 「後が勝ち!」(弾んで現れて縮んで消える。最後の1回は大きな「OK!」が出る)
+    void DrawPriNice() {
+        if (priPopT < 0 || priorityCount >= kPriorityNeed) return;
+        const float cx = 640.0f, cy = 360.0f;
+        float s = EaseOutElastic(Clamp01(priPopT / 18.0f));
+        const int outStart = kPeelPopLen - 10;
+        if (priPopT >= outStart) { const float u = Clamp01(float(priPopT - outStart) / 10.0f); s *= 1.0f - u * u; }
+        const float ang = std::sin(priPopT * 0.35f) * 0.08f * (1.0f - Clamp01(priPopT / 30.0f));
+        DrawRotSprite(texPriNice, cx, cy, 300.0f * s, ang, 0, 0, 256, 256, 0xFFFFFFFF);
+    }
+
+    // 引きはがし1回ごとの「お見事!」(フェードではなく、弾んで現れて縮んで消える)
+    void DrawPeelNice() {
+        if (peelPopT < 0 || peelCount >= kPeelRounds) return;       // 最後の1回は大きな「OK!」が出る
+        const float cx = 640.0f, cy = 360.0f;
+        float s = EaseOutElastic(Clamp01(peelPopT / 18.0f));
+        const int outStart = kPeelPopLen - 10;
+        if (peelPopT >= outStart) { const float u = Clamp01(float(peelPopT - outStart) / 10.0f); s *= 1.0f - u * u; }
+        const float ang = std::sin(peelPopT * 0.35f) * 0.08f * (1.0f - Clamp01(peelPopT / 30.0f));
+        DrawRotSprite(texPeelNice, cx, cy, 300.0f * s, ang, 0, 0, 256, 256, 0xFFFFFFFF);
+        for (int i = 0; i < 8; ++i) {                              // きらめき(小さくなって消える)
+            const int life = 24 + (i % 3) * 6;
+            if (peelPopT >= life) continue;
+            const float a = i * 2.0f * kPi / 8.0f + 0.3f;
+            const float dist = (6.0f + (i % 2) * 3.0f) * peelPopT;
+            const float sz = 30.0f * (1.0f - float(peelPopT) / life) + 4.0f;
+            DrawRotSprite(texOkSpark, cx + std::cos(a) * dist, cy + std::sin(a) * dist * 0.8f, sz, peelPopT * 0.2f + i, 0, 0, 64, 64, 0xFFFFFFFF);
+        }
+    }
+
+    // 目標達成の「OK!」: 控えめに。小さく弾んで現れ、少し待って縮んで消える(光・輪・きらめきは出さない)
+    void DrawOkEffect(int t) {
+        if (t < 0 || texOk < 0) return;
+        const float cx = 640.0f, cy = 262.0f;
+        const int outStart = kAutoNextFrames - kOkOutFrames;
+        float out = 1.0f;
+        if (t >= outStart) { const float u = Clamp01(float(t - outStart) / kOkOutFrames); out = 1.0f - u * u; }
+        if (out <= 0.001f) return;
+        const float pop = EaseOutBack(Clamp01(t / 12.0f));
+        DrawRotSprite(texOk, cx, cy, 240.0f * pop * out, 0.0f, 0, 0, 256, 256, 0xFFFFFFFF);
     }
 
     // ------------------------------------------------------------------
@@ -1316,10 +1352,20 @@ namespace {
 } // namespace
 
 // ============================================================================
+// チュートリアル中のカメラは常に固定(等倍・中心)にする。
+// 本編が残した追従先(CameraBackgroundTuning::targetX/Y)や倍率の演出を持ち込まない。
+static void LockTutorialCamera() {
+    SetCameraZoomOverride(1.0f);                  // 等倍 → カメラ中心は画面中央で固定される
+    CameraBackgroundTuning::targetX = 640.0f;     // 本編のプレイヤー位置などの持ち越しを消す
+    CameraBackgroundTuning::targetY = 360.0f;
+}
+
 namespace Tutorial {
 
     void Init() {
         LoadAssets();
+        AssetEditor::FixSettingsLocation();
+        PlayerTuning::Load((AssetEditor::resourceRoot + "\\player_tuning_settings.txt").c_str());
 
         // 直前のシーンの状態を持ち越さない
         InitCamera();
@@ -1327,6 +1373,8 @@ namespace Tutorial {
         CameraBackgroundTuning::SelectStage(1);
         SetBossMashCamera(false, 640.0f, 360.0f);
         SetLargeArenaCamera(false);
+        SetLargeArenaCameraFree(false);
+        LockTutorialCamera();
         UpdateCamera();
 
         ExactPlayerBattle::SetLargeArena(false);
@@ -1339,7 +1387,6 @@ namespace Tutorial {
         std::memset(preKeys, 0, sizeof(preKeys));
         preNextHold = true;                // タイトルで押していたボタンを「次へ」と誤認しない
         preSkipHold = true;                // 同じく「スキップ」も誤認しない
-        preReleaseHold = false;
         isPadMode = false;
         finished = false;
         frameCount = 0;
@@ -1365,56 +1412,52 @@ namespace Tutorial {
         Vector2 points[kTotal];
         for (int i = 0; i < kTotal; ++i) points[i] = kHidden;
         for (int i = 0; i < kAnchorSlots; ++i) if (anchorOn[i]) points[i] = anchors[i];
-        if (screwOn) points[kAnchorSlots + kScrewPart] = screwPos;
         ExactPlayerBattle::SetMovingAnchorCount(0);
         ExactPlayerBattle::SetBossAnchorStart(kAnchorSlots);
         ExactPlayerBattle::Update(points, kTotal);
         const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
+        LockTutorialCamera();
         UpdateCamera();
+        for (int h = 0; h < 2; ++h) {                  // 取れた杭は3秒後に復活させる(練習を続けられるように)
+            const int pi = snap.peeledBackground[h];
+            if (pi >= 0 && pi < kAnchorSlots) stakeRespawnT[pi] = kStakeRespawnWait;
+        }
+        for (int i = 0; i < kAnchorSlots; ++i)
+            if (stakeRespawnT[i] >= 0 && --stakeRespawnT[i] < 0) ExactPlayerBattle::RequestResetStake(i);
         ExactPlayerBattle::SetDrawHidden(step == kStepHit || phase == kEnd);   // デモ・終了メッセージ中は本体を出さない
 
-        // ---- ネジ(緩み・引き剥がしは本編のArmorTensionSystem) ----
-        if (screwOn) {
-            bool peeledScrew = false;
-            if (step == kStepPeel) {
-                // 最後の練習は、背景GPを巻いてボス側のロープに張力をかける。
-                peeledScrew = tension.Update(snap, kAnchorSlots, PeelEditor::kTargetCount, points, kTotal) == kScrewPart;
+        // ---- 引きはがしの練習: 成功したら数え、少し待ってから最初の状態に戻して繰り返す ----
+        if (step == kStepPeel && phase == kPractice && !goalDone) {
+            if (peelWait == 0) {
+                // 数えるのは「離れた2本の杭の間で縄が張って抜けた」時だけ。杭の耐久が尽きて触手を離した時(releasedGrip が立つ)は数えない
+                const bool peeledByTug = (snap.peeledBackground[0] >= 0 && snap.releasedGrip[0] < 0) ||
+                    (snap.peeledBackground[1] >= 0 && snap.releasedGrip[1] < 0);
+                if (peeledByTug) {
+                    ++peelCount;
+                    peelPopT = 0;
+                    peelWait = kPeelRoundWait;
+                }
             }
-            else {
-                int peeled[2]{};
-                const int count = tension.UpdateWhileHeld(snap, kAnchorSlots, points, kTotal, peeled);
-                for (int i = 0; i < count; ++i) peeledScrew |= peeled[i] == kScrewPart;
-            }
-            if (peeledScrew) {
-                screwOn = false;
-                screwGone = kScrewRespawnFrames;
-                if (step == kStepPeel && phase == kPractice) evPeel = true;
+            else if (--peelWait == 0 && peelCount < kPeelRounds) {
+                ResetPeelRound();
             }
         }
-        else if (screwHas && screwGone > 0 && --screwGone == 0) {
-            screwOn = true;                              // 練習を続けられるよう戻す
-            tension.OnPartPeeled(kScrewPart);
-            tension.SetLoosen(kScrewPart, screwBaseLoose);
-        }
+        if (peelPopT >= 0 && ++peelPopT > kPeelPopLen) peelPopT = -1;
 
         // ---- 目標の判定 ----
-        const bool releaseHold = curKeys[DIK_LSHIFT] || curKeys[DIK_RSHIFT] ||
-            Novice::IsPressButton(0, kPadButton10);     // ExactPlayerBattle の解除ボタンに合わせる
-        EvaluateEvents(snap, releaseHold);
-        preReleaseHold = releaseHold;
+        const bool tentHold[2] = {
+            curKeys[DIK_Q] || curKeys[DIK_J] || Novice::IsPressButton(0, kPadButton8) || Novice::IsPressButton(0, kPadButton14),
+            curKeys[DIK_E] || curKeys[DIK_K] || Novice::IsPressButton(0, kPadButton9) || Novice::IsPressButton(0, kPadButton15) };
+        EvaluateEvents(snap, tentHold);
+        if (priPopT >= 0 && ++priPopT > kPeelPopLen) priPopT = -1;
 
         switch (step) {
         case 0: goalDone = evMoved && evJumped; break;
-        case 1: goalDone = evCaught; break;
-        case 2: goalDone = evPull; break;
-        case 3: goalDone = evLetGo; break;
-        case 4: goalDone = evReelLaunch; break;
-        case kStepLoose: goalDone = evLoose; break;
-        case 6: goalDone = evTwo; break;
-        case kStepSwing: goalDone = swingCount >= kSwingNeed; break;
-        case kStepRelease: goalDone = evRelease; break;
-        case kStepPeel: goalDone = evPeel; break;
-        default: goalDone = timer >= kHitDemoLen; break;       // 当たり判定デモは1周見たら
+        case kStepReel: goalDone = evReeled; break;
+        case kStepLaunch: goalDone = evReelLaunch; break;
+        case kStepFree: goalDone = priorityCount >= kPriorityNeed; break;
+        case kStepPeel: goalDone = peelCount >= kPeelRounds; break;
+        default: goalDone = false; break;                      // 当たり判定デモは「次へ」を押すまで進まない(達成なし・自動で進まない)
         }
         if (goalDone && okT < 0 && phase == kPractice) okT = 0;
 
@@ -1487,21 +1530,8 @@ namespace Tutorial {
         GameViewport::DrawSprite(0, 656, texFloor, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
         DrawEffectAsBG();
 
-        // ---- 練習用ネジ(背景の杭は ExactPlayerBattle::Draw が描く) ----
-        if (screwOn) {
-            const float loose = tension.Loosen(kScrewPart);
-            PortalDraw::Circle(screwPos, 38.0f, 0xFFFFFF60);               // 壁の柄に埋もれない白いもや
-            DrawTextureAsObj(boltTex, screwPos, { 32.0f, 32.0f }, 0.0f, false);              // ネジ
-            DrawGaugeYAsObj(boltMeterTex, screwPos, { 32.0f, 32.0f }, loose);                 // ゆるみゲージ
-            PortalDraw::Box({ screwPos.x, screwPos.y + 32.0f }, 42.0f, 5.0f, 0x303040FF);
-            if (loose > 0.0f) PortalDraw::Box({ screwPos.x - 21.0f + 21.0f * loose, screwPos.y + 32.0f }, 42.0f * loose, 5.0f, 0xFFCB65FF);
-        }
-        else if (screwHas && screwGone > 0) {                              // 外れた跡: 点線の輪(戻る直前は点滅)
-            const Vector2 sp = ToScr(screwPos);
-            const unsigned int a = (screwGone <= 60 && (frameCount / 6) % 2 == 0) ? 255u : 150u;
-            DrawDashRing(sp.x, sp.y, 30.0f, frameCount * 0.03f, 0xFFFFFF00u | a);
-        }
         if (step == kStepPeel && phase != kEnd) DrawPeelHelp();
+        if (step == kStepFree && phase != kEnd) DrawFreeHelp();
 
         if (phase == kPractice && step < kStepHit) DrawGhost();            // お手本の残像
         if (phase != kEnd && step == kStepHit) DrawHitDemo();              // 当たり判定デモ
@@ -1516,20 +1546,17 @@ namespace Tutorial {
         // 操作ボード
         if (phase == kPractice && step < kStepHit) { if (isPadMode) DrawBoardPad(); else DrawBoardKeyboard(); }
 
-        const char* gripLesson = GripLessonText(step);
         // ステップ見出し
-        if (phase == kTalk && gripLesson) {
-            GameViewport::ScreenPrintf(520, 650, "%s", step == 3 ? "Release a GP" : "Reel and launch");
-        }
-        else if (phase == kTalk && step < kStepNum) {
+        if (phase == kTalk && step < kStepNum) {
             float pop = EaseOutElastic(Clamp01(timer / 24.0f));
             if (timer >= 170) pop *= Clamp01(1.0f - (timer - 170) / 14.0f);
             DrawSpr(stepTex[step], 640.0f, 650.0f, 560, 84, 1.0f + 0.35f * (1.0f - pop), pop, 0xFFFFFFFF);
         }
         // 目標
         if (phase == kPractice && practiceT >= 8) {
-            if (gripLesson) GameViewport::ScreenPrintf(420, 128, "%s", gripLesson);
-            else DrawSpr(goalTex[step], 760.0f, 128.0f, 640, 52, 1.0f, 1.0f, goalDone ? 0xFFFFA0FFu : 0xFFFFFFFFu);
+            DrawSpr(goalTex[step], 760.0f, 128.0f, 640, 52, 1.0f, 1.0f, goalDone ? 0xFFFFA0FFu : 0xFFFFFFFFu);
+            if (step == kStepPeel) DrawStamps(peelCount, kPeelRounds, peelPopT);
+            if (step == kStepFree) DrawStamps(priorityCount, kPriorityNeed, priPopT);
         }
 
         // セリフ窓
@@ -1551,8 +1578,7 @@ namespace Tutorial {
                 GameViewport::DrawQuad(kMsgBoxX, boxY, kMsgBoxX + kMsgBoxW, boxY, kMsgBoxX, boxY + kMsgBoxH,
                     kMsgBoxX + kMsgBoxW, boxY + kMsgBoxH, 0, 0, kMsgBoxW, kMsgBoxH, texMsgBox, 0xFFFFFFFF);
                 const int lineY = kLineY + static_cast<int>(slide);
-                if (gripLesson && phase != kEnd) GameViewport::ScreenPrintf(kLineX, lineY, "%s", gripLesson);
-                for (int r = 0; r < rows && now.tex >= 0 && (!gripLesson || phase == kEnd); ++r) {
+                for (int r = 0; r < rows && now.tex >= 0; ++r) {
                     int w = reveal - r * kLineW;
                     if (w > kLineW) w = kLineW;
                     if (w <= 0) break;
@@ -1567,12 +1593,10 @@ namespace Tutorial {
             }
         }
 
-        // 達成
-        if (phase == kPractice && okT >= 0) {
-            float a = Clamp01(okT / 6.0f);
-            if (okT > kAutoNextFrames - 20) a *= Clamp01(1.0f - (okT - (kAutoNextFrames - 20)) / 15.0f);   // 消える時だけ薄くする
-            DrawSpr(texOk, 640.0f, 262.0f, 380, 130, 1.4f, 1.4f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * a));
-        }
+        // 達成(引きはがしは1回ごとにも「お見事!」)
+        if (phase == kPractice && step == kStepPeel) DrawPeelNice();
+        if (phase == kPractice && step == kStepFree) DrawPriNice();
+        if (phase == kPractice && okT >= 0) DrawOkEffect(okT);
 
         // 案内
         const int nextTex = isPadMode ? texNextPad : texNext;
