@@ -371,7 +371,7 @@ void StageBattleEditor::Draw() {
         if (ImGui::BeginTabItem("プレイヤー", nullptr, tab7)) {
             ImGui::BeginChild("##PlayerTuningArea", ImVec2(0, 0), false);
             if (ImGui::CollapsingHeader("触手の操作・被弾判定", ImGuiTreeNodeFlags_DefaultOpen)) {
-                ImGui::TextUnformatted("Tap: swing / Hold: reel / Let go: launch");
+                ImGui::TextUnformatted("Hold: grab and reel / Release: let go");
                 const auto snapshot = ExactPlayerBattle::GetSnapshot();
                 const char* states[] = { "収納中", "伸ばし中", "GP接続中", "戻り中" };
                 ImGui::Text("左：%s   右：%s", states[static_cast<int>(snapshot.handState[0])],
@@ -508,8 +508,7 @@ void StageBattleEditor::Draw() {
                     if (form4) Stage4::DrawScrewPanel();
                     else {
                         float loosen = 0.f;battleContext.arena.MostLooseScrew(&loosen);
-                        const int repair = battleContext.boss.IsRepairingScrew() ? battleContext.boss.RepairScrewIndex() : -1;
-                        if (ScrewManagementEditor::Draw(GetStageId() == StageId::Coaster ? 1 : 0, &battleContext.liveBattleConfig, nullptr, loosen, repair)) {
+                        if (ScrewManagementEditor::Draw(GetStageId() == StageId::Coaster ? 1 : 0, &battleContext.liveBattleConfig, nullptr, loosen)) {
                             if (battleContext.liveBattleConfig.Valid()) {
                                 battleContext.boss.SetBattleSettings(battleContext.liveBattleConfig);
                                 battleContext.arena.SetBattleSettings(battleContext.liveBattleConfig);

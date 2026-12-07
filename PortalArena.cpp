@@ -151,14 +151,15 @@ bool PortalArena::Update() {
 
         player_.SyncSamplePose(snap);
         int peeled[2]{};
-        const int count = armorTension_.UpdateWhileHeld(snap, fixedCount, points, totalCount, peeled);
-        if (count > 0) ScoreSystem::NotePeelKind(false);
+        bool firstWasYank = false;
+        const int count = armorTension_.UpdateWhileHeld(snap, fixedCount, points, totalCount, peeled, &firstWasYank);
+        if (count > 0) ScoreSystem::NotePeelKind(firstWasYank);
         for (int i = 0; i < count; ++i) player_.QueueSampleArmorPeel(peeled[i]);
     }
     ++frame_;
     return false;
 }
-// ボス巻き直し用インターフェイス。操作と触手シミュレーションは変更しない。
+// ネジの最大緩みをエディターに表示する。
 int PortalArena::MostLooseScrew(float* loosenValue) const {
     const int count = PeelEditor::kTargetCount;
     float best = 0.0f;int chosen = -1;
@@ -188,8 +189,7 @@ Vector2 PortalArena::GetScrewWorldPosition(int index) const {
 // Stage 2 only. No changes to sample player movement or tentacle rendering.
 void PortalArena::UpdateStage2(Vector2 bossPosition, int bossHp, int bossMaxHp, int specialMode, int specialFrame) {
     if (!coasterStage_) return;
-    stage2_.Update(player_.GetPosition(), bossPosition, bossHp, bossMaxHp,
-        player_.IsGripping() || player_.HasWireMomentum(), specialMode, specialFrame);
+    stage2_.Update(player_, bossPosition, bossHp, bossMaxHp, specialMode, specialFrame);
 }
 int PortalArena::Stage2HitPlayer(Vector2 player, Vector2* source) {
     return coasterStage_ ? stage2_.CheckHit(player, PortalPlayer::DamageRadius(), source) : 0;

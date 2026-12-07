@@ -18,7 +18,7 @@ namespace PlayerTuning {
         float jumpCut = 5.0f;
         float lockRange = 400.0f;
         float gripReachSpeed = 45.0f;
-        float gripPullSpeed = 22.0f;
+        float gripPullSpeed = 10.0f;
         float gripLaunchSpeed = 26.0f;
         int gripLoosenFrames = 90;
         float damageRadius = 24.0f;

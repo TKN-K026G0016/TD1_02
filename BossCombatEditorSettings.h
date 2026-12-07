@@ -1,5 +1,5 @@
 #pragma once
-// ボス攻撃とネジ巻き直しの調整値。毎フレームのファイル読み書きはしない。
+// ボス攻撃とネジ緩みの調整値。毎フレームのファイル読み書きはしない。
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
@@ -12,11 +12,6 @@ namespace BossCombatEditor {
         bool cutterEnabled = true;
         float missileOffsetX = 0.0f, missileOffsetY = 0.0f;
         float cutterOffsetX = 0.0f, cutterOffsetY = 0.0f;
-        bool repairEnabled = true;
-        float repairThreshold = 0.50f;
-        int repairCooldown = 300;
-        int repairDuration = 120;
-        float repairPerFrame = 0.004f;
         float loosenMultiplier = 1.20f; // 旧設定ファイル互換用（新判定では使用しない）
         float hitMinLoosen = 0.15f; // 近距離ヒットで加算する緩み度
         float hitMaxLoosen = 0.45f; // 遠距離ヒットで加算する緩み度
@@ -45,10 +40,6 @@ namespace BossCombatEditor {
         v.missileOffsetY = std::clamp(v.missileOffsetY, -300.0f, 300.0f);
         v.cutterOffsetX = std::clamp(v.cutterOffsetX, -400.0f, 400.0f);
         v.cutterOffsetY = std::clamp(v.cutterOffsetY, -300.0f, 300.0f);
-        v.repairThreshold = std::clamp(v.repairThreshold, 0.05f, 1.0f);
-        v.repairCooldown = std::clamp(v.repairCooldown, 0, 1800);
-        v.repairDuration = std::clamp(v.repairDuration, 30, 600);
-        v.repairPerFrame = std::clamp(v.repairPerFrame, 0.0001f, 0.05f);
         v.loosenMultiplier = std::clamp(v.loosenMultiplier, 0.0f, 5.0f);
         v.hitMinLoosen = std::clamp(v.hitMinLoosen, 0.0f, 1.0f);
         v.hitMaxLoosen = std::clamp(v.hitMaxLoosen, v.hitMinLoosen, 1.0f);
@@ -84,7 +75,8 @@ namespace BossCombatEditor {
         Clamp(); FILE* f = nullptr; if (fopen_s(&f, file, "wb") != 0 || !f) { std::snprintf(status, sizeof(status), "Save failed");return false; }
         std::fprintf(f, "BossCombatV1\n");
         for (int i = 0;i < 5;++i)std::fprintf(f, "%d %.6f %.6f\n", values.attackEnabled[i] ? 1 : 0, values.startOffsetX[i], values.startOffsetY[i]);
-        std::fprintf(f, "%d %.6f %d %d %.6f %.6f %.6f %.6f %d\n", values.repairEnabled ? 1 : 0, values.repairThreshold, values.repairCooldown, values.repairDuration, values.repairPerFrame, values.loosenMultiplier, values.requiredTensionFull, values.requiredTensionLoose, values.failedYankDamage);
+        // 旧設定との互換用に、巻き直しの欄はゼロで保存する。
+        std::fprintf(f, "0 0.0 0 0 0.0 %.6f %.6f %.6f %d\n", values.loosenMultiplier, values.requiredTensionFull, values.requiredTensionLoose, values.failedYankDamage);
         std::fprintf(f, "%d %d %.6f %.6f %.6f %.6f\n", values.missileEnabled ? 1 : 0, values.cutterEnabled ? 1 : 0, values.missileOffsetX, values.missileOffsetY, values.cutterOffsetX, values.cutterOffsetY);
         // V1の末尾へ追記。旧設定を読み込む処理はそのまま維持。
         std::fprintf(f, "HIT_LOOSEN_V2 %.6f %.6f %.6f %.6f %d\n",
@@ -101,9 +93,9 @@ namespace BossCombatEditor {
         char magic[40]{}; bool ok = fscanf_s(f, "%39s", magic, (unsigned)sizeof(magic)) == 1 && std::strcmp(magic, "BossCombatV1") == 0;
         Settings v{};
         for (int i = 0;i < 5 && ok;++i) { int enabled = 0;ok = fscanf_s(f, "%d %f %f", &enabled, &v.startOffsetX[i], &v.startOffsetY[i]) == 3;v.attackEnabled[i] = enabled != 0; }
-        int repairEnabled = 0;
-        if (ok)ok = fscanf_s(f, "%d %f %d %d %f %f %f %f %d", &repairEnabled, &v.repairThreshold, &v.repairCooldown, &v.repairDuration, &v.repairPerFrame, &v.loosenMultiplier, &v.requiredTensionFull, &v.requiredTensionLoose, &v.failedYankDamage) == 9;
-        v.repairEnabled = repairEnabled != 0;
+        // 旧ファイルの巻き直し欄を読み飛ばして、緩み以降の設定を取得する。
+        if (ok) ok = fscanf_s(f, "%*d %*f %*d %*d %*f %f %f %f %d",
+            &v.loosenMultiplier, &v.requiredTensionFull, &v.requiredTensionLoose, &v.failedYankDamage) == 4;
         // 追加値はファイルの末尾。旧V1設定は初期値を維持できる。
         int missile = 1, cutter = 1;
         const int extras = fscanf_s(f, "%d %d %f %f %f %f", &missile, &cutter, &v.missileOffsetX, &v.missileOffsetY, &v.cutterOffsetX, &v.cutterOffsetY);

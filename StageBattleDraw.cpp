@@ -45,16 +45,6 @@ void StageBattle::Draw() {
     }
     if (!battleContext.boss.IsDefeated())battleContext.arena.DrawCustomScrews();
 
-    if (!(battleContext.boss.IsCoasterStage() && Stage2::IsBossOffscreen(battleContext.boss)) &&
-        battleContext.boss.IsRepairingScrew() && battleContext.arena.ScrewExists(battleContext.boss.RepairScrewIndex())) {
-        // ネジの巻き直しを表示する。
-        RenderCamera::Scope repairCamera(RenderCamera::Attack);
-        const Vector2 screw = battleContext.arena.GetScrewWorldPosition(battleContext.boss.RepairScrewIndex());
-        const Vector2 body = battleContext.boss.GetPosition();
-        PortalDraw::Line({ body.x,body.y + 20.0f }, screw, 0xFFBE63FF);
-        PortalDraw::Circle(screw, 18.0f, 0xFFE19AFF);
-        RenderCameraDraw::Print(500, 155, "BOSS REPAIRING SCREW %d", battleContext.boss.RepairScrewIndex() + 1);
-    }
     MiniUnityEditor::DrawWorld(int(GetStageId()), 1);
     PrepareGameOverStagePlayerDraw();
     if (Story::HidePlayer()) ExactPlayerBattle::SetDrawHidden(true); // 演出側のプレイヤー絵に差し替え中
@@ -153,7 +143,7 @@ void StageBattle::Draw() {
     case BossAttack::Top:attack = "TOP";break;
     case BossAttack::YoYo:attack = "YOYO";break;
     }
-   
+
 #endif
     camera.Set(RenderCamera::None);
     // ゲームオーバーの赤い幕は、HP・スコアなどのUIより手前に出すため DrawPlay() の最後で描く

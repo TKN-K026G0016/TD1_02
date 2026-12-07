@@ -3,6 +3,7 @@
 #include "Vector2.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
+#include "PortalPlayer.h"
 #include "Stage2Tuning.h"
 #include "AssetEditor.h"
 #include "Camera.h"
@@ -24,9 +25,8 @@ public:
     }
     void TestMissile() { testMissileOnce_ = true; testCutterOnce_ = false; cycleFrame_ = 0; for (auto& m : missiles_)m.active = false; }
     void TestCutter() { testCutterOnce_ = true; testMissileOnce_ = false; cycleFrame_ = 0; }
-    void Update(Vector2 player, Vector2 boss, int bossHp, int bossMaxHp, bool usingGrip,
+    void Update(const PortalPlayer& player, Vector2 boss, int bossHp, int bossMaxHp,
         int bossSpecialMode, int bossSpecialFrame) {
-        (void)usingGrip;
 
         ++frame_;
         // ボスAIの特殊攻撃状態だけで武装を発動。独立した540F周期は廃止。
@@ -64,7 +64,7 @@ public:
             for (int i = 0; i < 4; ++i) if (!missiles_[i].active) {
                 // Bullet-Bill style: large missile exits from the aircraft,
                 // curves toward the player briefly, then flies straight.
-                const float side = player.x >= boss.x ? 1.0f : -1.0f;
+                const float side = player.DamageTargetNearest(boss).x >= boss.x ? 1.0f : -1.0f;
                 missiles_[i].position = { boss.x + side * 95.0f + BossCombatEditor::values.missileOffsetX,
                     boss.y - 25.0f + BossCombatEditor::values.missileOffsetY };
                 missiles_[i].velocity = { side * Stage2Tuning::values.missileStartSpeed,0.0f };
@@ -87,7 +87,8 @@ public:
             // 50-frame steering period. Limited turning speed avoids
             // unnaturally sharp chasing, like a heavy guided missile.
             if (m.age <= Stage2Tuning::values.missileHomingFrames) {
-                const float wanted = std::atan2(player.y - m.position.y, player.x - m.position.x);
+                const Vector2 target = player.DamageTargetNearest(m.position);
+                const float wanted = std::atan2(target.y - m.position.y, target.x - m.position.x);
                 const float current = std::atan2(m.velocity.y, m.velocity.x);
                 float delta = wanted - current;
                 while (delta > 3.14159265f) delta -= 6.2831853f;

@@ -19,7 +19,7 @@ namespace ExactPlayerBattle {
         Vector2 position = { 420,128 }; Vector2 velocity = {}; bool gripping = false; bool pulling = false; int gripIndex = -1;
         int handGripIndex[2] = { -1,-1 }; bool handPulling[2] = { false,false };
         int loosenTarget[2] = { -1,-1 }; float loosenDelta[2] = { 0.0f,0.0f };
-        int yankTarget = -1; float yankGap = 0.0f;
+        int yankTarget = -1; float yankGap = 0.0f; // 先に掛けたボスGPが張って離れたフレームだけ通知
 
         Vector2 bodyDamageCenter = position; // 足元を基準に置いたプレイヤー画像の中心（ワールド座標）
         bool fellInPit = false;

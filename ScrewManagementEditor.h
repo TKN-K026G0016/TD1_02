@@ -10,7 +10,7 @@ namespace ScrewManagementEditor {
     inline const char* Name(int form, int id) {
         static const char* f1[] = { "左プロペラ","中央プロペラ","右プロペラ","ジェット1","ジェット2","ジェット3","ジェット4","パイプ" };
         static const char* f2[] = { "ネジ1","ネジ2","ネジ3" };
-        static const char* f4[] = { "ナパーム","連射弾","反射カッター","GP引き抜き・巻き直し" };
+        static const char* f4[] = { "ナパーム","連射弾","反射カッター","GP引き抜き" };
         if (id<1 || id>Count(form))return "未使用";
         if (id > PeelEditor::BaseCount(form)) { static std::string labels[PeelEditor::kMaxScrews];labels[id - 1] = "追加ネジ " + std::to_string(id);return labels[id - 1].c_str(); }
         return form == 0 ? f1[id - 1] : form == 1 ? f2[id - 1] : f4[id - 1];
@@ -114,14 +114,8 @@ namespace ScrewManagementEditor {
             ImGui::SliderFloat("ボスGPの優先度", &v.bossGripPriorityBonus, 0.f, 250.f);
         }
         ImGui::TextWrapped("GPを巻き続けると緩み度が上がります。100%%でボタンを離すと外れます。");
+        ImGui::TextWrapped("2本つなぐと後から掛けたGPへ移動します。古い触手が張った瞬間に、GP間の距離で引き剝がしの成否が決まります。");
         ImGui::TextDisabled("基準の緩み時間は「プレイヤー」タブで、ネジごとの違いは耐久倍率で調整できます。");
-        if (ImGui::CollapsingHeader("巻き直し", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::Checkbox("巻き直しを有効", &v.repairEnabled);
-            ImGui::SliderFloat("開始緩み割合", &v.repairThreshold, .05f, 1.f, "%.2f");
-            ImGui::SliderInt("間隔(F)", &v.repairCooldown, 0, 1800);
-            ImGui::SliderInt("動作時間(F)", &v.repairDuration, 30, 600);
-            ImGui::SliderFloat("1Fあたりの締め量", &v.repairPerFrame, .0001f, .05f, "%.4f");
-        }
         BossCombatEditor::Clamp();
     }
     inline void DrawLinks(int form) {
@@ -140,13 +134,13 @@ namespace ScrewManagementEditor {
             ImGui::PopID();
         }
     }
-    inline bool Draw(int form, BossBattleSettings* cfg, const Vector2* offsets, float loose, int repair) {
+    inline bool Draw(int form, BossBattleSettings* cfg, const Vector2* offsets, float loose) {
         if (Count(form) == 0) { ImGui::TextUnformatted("ステージ3は独立した雲の引き剥がし方式です。");return false; }
-        ImGui::Text("ステージ%d：最大緩み %.0f%% / 巻き直し対象 %d", form + 1, loose * 100.f, repair);
+        ImGui::Text("ステージ%d：最大緩み %.0f%%", form + 1, loose * 100.f);
         bool changed = false;
         if (ImGui::BeginTabBar("ScrewManagementTabs")) {
             if (ImGui::BeginTabItem("基本・位置")) { changed = DrawBasic(form, cfg, offsets);ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem("緩み・修復")) { DrawMechanics();ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem("緩み")) { DrawMechanics();ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem("パーツ連動")) { DrawLinks(form);ImGui::EndTabItem(); }
             ImGui::EndTabBar();
         }

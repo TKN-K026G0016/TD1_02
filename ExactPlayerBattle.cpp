@@ -295,7 +295,7 @@ namespace ExactPlayerMotion {
 	const float kGripCoilGap = 4.0f;                 // 1周ごとに増える半径(px)
 	const float kGripTurns = 1.0f;                   // 杭に巻く周数
 	const int kGripUnwindFrames = 14;                // 巻き解きにかかるフレーム数
-	const int kGripReelHoldFrames = 8;              // GPに接続してから巻き取りに入るまでの長押し
+	const float kScriptedReelSpeed = 22.0f;         // エンディング演出用の引き上げ速度
 	const float kGripLaunchFullDistance = 200.0f;   // 最高速度で飛び出すための実巻き取り距離(px)
 	const float kSwingInputAcceleration = 0.85f;    // 左右入力で揺れに足す加速度(px/f²)
 	const float kSwingDamping = 0.995f;              // ぶら下がっている間の空気抵抗
@@ -322,6 +322,7 @@ namespace ExactPlayerMotion {
 	const int kPeelPieceFrames = 50;                 // 抜けた杭が飛んで消えるまでのフレーム数
 	const int kStakePeelMax = 8;                     // 抜けた杭の同時表示数
 	const int kMaxPopup = 8;                         // 文字の同時表示数
+	const int kGripSnapFrames = 8;                   // 張った触手が外れた瞬間の火花
 	const int kPopupFrames = 50;                     // 文字の表示フレーム数
 
 	// 入力方向の矢印
@@ -387,9 +388,10 @@ namespace ExactPlayerMotion {
 		float gripSpin{};       // 巻く向き(±1)
 		float gripTense{};      // 張り具合(0〜1)。張ってる間はゆれない
 		Vector2 pullDir{};      // 引っ張る向き(離すとこの向きへ飛ぶ)
+		unsigned int attachmentOrder{}; // 射出順ではなく、GPに到達した順番
 		float ropeLen{};        // ロープの長さ(これ以上離れられない。引っ張ると縮む)
-		int reelHoldFrames{};   // 接続した状態でボタンを押し続けたフレーム数
 		float reeledDistance{}; // 巻き取りで実際にGPへ近づいた距離
+		bool releasedByInput{}; // 手を放したら巻き付き部分をすぐにほどく
 		Tentacle t{};           // ゲートから出る触手
 
 		bool isBossTarget = false;
@@ -643,6 +645,7 @@ namespace ExactPlayerMotion {
 
 
 		// 触手
+		static unsigned int attachmentCount = 0;
 		static TentacleSet sets[2];                  // 0=L 1=R
 		if (!initialized) memset(sets, 0, sizeof(sets));
 		static float knockX = 0.0f;                  // 離した時などの横の反動
@@ -760,6 +763,7 @@ namespace ExactPlayerMotion {
 			player = { {ExactPlayerBattle::GetStartX(), kFloorY - kPlayerHalfH}, {0.0f,0.0f}, true };
 			jumpReady = true;
 			memset(sets, 0, sizeof(sets));
+			attachmentCount = 0;
 			memset(pts, 0, sizeof(pts));
 			memset(stakePeels, 0, sizeof(stakePeels));
 			memset(popups, 0, sizeof(popups));
@@ -1208,33 +1212,35 @@ namespace ExactPlayerMotion {
 					}
 				}
 
-				// 短押しで接続を保ち、巻き取りに入ってから離した場合はGPへ飛び出す。
+				bool launchedFromReel = false;
+				// 押している間だけ保持。巻き取り中に離した場合はGPの方向へ飛び出す。
 				if (!GetIsFinishRush()) {
 					int launchHand = -1;
 					bool scriptedLaunch = false;
+					bool releasedSwing = false;
 					for (int h = 0; h < 2; ++h) {
 						if (!isOut[h]) continue;
 						TentacleSet& ts = sets[h];
-						if (ts.gripPhase == kGripHold && !releasePress) {
-							ts.reelHoldFrames = tentHold[h] ? ts.reelHoldFrames + 1 : 0;
-							if (ts.reelHoldFrames >= kGripReelHoldFrames) {
-								ts.gripPhase = kGripPull;
-								ts.reeledDistance = 0.0f;
-							}
+						const bool released = !tentHold[h];
+						if (ts.gripPhase == kGripHold && !releasePress && !released) {
+							// 到達後の最初の移動フレームから、一定速度で巻き始める。
+							ts.gripPhase = kGripPull;
+							StartVibration(0.22f, 7);
 							continue;
 						}
 						const bool pulling = ts.gripPhase == kGripPull;
-						const bool finishedReel = pulling && !tentHold[h];
+						const bool holding = ts.gripPhase == kGripHold;
 						// エンディング演出では杭の手前まで引き寄せたら自動で発射する。
 						const bool scriptReady = pulling && ExactPlayerBattle::scriptedInput &&
 							ts.ropeLen <= kGripReleaseDist + 0.01f;
-						if (!finishedReel && !releasePress && !scriptReady) continue;
+						if (!released && !releasePress && !scriptReady) continue;
+						releasedSwing |= holding;
 						if (pulling && (launchHand < 0 || ts.reeledDistance > sets[launchHand].reeledDistance)) {
 							launchHand = h;
 							scriptedLaunch = scriptReady;
 						}
 						const int idx = ts.gripIdx;
-						if (finishedReel && idx >= 0 && idx < kStakeNum) {
+						if (released && (holding || pulling) && idx >= 0 && idx < kStakeNum) {
 							snapshot.releasedGrip[h] = idx;
 							if (idx < ExactPlayerBattle::BossAnchorStart() && stakes[idx].goneFrames == 0 &&
 								stakes[idx].hp <= 0.001f) {
@@ -1245,9 +1251,12 @@ namespace ExactPlayerMotion {
 							}
 						}
 						ts.gripPhase = kGripUnwind;
+						ts.releasedByInput = true;
+						ExactPlayerBattle::gripHitBlend[h] = 0.0f; // 被弾判定も外れた先端へ戻す
 						isOut[h] = false;
 					}
-					if (launchHand >= 0) {
+					if (launchHand >= 0 && (scriptedLaunch || sets[launchHand].reeledDistance > 0.001f)) {
+						launchedFromReel = true;
 						const TentacleSet& grip = sets[launchHand];
 						const float rate = scriptedLaunch ? 1.0f : (std::min)(grip.reeledDistance / kGripLaunchFullDistance, 1.0f);
 						const float speed = rate * PlayerTuning::values.gripLaunchSpeed;
@@ -1256,7 +1265,7 @@ namespace ExactPlayerMotion {
 						knockTimer = kKnockHoldFrames;
 						jumpReady = true;
 					}
-					else if (releasePress && swinging) {
+					else if (releasedSwing) {
 						// 振り子だけを解除した場合は、揺れていた方向へそのまま飛ぶ。
 						knockX = player.Velocity.x;
 						knockTimer = kKnockHoldFrames;
@@ -1346,6 +1355,7 @@ namespace ExactPlayerMotion {
 					PlaySe(SeType::ShootTenacle);
 				}
 
+				const Vector2 positionBeforeMove = player.pos;
 				int pullHand = -1;
 				float distanceBeforeReel = 0.0f;
 
@@ -1356,15 +1366,15 @@ namespace ExactPlayerMotion {
 				else {
 					// プレイヤー(重力)
 
-					player.Velocity.y += PlayerTuning::values.gravity;
+					if (!launchedFromReel) player.Velocity.y += PlayerTuning::values.gravity;
 					if (player.Velocity.y > PlayerTuning::values.maxFallSpeed) {
 						player.Velocity.y = PlayerTuning::values.maxFallSpeed;
 					}
 
-					// 両方を巻いているときは、後から射出した手のGPへ寄る。
+					// 両方を掛けているときは、最後にGPへ到達した手で巻く。
 					for (int h = 0; h < 2; ++h) {
 						if (!sets[h].isActive || sets[h].gripPhase != kGripPull) continue;
-						if (pullHand < 0 || sets[h].timer < sets[pullHand].timer) pullHand = h;
+						if (pullHand < 0 || sets[h].attachmentOrder > sets[pullHand].attachmentOrder) pullHand = h;
 					}
 					if (pullHand >= 0) {
 						TentacleSet& grip = sets[pullHand];
@@ -1375,7 +1385,9 @@ namespace ExactPlayerMotion {
 							grip.pullDir = { dx / distanceBeforeReel, dy / distanceBeforeReel };
 						}
 						// GPの手前まで引き寄せ、ボタンを離すまでそこで保持する。
-						const float travel = (std::min)(PlayerTuning::values.gripPullSpeed,
+						const float reelSpeed = ExactPlayerBattle::scriptedInput
+							? kScriptedReelSpeed : PlayerTuning::values.gripPullSpeed;
+						const float travel = (std::min)(reelSpeed,
 							(std::max)(0.0f, distanceBeforeReel - kGripReleaseDist));
 						player.Velocity = { grip.pullDir.x * travel, grip.pullDir.y * travel };
 						knockX = 0.0f;
@@ -1394,52 +1406,65 @@ namespace ExactPlayerMotion {
 					}
 				}
 
-				// ぶら下がり中の触手が張ったら、ロープの長さまで戻す。
-				for (int h = 0; h < 2; h++) {
-					TentacleSet& rs = sets[h];
-					if (rs.isActive == false) {
+				// 巻き取りの移動を先に通し、古いロープがブレーキになる瞬間だけ処理する。
+				for (int h = 0; h < 2; ++h) {
+					TentacleSet& grip = sets[h];
+					if (!grip.isActive || grip.state != kSetOut ||
+						(grip.gripPhase != kGripHold && grip.gripPhase != kGripPull)) continue;
+
+					const float dx = player.pos.x - grip.gripPos.x;
+					const float dy = player.pos.y - grip.gripPos.y;
+					const float distance = hypotf(dx, dy);
+					if (h == pullHand) {
+						grip.ropeLen = (std::min)(grip.ropeLen, distance);
 						continue;
 					}
-					float ropeDx = player.pos.x - rs.gripPos.x;
-					float ropeDy = player.pos.y - rs.gripPos.y;
-					float ropeDist = sqrtf(ropeDx * ropeDx + ropeDy * ropeDy);
-					if (rs.gripPhase == kGripPull) {
-						// 引っ張られて近づく間はロープも縮む
-						if (ropeDist < rs.ropeLen) {
-							rs.ropeLen = ropeDist;
+
+					if (pullHand >= 0 && grip.attachmentOrder < sets[pullHand].attachmentOrder) {
+						const TentacleSet& leadingGrip = sets[pullHand];
+						const float before = hypotf(positionBeforeMove.x - grip.gripPos.x, positionBeforeMove.y - grip.gripPos.y);
+						constexpr float tolerance = 0.01f;
+						const bool opposed = distance >= grip.ropeLen - tolerance && distance > before + tolerance;
+						const bool arrived = hypotf(player.pos.x - leadingGrip.gripPos.x, player.pos.y - leadingGrip.gripPos.y)
+							<= kGripReleaseDist + tolerance;
+						if (!opposed && !arrived) continue;
+
+						// 先に掛けた手だけ解除する。ボタンを離して外す処理とは区別する。
+						grip.gripPhase = kGripUnwind;
+						grip.releasedByInput = true;
+						ExactPlayerBattle::gripHitBlend[h] = 0.0f;
+						if (!opposed) continue; // たるんだまま到着したときは引き剝がしを試みない
+
+						const int index = grip.gripIdx;
+						const float gap = hypotf(grip.gripPos.x - leadingGrip.gripPos.x, grip.gripPos.y - leadingGrip.gripPos.y);
+						AddPopup(grip.gripPos.x, grip.gripPos.y, 1);
+						PlaySe(SeType::ReflectGyro);
+						StartVibration(0.35f, kGripSnapFrames);
+						if (index < 0 || index >= kStakeNum) continue;
+						if (index >= ExactPlayerBattle::BossAnchorStart()) {
+							snapshot.yankTarget = index;
+							snapshot.yankGap = gap;
+						}
+						else if (gap >= kPeelNeedLen && stakes[index].goneFrames == 0) {
+							SpawnPeel(grip.gripPos.x, grip.gripPos.y, player.Velocity.x, player.Velocity.y - 4.0f);
+							RemoveStake(index);
+							snapshot.peeledBackground[h] = index;
+							AddPopup(grip.gripPos.x, grip.gripPos.y, 0);
 						}
 						continue;
 					}
-					if (rs.gripPhase != kGripHold || ropeDist <= rs.ropeLen || ropeDist < 1.0f) {
-						continue;
-					}
 
-					// 背景GPの巻き取りでボス側のロープが張ったときだけ、引き剥がしの張力を通知する。
-					if (pullHand == 1 - h && sets[pullHand].gripIdx >= 0 &&
-						sets[pullHand].gripIdx < ExactPlayerBattle::BossAnchorStart() &&
-						rs.gripIdx >= ExactPlayerBattle::BossAnchorStart()) {
-						const float gapX = rs.gripPos.x - sets[pullHand].gripPos.x;
-						const float gapY = rs.gripPos.y - sets[pullHand].gripPos.y;
-						snapshot.yankTarget = rs.gripIdx;
-						snapshot.yankGap = sqrtf(gapX * gapX + gapY * gapY);
-					}
-
-					// 長さの所まで引き戻して、外向きの勢いを消す
-					float ropeNx = ropeDx / ropeDist;
-					float ropeNy = ropeDy / ropeDist;
-					float ropeTargetX = rs.gripPos.x + ropeNx * rs.ropeLen;
-					float ropeTargetY = rs.gripPos.y + ropeNy * rs.ropeLen;
-
-					MoveX(ropeTargetX - player.pos.x);
-					MoveY(ropeTargetY - player.pos.y);
-					float outSpeed = player.Velocity.x * ropeNx + player.Velocity.y * ropeNy;
+					// 単独で接続した直後だけ、巻き取りが始まるまでロープ長を保つ。
+					if (grip.gripPhase != kGripHold || distance <= grip.ropeLen || distance < 1.0f) continue;
+					const float nx = dx / distance;
+					const float ny = dy / distance;
+					MoveX(grip.gripPos.x + nx * grip.ropeLen - player.pos.x);
+					MoveY(grip.gripPos.y + ny * grip.ropeLen - player.pos.y);
+					const float outSpeed = player.Velocity.x * nx + player.Velocity.y * ny;
 					if (outSpeed > 0.0f) {
-						// ロープの外へ向かう成分だけを除いて、円弧に沿う速度を残す。
-						player.Velocity.x -= ropeNx * outSpeed;
-						player.Velocity.y -= ropeNy * outSpeed;
-						if (knockX * ropeNx > 0.0f) {
-							knockX = 0.0f;
-						}
+						player.Velocity.x -= nx * outSpeed;
+						player.Velocity.y -= ny * outSpeed;
+						if (knockX * nx > 0.0f) knockX = 0.0f;
 					}
 				}
 
@@ -1594,7 +1619,7 @@ namespace ExactPlayerMotion {
 							}
 							if (gt.len >= gp.legLen) {
 								gt.len = gp.legLen;
-								// 振り子方式ではまずロープとして接続し、長押しを確認してから巻く。
+								// 接続を記録し、次の移動フレームでボタン入力に応じて巻く。
 								float reachDx = ts.gripPos.x - player.pos.x;
 								float reachDy = ts.gripPos.y - player.pos.y;
 								float reachDist = sqrtf(reachDx * reachDx + reachDy * reachDy);
@@ -1603,6 +1628,7 @@ namespace ExactPlayerMotion {
 									ts.pullDir.y = reachDy / reachDist;
 								}
 								ts.ropeLen = reachDist;
+								ts.attachmentOrder = ++attachmentCount;
 								jumpReady = true;
 
 								//--------------------------------
@@ -1631,21 +1657,28 @@ namespace ExactPlayerMotion {
 						}
 						else if (ts.gripPhase == kGripPull) {
 							const int idx = ts.gripIdx;
-							if (idx >= ExactPlayerBattle::BossAnchorStart()) {
-								snapshot.loosenTarget[s] = idx;
-								snapshot.loosenDelta[s] = PlayerTuning::LoosenPerFrame();
-							}
-							else if (idx >= 0 && stakes[idx].goneFrames == 0) {
-								float& hp = stakes[idx].hp;
-								hp -= kStakeHpMax * PlayerTuning::LoosenPerFrame();
-								if (hp < 0.0f) hp = 0.0f;
+							if (s == pullHand && idx >= 0 && idx < kStakeNum) {
+								if (idx >= ExactPlayerBattle::BossAnchorStart()) {
+									snapshot.loosenTarget[s] = idx;
+									snapshot.loosenDelta[s] = PlayerTuning::LoosenPerFrame();
+								}
+								else if (stakes[idx].goneFrames == 0) {
+									float& hp = stakes[idx].hp;
+									hp = (std::max)(0.0f, hp - kStakeHpMax * PlayerTuning::LoosenPerFrame());
+								}
 							}
 							// 到着して止まった後も、触手はGPに巻き付いたまま。
 							gt.len = (std::min)(gp.total, gt.len + PlayerTuning::values.gripReachSpeed);
 						}
 						else if (ts.gripPhase == kGripUnwind) {
 							// 巻きを解きながらゲートへしまう
-							gt.len -= gp.total / kGripUnwindFrames;
+							if (ts.releasedByInput) {
+								// 外れたフレームから先端をGPの手前へ戻す。
+								gt.len = (std::min)(gt.len, gp.legLen) - gp.legLen / kRetractFrames;
+							}
+							else {
+								gt.len -= gp.total / kGripUnwindFrames;
+							}
 							if (gt.len <= 0.0f) {
 								gt.len = 0.0f;
 								ts.state = kSetRetract;
@@ -1663,8 +1696,8 @@ namespace ExactPlayerMotion {
 							if (gt.len < gp.legLen) {
 								gt.len = gp.legLen;
 							}
-							ts.gripTense += 0.25f;
-							if (ts.gripTense > 1.0f) { ts.gripTense = 1.0f; }
+							// 見た目の張りを滑らかに変える。巻き取り速度は一定。
+							ts.gripTense += (1.0f - ts.gripTense) * 0.25f;
 						}
 						else if (ts.gripPhase == kGripUnwind) {
 							ts.gripTense -= 0.15f;
@@ -2032,7 +2065,7 @@ namespace ExactPlayerMotion {
 					float cb = static_cast<float>((kTentColor[h] >> 8) & 0xFF);
 					unsigned int ca = 0xFF;
 					if (isPulling[h] == true) {
-						cr += (255.0f - cr) * kPullBright;   // 白に近づけて明るく
+						cr += (255.0f - cr) * kPullBright;
 						cg += (255.0f - cg) * kPullBright;
 						cb += (255.0f - cb) * kPullBright;
 					}
@@ -2415,6 +2448,18 @@ namespace ExactPlayerMotion {
 						unsigned int burstA = static_cast<unsigned int>(220.0f * (1.0f - static_cast<float>(popups[i].t) / kPopupFrames));
 						WorldEllipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR), static_cast<int>(burstR), 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
 						WorldEllipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR) + 1, static_cast<int>(burstR) + 1, 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
+					}
+					else if (popups[i].kind == 1 && popups[i].t < kGripSnapFrames) {
+						const float t = static_cast<float>(popups[i].t) / kGripSnapFrames;
+						const float inner = 8.0f + 12.0f * t;
+						const float outer = 22.0f + 19.0f * t;
+						const unsigned int color = 0xFFE38C00u | static_cast<unsigned int>(255.0f * (1.0f - t));
+						for (int ray = 0; ray < 6; ++ray) {
+							const float a = kPi * ray / 3.0f;
+							const float x = cosf(a), y = sinf(a);
+							WorldLine(RoundPx(sx + x * inner), RoundPx(sy + y * inner),
+								RoundPx(sx + x * outer), RoundPx(sy + y * outer), color);
+						}
 					}
 				}
 

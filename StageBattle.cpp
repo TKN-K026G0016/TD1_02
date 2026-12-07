@@ -57,7 +57,8 @@ void StageBattle::Reset(StageId stage) {
     battleContext.arena.SetBattleSettings(battleContext.liveBattleConfig);
     battleContext.boss.SetBattleSettings(battleContext.liveBattleConfig);
     battleContext.boss.Initialize({ battleContext.liveBattleConfig.bossSpawn.x, battleContext.liveBattleConfig.bossSpawn.y });
-    battleContext.boss.SetTarget(&battleContext.arena.GetPlayerPosition());
+    battleContext.bossTarget = battleContext.arena.GetPlayer().DamageTargetNearest(battleContext.boss.GetPosition());
+    battleContext.boss.SetTarget(&battleContext.bossTarget);
     const bool coaster = stage == StageId::Coaster;
     if (coaster) Stage2::SetupBoss(battleContext.boss);
     battleContext.arena.SetCoasterStage(coaster);
@@ -65,8 +66,6 @@ void StageBattle::Reset(StageId stage) {
     battleContext.tutorialFrame = 0;
     MiniUnityEditor::ResetRuntime();
     battleContext.clearDelayFrames = 0;
-    battleContext.screwRepairCooldownFrames = BossCombatEditor::values.repairCooldown;
-    battleContext.repairWasActive = false;
     SetBossMashCamera(false, 640.0f, 360.0f);
     SetCameraFollowY(360.0f);
     InitGameOver();
@@ -182,7 +181,7 @@ void StageBattle::Update(const char* liveKeys) {
         const auto snap = ExactPlayerBattle::GetSnapshot();
         if (snap.fellInPit) {
             PortalPlayer& player = battleContext.arena.GetPlayer();
-           ;
+            ;
 
             player.TakeDamage(kPitDamage, player.GetPosition());
         }
@@ -310,29 +309,14 @@ void StageBattle::Update(const char* liveKeys) {
         // ワイヤー使用＋突進空振りなら、復帰後にボスが長く失速する。
         const bool usingWire = player.IsGripping() || player.HasWireMomentum();
         // 【判断AIへ情報を渡す】5つの技を状況に応じて選び分ける。
-        battleContext.boss.SetTargetMotion(player.GetVelocity(), player.IsGrounded(), usingWire);
+        battleContext.bossTarget = player.DamageTargetNearest(battleContext.boss.GetPosition());
+        battleContext.boss.SetTargetMotion(player.GetVelocity(), player.IsGrounded(), usingWire,
+            player.UsesTentacleDamageHitboxes());
         battleContext.boss.NoteWireMotion(usingWire);
         battleContext.boss.Update();
         // 更新前のボスGP座標を描画に使わない。ボス本体移動後の座標へ同期。
         // プレイヤーの接続・巻き取り物理やボスAIの計算は変更しない。
         SyncBossGripTargets(false);
-        // 巻き直しAI：最も緩んだネジを優先。ボスはこの間攻撃しない。
-        if (battleContext.screwRepairCooldownFrames > 0)--battleContext.screwRepairCooldownFrames;
-        if (battleContext.repairWasActive && !battleContext.boss.IsRepairingScrew()) {
-            battleContext.screwRepairCooldownFrames = BossCombatEditor::values.repairCooldown;
-            battleContext.repairWasActive = false;
-        }
-        if (!battleContext.boss.IsRepairingScrew() && battleContext.screwRepairCooldownFrames == 0 && battleContext.boss.GetState() == BossState::Idle) {
-            float mostLoose = 0.0f;
-            const int targetScrew = battleContext.arena.MostLooseScrew(&mostLoose);
-            if (targetScrew >= 0 && mostLoose >= BossCombatEditor::values.repairThreshold)
-                battleContext.repairWasActive = battleContext.boss.BeginScrewRepair(targetScrew);
-        }
-        if (battleContext.boss.IsRepairingScrew()) {
-            const int targetScrew = battleContext.boss.RepairScrewIndex();
-            if (battleContext.arena.ScrewExists(targetScrew))
-                battleContext.arena.TightenScrew(targetScrew, BossCombatEditor::values.repairPerFrame);
-        }
         if (battleContext.boss.IsCoasterStage()) {
             Stage2::UpdateGimmicks(battleContext.arena, battleContext.boss);
             // No automatic counter damage: stage 2 now shares the
@@ -409,7 +393,7 @@ void StageBattle::Update(const char* liveKeys) {
     // 時間制のみでは残りHPをゲームオーバー条件に使用しない。
     if (!GameHudEditor::UsesHp())
         player.SetCurrentHpForEditor(player.GetMaxHp());
-    
+
     //引き剝がしガイド
     {
         const auto snap = ExactPlayerBattle::GetSnapshot();
@@ -433,7 +417,8 @@ void StageBattle::Update(const char* liveKeys) {
                 if (prevScrewGrip[h] != attachedGrip) {
                     TriggerPeelOffGuide(h, true);
                 }
-            } else {
+            }
+            else {
                 if (prevScrewGrip[h] >= 0) {
                     TriggerPeelOffGuide(h, false);
                 }
