@@ -159,8 +159,6 @@ void Boss::ChooseAttackStage2() {
 	else if (randomNum == 2) {
 		ChangeState(BossState::BounceCutter);
 
-		//stage2SpecialMode_ = 2;
-		//ChangeState(BossState::Stage2Special);
 	}
 	else {
 		stage2SpecialMode_ = 1;
@@ -297,26 +295,10 @@ void Boss::UpdateFlightStage2() {
 #pragma region グルグル動く処理(只今ストップ中)
 	//// Fighter-like patrol: long lateral passes with gradual banking,
 	//// rather than small random hovering movements. No teleporting.
-	//if (--flightTimer_ <= 0 ||
-	//    Abs(flightDestination_.x - position_.x) < 35.0f) {
-	//    const bool toRight = position_.x < 640.0f;
-	//    flightDestination_ = { toRight ? 1070.0f : 210.0f,
 	//        390.0f + static_cast<float>((attackCount_ % 3) - 1) * 65.0f };
-	//    flightTimer_ = 110;
-	//}
-	//const float dx = flightDestination_.x - position_.x;
-	//const float dy = flightDestination_.y - position_.y;
-	//const float desiredX = Clamp(dx * 0.085f, -12.0f, 12.0f);
-	//const float desiredY = Clamp(dy * 0.052f, -4.0f, 4.0f);
-	//flightVelocity_.x += (desiredX - flightVelocity_.x) * 0.065f;
-	//flightVelocity_.y += (desiredY - flightVelocity_.y) * 0.055f;
 	//// 画面外への突進後は、毎フレーム移動して画面内へ再進入する。
 	//// Clampで突然150/1130へワープさせない。
 	//// 画面外からの帰還中も座標を突然クランプしない（不自然なワープの原因）。
-	//position_.x += flightVelocity_.x;
-	//position_.y += flightVelocity_.y;
-	//if (Abs(flightVelocity_.x) > 0.6f)
-	//    stage2FacingLeft_ = flightVelocity_.x < 0.0f;
 
 #pragma endregion
 }
@@ -482,7 +464,6 @@ void Boss::StartCoasterStage() {
 	//装甲の設定
 	armorPlates_ = 3;
 	for (int i = 1; i < BossStage1::kArmorPlates; ++i) armorAttached_[i] = true;
-	//for (int i = 0; i < kAccessoryGripCount - 1; ++i) accessoryAttached_[i] = false;
 
 	preAttackNum = -1;
 

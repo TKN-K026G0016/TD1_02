@@ -164,25 +164,6 @@ public:
                 constexpr int kAnimInterval = 7;   // 何フレームごとに次のコマへ進むか（60fps基準）
                 // ------------------------------------------------
 
-                //const int frameW = (std::max)(1, missileImage.width / kFrameCount);
-                //const int frameH = missileImage.height;
-                //const int animFrame = (m.age / kAnimInterval) % kFrameCount;
-                //const int srcX = animFrame * frameW;
-
-                //const float scale = GetCameraZoom() * AssetEditor::Scale(AssetEditor::Stage2Missile);
-                //const Vector2i screen = PortalDraw::ToScreen(m.position);
-                //const int dw = int(frameW * scale);
-                //const int dh = int(frameH * scale);
-                //const float direction = std::atan2(m.velocity.y, m.velocity.x);
-
-                //GameViewport::DrawSpriteRect(
-                //    screen.x - dw / 2, screen.y - dh / 2,
-                //    srcX, 0, frameW, frameH,
-                //    missileImage.handle,
-                //    scale / kFrameCount, scale,
-                //    -direction,
-                //    0xFFFFFFFF
-                //);
 
                 Texture tex = GetTexture(TextureType::BossForm2Missile);
                 tex.animNum = (m.age / kAnimInterval) % kFrameCount;

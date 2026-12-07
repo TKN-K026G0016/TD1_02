@@ -30,6 +30,11 @@ namespace PortalDraw {
         Vector2i q = ToScreen(b);
         GameViewport::DrawLine(p.x, p.y, q.x, q.y, c);
     }
+    inline void DrawStrip(Vector2 a, Vector2 b, unsigned int color) {
+        if (!RenderCamera::Visible()) return;
+        const Vector2i start = ToScreen(a), end = ToScreen(b);
+        GameViewport::DrawStrip(start.x, start.y, end.x, end.y, color);
+    }
     inline void Box(Vector2 center, float w, float h, unsigned int c) {
         if (!RenderCamera::Visible())return;
         Vector2i s = ToScreen(center);
@@ -37,6 +42,19 @@ namespace PortalDraw {
         int height = Scale(h);
         GameViewport::DrawBox(s.x - width / 2, s.y - height / 2,
             width, height, 0.0f, c, kFillModeSolid);
+    }
+    inline void WarningBox(Vector2 center, float w, float h, unsigned int color) {
+        if (!RenderCamera::Visible()) return;
+        const Vector2i point = ToScreen(center);
+        const int width = Scale(w), height = Scale(h);
+        GameViewport::DrawWarningBox(point.x - width / 2, point.y - height / 2,
+            width, height, color, kFillModeSolid);
+    }
+    inline void FillRect(Vector2 center, float w, float h, unsigned int color) {
+        if (!RenderCamera::Visible()) return;
+        const Vector2i point = ToScreen(center);
+        const int width = Scale(w), height = Scale(h);
+        GameViewport::FillRect(point.x - width / 2, point.y - height / 2, width, height, color);
     }
     // 【空中回転攻撃の描画】BOXのみ回転させる。物理判定は回転させない。
     // Noviceの描画角はスクリーン基準なので、+Y上向きの角度を反転する。

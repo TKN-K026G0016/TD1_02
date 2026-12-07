@@ -115,7 +115,7 @@ namespace TileMapEditor {
                 GameViewport::DrawQuad(tl.x, tl.y, br.x, tl.y, tl.x, br.y, br.x, br.y, srcX, srcY, kTileSize, kTileSize, a.handle, WHITE);
             }
             else {
-                GameViewport::DrawBox(tl.x, tl.y, br.x - tl.x, br.y - tl.y, 0, cell.collision == 1 ? 0x70936AFF : 0x8E9EADFF, kFillModeSolid);
+                GameViewport::FillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y, cell.collision == 1 ? 0x70936AFF : 0x8E9EADFF);
             }
         }
     }

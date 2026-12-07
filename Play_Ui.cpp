@@ -177,7 +177,7 @@ private:
 	bool isExpand_ = false;
 
 	Vector2 pos_ = {};
-	
+
 	float radius_ = 0.0f;
 	float startRadius_ = 0.0f;
 	float targetRadius_ = 0.0f;
@@ -198,6 +198,8 @@ static PeelOffGuide peelOffGuide[2];
 #pragma endregion
 
 void InitPlayUi(void) {
+	playerHpGauge = PlayerHpGauge{};
+	bossHpGauge = BossHpGauge{};
 	playerHpGauge.Init();
 	bossHpGauge.Init();
 	finishRushGuide.Init();
@@ -521,43 +523,50 @@ void ControllerGuide::Update(void) {
 		//Aキー
 		if (CheckInputAction(InputAction::MoveLeft)) {
 			keyboardTexture_[2].animNum = 1;
-		} else {
+		}
+		else {
 			keyboardTexture_[2].animNum = 0;
 		}
 		//Sキー
 		if (CheckInputAction(InputAction::MoveDown)) {
 			keyboardTexture_[3].animNum = 1;
-		} else {
+		}
+		else {
 			keyboardTexture_[3].animNum = 0;
 		}
 		//Dキー
 		if (CheckInputAction(InputAction::MoveRight)) {
 			keyboardTexture_[4].animNum = 1;
-		} else {
+		}
+		else {
 			keyboardTexture_[4].animNum = 0;
 		}
 		//Spaceキー
 		if (CheckInputAction(InputAction::PressJumpButton)) {
 			keyboardTexture_[5].animNum = 1;
-		} else {
+		}
+		else {
 			keyboardTexture_[5].animNum = 0;
 		}
 		//Jキー
 		if (CheckInputAction(InputAction::TentaclePressL)) {
 			keyboardTexture_[6].animNum = 1;
-		} else {
+		}
+		else {
 			keyboardTexture_[6].animNum = 0;
 		}
 		//Kキー
 		if (CheckInputAction(InputAction::TentaclePressR)) {
 			keyboardTexture_[7].animNum = 1;
-		} else {
+		}
+		else {
 			keyboardTexture_[7].animNum = 0;
 		}
 		//Iキー
 		if (CheckInputAction(InputAction::PressResetButton)) {
 			keyboardTexture_[8].animNum = 1;
-		} else {
+		}
+		else {
 			keyboardTexture_[8].animNum = 0;
 		}
 
@@ -620,19 +629,22 @@ void ControllerGuide::Update(void) {
 		//リセットボタン
 		if (CheckInputAction(InputAction::PressResetButton)) {
 			controllerTexture_[3].animNum = 1;
-		} else {
+		}
+		else {
 			controllerTexture_[3].animNum = 0;
 		}
 		//リセットボタン
 		if (CheckInputAction(InputAction::TentaclePressL)) {
 			controllerTexture_[4].animNum = 1;
-		} else {
+		}
+		else {
 			controllerTexture_[4].animNum = 0;
 		}
 		//リセットボタン
 		if (CheckInputAction(InputAction::TentaclePressR)) {
 			controllerTexture_[5].animNum = 1;
-		} else {
+		}
+		else {
 			controllerTexture_[5].animNum = 0;
 		}
 
@@ -688,7 +700,7 @@ void PeelOffGuide::Update(void) {
 		easingT_ -= easingSpeed_;
 		if (easingT_ <= 0.0f) {
 			easingT_ = 0.0f;
-			
+
 			isAlive_ = false;
 		}
 	}
@@ -721,7 +733,8 @@ void PeelOffGuide::Trigger(bool enable) {
 		isAlive_ = true;
 		easingT_ = 0.0f;
 		startRadius_ = 0.0f;
-	} else {
+	}
+	else {
 		easingT_ = 1.0f;
 		targetRadius_ = radius_;
 		easingT_ = 1.0f;

@@ -29,13 +29,16 @@ namespace CameraBackgroundTuning {
     inline Settings& Current() { return stages[stageIndex]; }
     inline int BackgroundLayerCount(bool isStage2) { return isStage2 ? 3 : 1; }
     inline float Clamp(float n, float a, float b) { return (std::max)(a, (std::min)(b, n)); }
+    inline void ResetRuntime() {
+        cameraX = 640.0f; cameraY = 360.0f;
+        targetX = 640.0f; targetY = 360.0f;
+        backgroundTime = 0.0f;
+    }
     inline void SelectStage(int stage) {
         const int index = (std::max)(0, (std::min)(3, stage - 1));
         if (index != stageIndex) {
             stageIndex = index;
-            cameraX = 640.0f; cameraY = 360.0f;
-            targetX = 640.0f; targetY = 360.0f;
-            backgroundTime = 0.0f;
+            ResetRuntime();
         }
     }
     inline void SetTarget(float x, float y) { targetX = x; targetY = y; }

@@ -16,7 +16,6 @@ namespace CloudRuntime {
 #pragma region 背景
 
 		//// 背景
-		//DrawSpriteC(sprBg, 640.0f, 360.0f, 1280.0f, 720.0f, 255.0f);
 
 		const auto& background = CameraBackgroundTuning::Current();
 		const bool editedBackground = AssetEditor::DrawScrollingImage(AssetEditor::Background3,
@@ -356,7 +355,7 @@ namespace CloudRuntime {
 		camera.Set(RenderCamera::Effect);
 		// 突撃の着弾フラッシュ
 		if (attack == 2 && timer >= 155 && timer < 162) {
-			RenderCameraDraw::Box(0, 0, 1280, 720, 0.0f, 0xFFFFFF60, kFillModeSolid);
+			RenderCameraDraw::FillRect(0, 0, 1280, 720, 0xFFFFFF60);
 		}
 
 		// 風(下に落ちた時の、吹き上げる演出)
@@ -365,7 +364,7 @@ namespace CloudRuntime {
 			for (int i = 0; i < 12; i++) {
 				int windX = 80 + i * 100;
 				int windY = 720 - (frame * 30 + i * 97) % 720;
-				RenderCameraDraw::Line(windX, windY, windX, windY + 60, 0xFFFFFF00 | windA);
+				RenderCameraDraw::DrawStrip(windX, windY, windX, windY + 60, 0xFFFFFF00 | windA);
 			}
 		}
 
@@ -375,7 +374,7 @@ namespace CloudRuntime {
 		// フェードアウト(目玉が画面の外へ出たら、だんだん暗くなる)
 		if (endT > 0) {
 			float fadeRate = Clamp01(static_cast<float>(endT) / kEndFadeFrames);
-			RenderCameraDraw::Box(0, 0, kWindowWidth, kWindowHeight, 0.0f, 0x00000000 | static_cast<unsigned int>(ClampAlpha(255.0f * fadeRate)), kFillModeSolid);
+			RenderCameraDraw::FillRect(0, 0, kWindowWidth, kWindowHeight, 0x00000000 | static_cast<unsigned int>(ClampAlpha(255.0f * fadeRate)));
 			if (endT >= kEndFadeFrames) {
 				//クリア処理
 			}

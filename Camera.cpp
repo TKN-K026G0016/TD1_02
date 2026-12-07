@@ -74,6 +74,9 @@ static void UpdateWorldToScreenMatrix(void) {
 
 void InitCamera(void) {
     camera = {};
+    largeArenaCamera = false;
+    freeArenaCamera = false;
+    largeTarget = {};
     zoomOverride = 0.0f;
     extraScreenOffset = {};
     UpdateWorldToScreenMatrix();   // ゼロ行列のままToScreenが呼ばれると w==0 でassertする

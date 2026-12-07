@@ -19,6 +19,7 @@ namespace StageBattleInternal {
         Vector2 bossTarget{};
         bool showDebugOverlay = false;
         int clearDelayFrames = 0;
+        int previousScrewGrip[2] = { -1, -1 };
     };
     extern BattleContext battleContext;
     inline std::string CameraBGFilePath() {

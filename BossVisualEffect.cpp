@@ -61,10 +61,10 @@ void BossVisualEffect::DrawBehind(Vector2 pos) const {
         // 段階的に詰まる「照準BOX」4個。線を大量に使わない。
         const float r = 76.0f - 52.0f * warningProgress_;
         const unsigned int color = (modeFrame_ / 4) % 2 ? 0xFC4E4EFF : 0xFFAAA5FF;
-        PortalDraw::Box({ aimPosition_.x - r,aimPosition_.y }, 4, 18, color);
-        PortalDraw::Box({ aimPosition_.x + r,aimPosition_.y }, 4, 18, color);
-        PortalDraw::Box({ aimPosition_.x,aimPosition_.y - r * 0.33f }, 20, 4, color);
-        PortalDraw::Box({ aimPosition_.x,aimPosition_.y + r * 0.33f }, 20, 4, color);
+        PortalDraw::WarningBox({ aimPosition_.x - r,aimPosition_.y }, 4, 18, color);
+        PortalDraw::WarningBox({ aimPosition_.x + r,aimPosition_.y }, 4, 18, color);
+        PortalDraw::WarningBox({ aimPosition_.x,aimPosition_.y - r * 0.33f }, 20, 4, color);
+        PortalDraw::WarningBox({ aimPosition_.x,aimPosition_.y + r * 0.33f }, 20, 4, color);
     }
     // 残像は2個の薄いBOXだけ（高速で動くときだけ）。
     if (mode_ == BossVfxMode::Rush ||
@@ -113,6 +113,6 @@ void BossVisualEffect::DrawFront() const {
         RenderCameraDraw::Box(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, 0xFFFFFF22, kFillModeSolid);
 }
 void BossVisualEffect::DrawBullet(Vector2 p, Vector2 velocity) const {
-    PortalDraw::Box(p, 13.0f, 13.0f, 0xFFD488FF);
-    PortalDraw::Box({ p.x - velocity.x * 1.3f,p.y - velocity.y * 1.3f }, 7, 7, 0xFFB26B66);
+    PortalDraw::Circle(p, 6.5f, 0xFFD488FF);
+    PortalDraw::Circle({ p.x - velocity.x * 1.3f, p.y - velocity.y * 1.3f }, 3.5f, 0xFFB26B66);
 }

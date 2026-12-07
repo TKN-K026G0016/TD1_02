@@ -18,10 +18,7 @@ float seVolume = 1.0f;
 
 
 void InitSe(void) {
-	SE temp[ToInt(SeType::Count)] = {
-		//Sample
-		{Novice::LoadAudio("./resources/common/fanfare.wav"), 1.0f},
-
+	const SE temp[] = {
 		//Menu
 		{Novice::LoadAudio("./resources/audio/se/menu/confirm.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/menu/cancel.wav"), 1.0f},
@@ -94,6 +91,7 @@ void InitSe(void) {
 
 	};
 
+	static_assert(sizeof(temp) == sizeof(ses));
 	memcpy(ses, temp, sizeof(ses));
 }
 

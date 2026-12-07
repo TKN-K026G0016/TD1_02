@@ -128,8 +128,6 @@ void StageBattle::Draw() {
     else if (battleContext.boss.IsWaking()) RenderCameraDraw::Print(975, 155, "WAKE BLAST! FALL BACK!");
     else if (battleContext.boss.IsDizzy())
         RenderCameraDraw::Print(975, 155, "WIRE DODGE SUCCESS! COUNTER CHANCE!");
-    //else if (battleContext.boss.IsWeakPointOpen())
-    //    RenderCameraDraw::Print(975, 155, "CORE BONUS DAMAGE!");
     camera.Set(RenderCamera::Text);
     // クリア表示(STAGE n CLEAR! / COPTER DOWN!)は出さない。撃破後はStage.cppが演出を自動で始める
 #ifdef _DEBUG

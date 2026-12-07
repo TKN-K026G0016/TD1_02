@@ -111,9 +111,6 @@ struct DataExplosionBullet {
 	Vector2 size = { 128, 128 };
 	//移動速度
 	float moveSpeed = 25.0f;
-
-	//ダメージ量
-	int damage = 10;
 	float hitRadius = 80.0f;
 
 	float shakeCameraPow = 10.0f;
@@ -158,7 +155,6 @@ struct DataNapalmBullet {
 	float breakMargin = 0.5f;
 
 	float hitRadius = 90.0f;
-	int damage = 5;
 
 	Texture texture = {};
 };
@@ -239,8 +235,6 @@ struct DataBounceCutterForm4 {
 	float hitRadius = 60;
 
 	Vector2 size = { 128, 128 };
-
-	int damage = 10;
 
 	float rotateSpeed = ToFloat(M_PI) / 30.0f;
 
@@ -510,7 +504,6 @@ void BounceCutter::BreakItSelf(void) {
 void BounceCutter::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, size_, rotateTheta_, false);
 
-	//DrawHitCircle(pos_, dataBounceCutter.hitRadius, RED, true);
 }
 
 bool BounceCutter::GetIsShoot(void) const {
@@ -524,6 +517,8 @@ bool BounceCutter::GetIsShoot(void) const {
 
 void ExplosionBulletSight::Init(void) {
 	isShoot_ = false;
+	pos_ = {};
+	playSearchSeTimer_.Reset();
 
 	texture_ = GetTexture(TextureType::BossForm4WarnSign);
 }
@@ -643,7 +638,7 @@ void ExplosionBullet::Update(void) {
 		CreateExplosionEffect(pos_, TypeDrawEffect::Obj);
 
 		//ダメージ判定
-		TryDamagePlayerStage4(pos_, dataExplosionBullet.hitRadius, dataExplosionBullet.damage);
+		TryDamagePlayerStage4(pos_, dataExplosionBullet.hitRadius, Stage4::ExplosionBulletDamage());
 
 		//振動
 		ShakeCamera(dataExplosionBullet.shakeCameraPow, dataExplosionBullet.shakeCameraTime);
@@ -723,7 +718,7 @@ void NapalmBullet::Move(void) {
 	pos_.y += sinf(shootTheta_) * dataNapalmBullet.moveSpeed;
 
 	//Playerとの当たり判定
-	TryDamagePlayerStage4(pos_, dataNapalmBullet.hitRadius, dataNapalmBullet.damage);
+	TryDamagePlayerStage4(pos_, dataNapalmBullet.hitRadius, Stage4::NapalmBulletDamage());
 
 	//一定時間で炎を生成
 	createFlameTimer_.CountUp();
@@ -751,7 +746,6 @@ void NapalmBullet::Move(void) {
 void NapalmBullet::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, dataNapalmBullet.size, shootTheta_, false);
 
-	//DrawHitCircle(pos_, dataNapalmBullet.hitRadius, RED, true);
 }
 
 #pragma endregion
@@ -972,7 +966,7 @@ void BounceCutterForm4::Move(void) {
 
 #pragma region 当たり判定
 
-	TryDamagePlayerStage4(pos_, dataBounceCutterForm4.hitRadius, dataBounceCutterForm4.damage);
+	TryDamagePlayerStage4(pos_, dataBounceCutterForm4.hitRadius, Stage4::CutterDamage());
 
 #pragma endregion
 
@@ -996,7 +990,6 @@ void BounceCutterForm4::BreakItSelf(void) {
 void BounceCutterForm4::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, dataBounceCutterForm4.size, rotateTheta_, false);
 
-	//DrawHitCircle(pos_, dataBounceCutterForm4.hitRadius, RED, true);
 }
 
 bool BounceCutterForm4::GetIsShoot(void) const {

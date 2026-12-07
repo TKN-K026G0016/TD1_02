@@ -94,8 +94,8 @@ void PortalPlayer::Draw() const {
         const float length = PortalConfig::kAttackReach * (0.22f + 0.78f * std::sin(t * 3.14159265f));
         const Vector2 end = Add(position_, Mul(normalAttackDirection_, length));
         const Vector2 normal = { -normalAttackDirection_.y,normalAttackDirection_.x };
-        PortalDraw::Line(Add(position_, Mul(normal, 5)), Add(end, Mul(normal, 5)), 0xFFFFFFFF);
-        PortalDraw::Line(Sub(position_, Mul(normal, 5)), Sub(end, Mul(normal, 5)), 0xBE4BFFFF);
+        PortalDraw::DrawStrip(Add(position_, Mul(normal, 5)), Add(end, Mul(normal, 5)), 0xFFFFFFFF);
+        PortalDraw::DrawStrip(Sub(position_, Mul(normal, 5)), Sub(end, Mul(normal, 5)), 0xBE4BFFFF);
         PortalDraw::Box(end, 13.0f, 13.0f, 0xF7D6FFFF);
     }
     // 【空中回転攻撃】画像なし：円を描くかわりに短い線の触手が周囲を回る。
@@ -112,7 +112,7 @@ void PortalPlayer::Draw() const {
                 const float t = i / 4.0f;
                 const float angle = theta + t * 0.55f * std::sin(animationFrame_ * 0.4f + arm);
                 const Vector2 now = Add(position_, { std::cos(angle) * radius * t,std::sin(angle) * radius * t });
-                PortalDraw::Line(previous, now, 0xE5B4FFFF);
+                PortalDraw::DrawStrip(previous, now, 0xE5B4FFFF);
                 previous = now;
             }
             PortalDraw::Box(previous, 9.0f, 9.0f, 0xFFFFFFFF);
@@ -126,8 +126,8 @@ void PortalPlayer::Draw() const {
         const float angle = grappleSpinTick_ * 0.24f;
         const Vector2 tip = { std::cos(angle) * PortalConfig::kGrappleSpinRadius,
                            std::sin(angle) * PortalConfig::kGrappleSpinRadius };
-        PortalDraw::Line(Add(position_, Mul(tip, 0.24f)), Add(position_, tip), 0xF5B9FFFF);
-        PortalDraw::Line(Sub(position_, Mul(tip, 0.24f)), Sub(position_, tip), 0xB769EFFF);
+        PortalDraw::DrawStrip(Add(position_, Mul(tip, 0.24f)), Add(position_, tip), 0xF5B9FFFF);
+        PortalDraw::DrawStrip(Sub(position_, Mul(tip, 0.24f)), Sub(position_, tip), 0xB769EFFF);
     }
 
     // 【自動射出モーション】足元の小さなBOXの噴き出しだけでスピード感を出す。

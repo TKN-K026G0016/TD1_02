@@ -35,14 +35,16 @@ PortalCommands PortalInput::Read() {
     Vector2 keyboardAim = { out.move,static_cast<float>((keys[DIK_W] != 0) - (keys[DIK_S] != 0)) };
     out.aim = Length(arrows) > 0.05f ? EightDirections(arrows) : keyboardAim;
     out.aimExplicit = Length(arrows) > 0.05f || keys[DIK_W] != 0 || keys[DIK_S] != 0;
-    // F2で2本の触手を交互・同時に切り替える。
     const bool leftTentacle = keys[DIK_Q] || keys[DIK_J] ||
         Novice::IsPressButton(0, kPadButton8) || Novice::IsPressButton(0, kPadButton14);
     const bool rightTentacle = keys[DIK_E] || keys[DIK_K] ||
         Novice::IsPressButton(0, kPadButton9) || Novice::IsPressButton(0, kPadButton15);
+#ifndef PORTAL_RELEASE
+    // F2で2本の触手を交互・同時に切り替える。
     const bool modeKey = keys[DIK_F2] != 0;
     if (modeKey && !previousModeKey_) grappleMode_ = 1 - grappleMode_;
     previousModeKey_ = modeKey;
+#endif
     out.grappleMode = grappleMode_;
     out.releaseTentacle = keys[DIK_LSHIFT] || keys[DIK_RSHIFT];
     bool attack = leftTentacle || rightTentacle;

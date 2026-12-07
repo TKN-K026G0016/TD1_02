@@ -33,6 +33,7 @@ namespace Story {
     // 第四ボス: 城に到着 → 古代兵器 → 黒フェード。黒が明けてからonFinish(=ROUND演出)を呼ぶ
     void StartBoss4Pre(std::function<void()> onFinish);
 
+    void CancelBattleOverlay(); // リトライで進行中の演出と完了コールバックを破棄
     bool UpdateOverlay();   // 演出中はtrue(=戦闘を止める)。毎フレーム呼んでよい
     void DrawOverlay();     // DrawStageの最後で呼ぶ
     bool IsPlaying();
