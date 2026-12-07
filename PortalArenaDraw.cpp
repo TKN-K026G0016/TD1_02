@@ -47,9 +47,11 @@ namespace {
             DrawTextureAsObj(*fallback, { 640, 360 }, { 1280, 720 }, 0.0f, false);
             return true;
         }
-        const AssetEditor::Slot slots[3] = { background,AssetEditor::Custom1,AssetEditor::Custom2 };
+        // 追加PNG 1・2はステージ2の中景・近景として描画する。
+        const AssetEditor::Slot slots[] = { background, AssetEditor::Custom1, AssetEditor::Custom2 };
+        const int layerCount = BackgroundLayerCount(background == AssetEditor::Background2);
         bool drew = false;
-        for (int i = 0;i < 3;++i) {
+        for (int i = 0; i < layerCount; ++i) {
             const auto& a = AssetEditor::assets[slots[i]];
             const bool registered = a.handle >= 0 && a.width > 0 && a.height > 0;
             const bool useFallback = !registered && i == 0 && fallback && CanDrawTexture(*fallback);
