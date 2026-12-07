@@ -59,28 +59,7 @@ namespace CloudRuntime {
 		// 太陽(雲の後ろから出てくる)
 		if (attack == 5 && sunR > 0.0f) {
 			float d = sunR * 2.56f; // 画像の円の半径が画像の約78%なので、その分大きく描く
-			float sunShakeX = 0.0f;
-			if (sunLoosen > 0.0f && sunBroken == false && frame % 2 == 0) {
-				sunShakeX = (frame % 4 == 0) ? kStakeShakePx * 0.5f : -kStakeShakePx * 0.5f;   // 巻かれている間は少し震える
-			}
-			DrawSpriteC(sprSun, kSunX + sunShakeX, kSunY, d, d, 255.0f);
-			// 耐久バー(巻かれて減った時だけ)
-			float sunHpRate = 1.0f - sunLoosen / kSunLoosenToBreak;
-			if (sunHpRate < 0.0f) { sunHpRate = 0.0f; }
-			if (sunHpRate < 1.0f && sunBroken == false) {
-				int sunBarW = 120;
-				int sunBarX = static_cast<int>(kSunX) - sunBarW / 2;
-				int sunBarY = static_cast<int>(kSunY - sunR) - 18;
-				unsigned int sunBarCol = 0xE04040FFu;
-				if (sunHpRate > 0.6f) {
-					sunBarCol = 0x60E060FFu;
-				}
-				else if (sunHpRate > 0.3f) {
-					sunBarCol = 0xF0C030FFu;
-				}
-				RenderCameraDraw::Box(sunBarX, sunBarY, sunBarW, 6, 0.0f, 0x000000B0u, kFillModeSolid);
-				RenderCameraDraw::Box(sunBarX, sunBarY, static_cast<int>(sunBarW * sunHpRate), 6, 0.0f, sunBarCol, kFillModeSolid);
-			}
+			DrawSpriteC(sprSun, kSunX, kSunY, d, d, 255.0f);
 			// 60〜220フレームで、回りながら外へ広がって、また太陽のそばへ戻ってくる
 			const float orbRate = sunR / 80.0f;
 			for (int k = 0; k < 8; k++) {
@@ -258,10 +237,31 @@ namespace CloudRuntime {
 					continue;
 				}
 				float bob = sinf(frame * 0.05f + i * 1.3f) * 3.0f * bossScale;   // かたまりごとに、すこしずつ上下にゆれる
-				float partX = bossX + hitShake + kPartDef[i][0] * bossScale * stretchSX;
-				float partY = bossDrawY + kPartDef[i][1] * bossScale * stretchSY + bob;
+				float relX = kPartDef[i][0] * bossScale * stretchSX;
+				float relY = kPartDef[i][1] * bossScale * stretchSY + bob;
 				float partScale = kPartDef[i][2] * bossScale;
-				DrawSpriteC(bossSprite, partX, partY, bossSprite.w * partScale * stretchSX, bossSprite.h * partScale * stretchSY, bossAlpha);
+				float partAlpha = bossAlpha;
+
+				// 登場演出
+				if (gatherT < kGatherFrames) {
+					float gatherP = Clamp01(static_cast<float>(gatherT - i * kGatherStagger) / kGatherTravel);
+					if (gatherP <= 0.0f) {
+						continue;   // まだ来ていない
+					}
+					float gatherE = EaseOut(gatherP);
+					float fromAngle = static_cast<float>(i) * 2.0f * kPi / kCloudPartNum + 0.7f;
+					float away = (1.0f - gatherE) * kGatherDist * bossScale;
+					float gx = relX + cosf(fromAngle) * away;
+					float gy = relY + sinf(fromAngle) * away * 0.7f;
+					float swirl = (1.0f - gatherE) * kGatherSwirl;
+					relX = gx * cosf(swirl) - gy * sinf(swirl);
+					relY = gx * sinf(swirl) + gy * cosf(swirl);
+					partScale *= 0.4f + 0.6f * gatherE;
+					partAlpha *= Clamp01(gatherP * 2.5f);
+				}
+				float partX = bossX + hitShake + relX;
+				float partY = bossDrawY + relY;
+				DrawSpriteC(bossSprite, partX, partY, bossSprite.w * partScale * stretchSX, bossSprite.h * partScale * stretchSY, partAlpha);
 			}
 			camera.Set(RenderCamera::Boss);
 			// 雲の中央の目玉(雲と同じ位置・大きさ・濃さで描く)
@@ -370,9 +370,6 @@ namespace CloudRuntime {
 		}
 
 		camera.Set(RenderCamera::Text);
-		// 説明
-		RenderCameraDraw::Print(8, 40, "A/D:MOVE  W/S:AIM  SPACE:JUMP  Q/J:TENTACLE L  E/K:TENTACLE R(HOLD:PULL)");
-		RenderCameraDraw::Print(8, 60, "LSHIFT:RELEASE  F:RESET  F7:STAGE 1");
 
 		camera.Set(RenderCamera::None);
 		// フェードアウト(目玉が画面の外へ出たら、だんだん暗くなる)
@@ -387,7 +384,6 @@ namespace CloudRuntime {
 		///
 
 		camera.Set(RenderCamera::Text);
-		if (endT >= kEndFadeFrames) RenderCameraDraw::Print(510, 340, "STAGE 3 CLEAR!  F7: STAGE 1");
 		// ゲームオーバーの赤い幕は DrawPlay() の最後で描く(UIより手前に出すため)
 	}
 }

@@ -75,6 +75,9 @@ void InitSe(void) {
 		{Novice::LoadAudio("./resources/audio/se/event/message_skip.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/event/voice_player.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/event/voice_boss.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/event/shout_1.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/event/shout_2.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/event/shout_3.wav"), 1.0f},
 
 		{Novice::LoadAudio("./resources/audio/se/event/fusion_obj.mp3"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/event/warning_jingle.wav"), 1.0f},

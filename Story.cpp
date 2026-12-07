@@ -26,6 +26,20 @@ float GetCameraZoom(void);                // Camera.cpp(Camera.hにあれば重�
 
 namespace {
 
+// ---- イベント用SE(差し替えやすいようここにまとめる)
+constexpr SeType kSeGate     = SeType::PassForm2;             // ゲート(ワープ)が開く
+constexpr SeType kSeJump     = SeType::Jump;                  // 主人公のジャンプ
+constexpr SeType kSeThud     = SeType::BreakPartsByPeelOff2;  // 着地・ドン
+constexpr SeType kSeTentacle = SeType::ShootTenacle;          // 触手を振りかぶる
+constexpr SeType kSeSlam     = SeType::BreakPartsByPeelOff1;  // 触手で叩きつけて背景がはがれる
+constexpr SeType kSeSmoke    = SeType::Thunder;               // 不穏な煙
+constexpr SeType kSeFusion   = SeType::FusionBossToObj;       // 黒丸の顕現・吸収
+constexpr SeType kSeSurprise = SeType::SearchAlarm;           // 「!」
+constexpr SeType kSeBoom     = SeType::Explosion;             // 爆発・大きな衝撃
+constexpr SeType kSeWarning  = SeType::WarningEventJingle;    // 古代兵器の出現
+constexpr SeType kSeWhoosh   = SeType::FlyCutter;             // 黒丸・飛行機などが飛んでいく
+constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震え
+
     // ---------------------------------------------------------------- 定数
     const char kDir[] = "./resources/texture/cutscene/";
     const char kPlayerDir[] = "./resources/texture/player/video_sample/";
@@ -295,6 +309,7 @@ namespace {
             w.paperVy = -10.0f;
             w.paperVr = -0.03f;
             w.peelShake = 26.0f;
+            PlaySe(kSeSlam);
             PlayBgmFade(BgmType::OpeningPeel, 0.04f);   // 背景が吹き飛ばされる瞬間にBGM変更
         }
         if (w.paperHit) {
@@ -707,7 +722,7 @@ namespace {
 
         // 「なっげ～ですわ～」→ 触手で説明文と背景を引きはがす
         s.SayAt("op_01", { 980.0f, 560.0f });
-        s.Do([] { w.bg = Bg::Room; w.playerOn = true; w.faceRight = false; w.player = kPlayerRoom; w.peeling = true; w.peelT = 0; w.paperHit = false; w.peelFlash = 0; w.peelShake = 0; w.peelDone = false; for (auto& bd : w.bands) bd = Band{}; });
+        s.Do([] { w.bg = Bg::Room; w.playerOn = true; w.faceRight = false; w.player = kPlayerRoom; w.peeling = true; PlaySe(kSeTentacle); w.peelT = 0; w.paperHit = false; w.peelFlash = 0; w.peelShake = 0; w.peelDone = false; for (auto& bd : w.bands) bd = Band{}; });
         s.WaitFor([] { return w.peelDone; });
         s.Do([] { w.paper = false; w.peeling = false; });
         s.Wait(45);
@@ -724,7 +739,7 @@ namespace {
         // 箱が上から落ちてきて、ドンと着地(少し跳ねる)
         s.Do([] { w.boxOn = 1.0f; w.boxDy = -(kBox.y + 60.0f); });
         s.Frames(22, [](float k) { w.boxDy = L(-(kBox.y + 60.0f), 0.0f, k); }, Ease::In);
-        s.Do([] { Shake(3.0f, 6); });
+        s.Do([] { Shake(3.0f, 6); PlaySe(kSeThud); });
         s.Do([] { w.boxDy = 0.0f; });
         s.Say("op_08");
 
@@ -732,13 +747,14 @@ namespace {
         s.Wait(15);
         s.Do([] { ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f); });   // 箱を開けたところでフェードして無音に
         s.Tween(&w.lid, 1.0f, 30, Ease::Out);
-        s.Do([] { w.smokeOn = true; EmitSmoke(kBox, 6); });   // 煙は場面が変わる(落下)まで出し続ける
+        s.Do([] { w.smokeOn = true; EmitSmoke(kBox, 6); PlaySe(kSeSmoke); });   // 煙は場面が変わる(落下)まで出し続ける
         s.Wait(45);
         s.Say("op_09");
         // 箱から出た煙が一点に集まって、黒い目玉になる(顕現)
         s.Do([] {
             w.smokeTarget = { kBox.x, kBox.y - 85.0f };
             w.eyeOn = true; w.eyeFloat = false; w.eye = w.smokeTarget; w.eyeScale = 0.4f; w.eyeAlpha = 0.0f;
+            PlaySe(kSeFusion);
             PlayBgmFade(BgmType::OpeningEye);   // 黒丸が出てきたところで新しいBGM
             });
         s.Frames(70, [](float k) {
@@ -757,12 +773,13 @@ namespace {
 
         // 黒丸はゲートを開いて逃走: 「!」で固まる → 少し引いてためる → ゲートへ一直線(小さくならず、入りながら薄くなる)
         s.Wait(15);
-        s.Do([] { w.gateA = kEyeGateRoom; w.gateAColor = kPurple; });
+        s.Do([] { w.gateA = kEyeGateRoom; w.gateAColor = kPurple; PlaySe(kSeGate); });
         s.Tween(&w.gateAOpen, 1.0f, 30, Ease::Out);
-        s.Do([] { w.eyeFloat = false; w.surprise = 25.0f; w.eyeFrom = w.eye; });
+        s.Do([] { w.eyeFloat = false; w.surprise = 25.0f; PlaySe(kSeSurprise); w.eyeFrom = w.eye; });
         s.Wait(20);
         s.Frames(8, [](float k) { w.eye = { w.eyeFrom.x + 14.0f * k, w.eyeFrom.y + 3.0f * k }; }, Ease::Out);   // ゲートと反対へ少し引く
         s.Do([] { w.eyeFrom = w.eye; });
+        s.Do([] { PlaySe(kSeWhoosh); });
         s.Frames(30, [](float k) {
             w.eye = { L(w.eyeFrom.x, kEyeGateRoom.x, k), L(w.eyeFrom.y, kEyeGateRoom.y, k) };
             if (k > 0.6f) w.eyeAlpha = 1.0f - (k - 0.6f) / 0.4f; else w.eyeAlpha = 1.0f;
@@ -773,7 +790,7 @@ namespace {
         s.Say("op_13");
 
         // 主人公もゲートを出してくぐる
-        s.Do([] { w.faceRight = true; w.gateB = kPlayerGateRoom; w.gateBColor = kPink; });
+        s.Do([] { w.faceRight = true; w.gateB = kPlayerGateRoom; w.gateBColor = kPink; PlaySe(kSeGate); });
         s.Wait(10);
         s.Tween(&w.gateBOpen, 1.0f, 25, Ease::Out);
         s.Frames(45, [](float k) {   // 小さくならず、普通に歩いて近寄り、ゲートに入りながら薄くなる
@@ -788,7 +805,7 @@ namespace {
         // 黒い画面を落ちていく
         s.Tween(&w.black, 1.0f, 25, Ease::Linear);
         s.Do([] {
-            w.bg = Bg::Falling; w.smokeOn = false; w.playerOn = true; w.faceRight = true;
+            PlaySe(kSeWhoosh); w.bg = Bg::Falling; w.smokeOn = false; w.playerOn = true; w.faceRight = true;
             w.player = { kFallX, -90.0f }; w.pScale = 1.0f; w.pRot = 0.0f; w.playerAlpha = 1.0f; w.fallT = 0.0f;
             });
         s.Tween(&w.black, 0.0f, 20, Ease::Linear);
@@ -803,6 +820,7 @@ namespace {
             });
 
         // 暗転して、第一ボスの画面へ。着地はボス前の演出(BuildPre)が、本物のステージの上で見せる
+        s.Do([] { PlaySe(SeType::SceneChange); });
         s.Tween(&w.black, 1.0f, 18, Ease::Linear);
         s.Wait(10);
 
@@ -815,7 +833,7 @@ namespace {
         s.Clear();
         // OPの暗転の続き: 暗転が明けるとそこはもう第一ボスの本物の画面(杭も床も同じ)。上のゲートから出て着地する
         w.black = 1.0f; w.hideBoss = true; w.hidePlayer = true; w.playerOn = false;
-        s.Do([] { w.gateA = { w.playerScreen.x, w.playerScreen.y - 310.0f }; w.gateAColor = kPink; w.gateARot = kPi * 0.5f; });   // 下向きのゲート
+        s.Do([] { w.gateA = { w.playerScreen.x, w.playerScreen.y - 310.0f }; w.gateAColor = kPink; w.gateARot = kPi * 0.5f; PlaySe(kSeGate); });   // 下向きのゲート
         s.Tween(&w.black, 0.0f, 25, Ease::Linear);
         s.Tween(&w.gateAOpen, 1.0f, 25, Ease::Out);
         s.Do([] { w.playerOn = true; w.faceRight = true; w.player = w.gateA; w.pScale = 1.0f; w.pRot = 0.0f; w.playerAlpha = 0.0f; });
@@ -823,7 +841,7 @@ namespace {
             w.player.y = L(w.gateA.y, w.playerScreen.y, k);
             if (k < 0.4f) w.playerAlpha = k / 0.4f; else w.playerAlpha = 1.0f;
             }, Ease::In);
-        s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; Shake(4.0f, 6); ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f); });   // 着地: ここでBGMをフェードして無音に
+        s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; Shake(4.0f, 6); PlaySe(kSeThud); ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f); });   // 着地: ここでBGMをフェードして無音に
         s.Tween(&w.gateAOpen, 0.0f, 20, Ease::In);
         s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; w.playerAlpha = 1.0f; });   // 本物のプレイヤー(同じ位置)に戻すまで、演出の絵をそのまま出し続ける
         s.Wait(10);
@@ -831,20 +849,22 @@ namespace {
         s.Wait(20);
         s.Say("pre_01");
         // 黒丸が画面外からふわふわ登場
+        s.Do([] { PlaySe(kSeWhoosh); });
         s.Frames(90, [](float k) { w.eye = { L(1500.0f, w.bossScreen.x, k), L(140.0f, w.bossScreen.y, k) }; }, Ease::Out);
         s.Do([] { w.eyeFloat = true; });
         s.Wait(15);
         s.Say("pre_02");
         s.Say("pre_03");
         // ゴミの塊を集めて画面を白く(メタトンEX風)
-        s.Do([] { InitGather(); });
+        s.Do([] { InitGather(); PlaySe(kSeFusion); });
         s.Frames(170, [](float k) {
             w.gather = k;
             w.eyeScale = 1.0f + 0.9f * k * k;
             w.white = k > 0.55f ? std::pow((k - 0.55f) / 0.45f, 2.0f) : 0.0f;
             if (((int)(k * 170.0f)) % 12 == 0) Shake(3.0f + 6.0f * k, 6);
+            if (((int)(k * 170.0f)) % 24 == 0) PlaySe(kSeRumble);
             });
-        s.Do([] { w.white = 1.0f; });
+        s.Do([] { w.white = 1.0f; PlaySe(kSeBoom); });
         s.Wait(20);
         s.OnFinish([fin] {
             w.hideBoss = false; w.junkMode = 0; w.eyeOn = false;
@@ -862,14 +882,18 @@ namespace {
         // カメラを引く(演出が終わるまで引いたまま)。倒れた機械が震える(だんだん強く)
         s.Do([] { SetCameraZoomOverride(kPullZoom); w.bossOff = {}; });
         s.Frames(70, [](float k) {
+            if (w.animFrame % 20 == 0) PlaySe(kSeRumble);
             w.bossOff = { std::sin(w.animFrame * 1.9f) * (1.5f + 7.0f * k), std::cos(w.animFrame * 2.7f) * (1.0f + 3.0f * k) };
             });
         // 機械が下へ落ちていく(画面の外まで)。その裏から黒い目玉が現れる
-        s.Do([] { SpawnBurst({ w.bossScreen.x + w.bossOff.x, w.bossScreen.y + w.bossOff.y }, 24); w.eyeOn = true; w.eyeFloat = true; w.eyeAlpha = 0.0f; });
+        s.Do([] { SpawnBurst({ w.bossScreen.x + w.bossOff.x, w.bossScreen.y + w.bossOff.y }, 24); w.eyeOn = true; w.eyeFloat = true; w.eyeAlpha = 0.0f; PlaySe(kSeBoom); });
         s.Frames(80, [](float k) {
             const float z = GetCameraZoom();
             w.bossOff = { std::sin(w.animFrame * 1.9f) * 8.0f * (1.0f - k), k * 1000.0f };
-            if (w.animFrame % 8 == 0) EmitBossExplosionBurst(gBossWorld, w.bossOff.y);
+            if (w.animFrame % 8 == 0) {
+                EmitBossExplosionBurst(gBossWorld, w.bossOff.y);
+                if (w.animFrame % 16 == 0) PlaySe(kSeBoom);
+            }
             float reveal = (k - 0.3f) / 0.4f;   // 機械が下がるにつれて目玉が現れる
             if (reveal < 0.0f) reveal = 0.0f;
             if (reveal > 1.0f) reveal = 1.0f;
@@ -880,6 +904,7 @@ namespace {
         s.Do([] { w.bossOff = {}; w.hideBoss = true; w.eyeAlpha = 1.0f; });   // 機械は画面の外へ消えた
         s.Wait(15);
         // 黒い目玉が上へ昇っていく
+        s.Do([] { PlaySe(kSeWhoosh); });
         s.Frames(65, [](float k) {
             const float z = GetCameraZoom();
             w.eyeFloat = false;
@@ -902,9 +927,10 @@ namespace {
             w.gateA = { w.player.x, w.player.y - 260.0f * z };
             w.gateAColor = kPink; w.gateARot = kPi * 0.5f;   // 下向きのゲート
             });
+        s.Do([] { PlaySe(kSeGate); });
         s.Tween(&w.gateAOpen, 1.0f, 16, Ease::Out);
         s.Wait(6);
-        s.Do([] { w.eyeFrom = w.player; });
+        s.Do([] { w.eyeFrom = w.player; PlaySe(kSeJump); });
         s.Frames(26, [](float k) {                // ジャンプ: 勢いよく飛び上がってゲートへ
             w.player = { L(w.eyeFrom.x, w.gateA.x, k), L(w.eyeFrom.y, w.gateA.y, k) };
             w.playerAlpha = k > 0.7f ? 1.0f - (k - 0.7f) / 0.3f : 1.0f;
@@ -932,18 +958,21 @@ namespace {
             w.planeOn = true; w.planePos = { 1000.0f, 190.0f }; w.planeScale = 0.55f;
             w.eyeOn = true; w.eyeFloat = true; w.eyeScale = 1.0f; w.eye = { 860.0f, 520.0f };   // 既にそこに居た黒丸
             });
+        s.Do([] { PlaySe(SeType::SceneChange); });
         s.Tween(&w.blinds, 0.0f, 40, Ease::InOut);
         s.Wait(15);
         // ゲートは使わず、画面の下からジャンプして、地面より少し飛びすぎてから着地(背景は動いている)
         s.Do([] { w.playerOn = true; w.faceRight = true; w.player = { w.playerScreen.x, 820.0f }; w.pScale = 1.0f; w.pRot = 0.0f; w.playerAlpha = 1.0f; });
+        s.Do([] { PlaySe(kSeJump); });
         s.Frames(34, [](float k) { w.player.y = L(820.0f, w.playerScreen.y - 130.0f, k); }, Ease::Out);              // 勢いよく飛び上がる(飛びすぎ)
         s.Frames(20, [](float k) { w.player.y = L(w.playerScreen.y - 130.0f, w.playerScreen.y, k); }, Ease::In);    // 落ちて着地
-        s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; Shake(4.0f, 6); w.surprise = 40.0f; });
+        s.Do([] { w.player = w.playerScreen; w.squash = 0.0f; Shake(4.0f, 6); w.surprise = 40.0f; PlaySe(kSeThud); PlaySe(kSeSurprise); });
         // 黒丸が驚く(動きは付けない)
         s.Wait(14);
         s.Wait(10);
         // 黒丸は上部画面外へ逃げ、奥で小さくなってから飛行機へ降ってくる
         s.Do([] { w.eyeFrom = w.eye; });
+        s.Do([] { PlaySe(kSeWhoosh); });
         s.Frames(36, [](float k) {
             w.eyeFloat = false;
             w.eye = { L(w.eyeFrom.x, w.planePos.x, k), L(w.eyeFrom.y, -120.0f, k) };
@@ -960,14 +989,16 @@ namespace {
             w.eye.y = L(w.eyeFrom.y, w.planePos.y - 8.0f, k);
             w.eyeScale = 0.35f;
             }, Ease::In);
-        s.Do([] { w.eye = { w.planePos.x, w.planePos.y - 8.0f }; Shake(3.0f, 5); });
+        s.Do([] { w.eye = { w.planePos.x, w.planePos.y - 8.0f }; Shake(3.0f, 5); PlaySe(SeType::Thunder); });
         // 乗っ取り
+        s.Do([] { PlaySe(kSeFusion); });
         s.Frames(30, [](float k) {
             w.planeTaken = k;
             w.eye = { w.planePos.x, w.planePos.y - 8.0f };
             if (((int)(k * 30)) % 6 == 0) Shake(2.0f, 3);
             });
         // 上へ飛んでいく
+        s.Do([] { PlaySe(kSeWhoosh); });
         s.Frames(80, [](float k) {
             w.planePos.y = L(190.0f, -160.0f, k);
             w.planeRot = -0.5f * k;
@@ -991,13 +1022,17 @@ namespace {
         // 第一ボス後と同じ: カメラを引く → 機械が震える → 下へ落ちる → その裏から黒い目玉 → 上へ昇る
         s.Do([] { SetCameraZoomOverride(kPullZoom); w.bossOff = {}; });
         s.Frames(70, [](float k) {
+            if (w.animFrame % 20 == 0) PlaySe(kSeRumble);
             w.bossOff = { std::sin(w.animFrame * 1.9f) * (1.5f + 7.0f * k), std::cos(w.animFrame * 2.7f) * (1.0f + 3.0f * k) };
             });
-        s.Do([] { SpawnBurst({ w.bossScreen.x + w.bossOff.x, w.bossScreen.y + w.bossOff.y }, 24); w.eyeOn = true; w.eyeFloat = true; w.eyeAlpha = 0.0f; });
+        s.Do([] { SpawnBurst({ w.bossScreen.x + w.bossOff.x, w.bossScreen.y + w.bossOff.y }, 24); w.eyeOn = true; w.eyeFloat = true; w.eyeAlpha = 0.0f; PlaySe(kSeBoom); });
         s.Frames(80, [](float k) {
             const float z = GetCameraZoom();
             w.bossOff = { std::sin(w.animFrame * 1.9f) * 8.0f * (1.0f - k), k * 1000.0f };
-            if (w.animFrame % 8 == 0) EmitBossExplosionBurst(gBossWorld, w.bossOff.y);
+            if (w.animFrame % 8 == 0) {
+                EmitBossExplosionBurst(gBossWorld, w.bossOff.y);
+                if (w.animFrame % 16 == 0) PlaySe(kSeBoom);
+            }
             float reveal = (k - 0.3f) / 0.4f;
             if (reveal < 0.0f) reveal = 0.0f;
             if (reveal > 1.0f) reveal = 1.0f;
@@ -1007,6 +1042,7 @@ namespace {
             }, Ease::In);
         s.Do([] { w.bossOff = {}; w.hideBoss = true; w.eyeAlpha = 1.0f; });
         s.Wait(15);
+        s.Do([] { PlaySe(kSeWhoosh); });
         s.Frames(65, [](float k) {
             const float z = GetCameraZoom();
             w.eyeFloat = false;
@@ -1033,9 +1069,10 @@ namespace {
             w.gateAColor = kPink; w.gateARot = kPi * 0.5f;
             w.stakeN = 0; w.rocketOn = false; w.rocketCoil = false;
             });
+        s.Do([] { PlaySe(kSeGate); });
         s.Tween(&w.gateAOpen, 1.0f, 16, Ease::Out);
         s.Wait(6);
-        s.Do([] { w.eyeFrom = w.player; });
+        s.Do([] { w.eyeFrom = w.player; PlaySe(kSeJump); });
         s.Frames(26, [](float k) {
             w.player = { L(w.eyeFrom.x, w.gateA.x, k), L(w.eyeFrom.y, w.gateA.y, k) };
             w.playerAlpha = k > 0.7f ? 1.0f - (k - 0.7f) / 0.3f : 1.0f;
@@ -1064,30 +1101,34 @@ namespace {
             w.eyeOn = true; w.eyeFloat = true; w.eyeScale = 0.9f; w.eye = { 900.0f, 300.0f };
             });
         s.Tween(&w.black, 0.0f, 30, Ease::Linear);
+        s.Do([] { PlaySe(kSeJump); });
         s.Frames(45, [](float k) {
             w.player.x = L(140.0f, 300.0f, k);
             w.player.y = L(820.0f, 578.0f, k) - 360.0f * std::sin(k * kPi);   // 弧を描いて着地
             w.pRot = 0.3f * (1.0f - k);
             });
-        s.Do([] { w.player = { 300.0f, 578.0f }; w.pRot = 0; w.squash = 0.0f; });
+        s.Do([] { w.player = { 300.0f, 578.0f }; w.pRot = 0; w.squash = 0.0f; PlaySe(kSeThud); });
         s.Wait(10);
         s.Say("pre4_01");   // 待ちなさいまし！
         // 黒丸が画面外へ
+        s.Do([] { PlaySe(kSeWhoosh); });
         s.Frames(55, [](float k) { w.eye = { L(900.0f, 1500.0f, k), L(300.0f, 220.0f, k) }; }, Ease::In);
         s.Do([] { w.eyeOn = false; });
         s.Wait(20);
         // プレイヤーの背後へ古代兵器のシルエットが落下し、着地の衝撃で画面を揺らす
-        s.Do([] { w.weaponA = 0.0f; w.weaponPos = { 640.0f, -520.0f }; w.shakeAmp = 0.0f; });
+        s.Do([] { w.weaponA = 0.0f; w.weaponPos = { 640.0f, -520.0f }; w.shakeAmp = 0.0f; PlaySe(kSeWarning); });
         s.Frames(42, [](float k) {
             w.weaponPos.y = L(-520.0f, 260.0f, k);
             w.weaponA = Clamp01(k * 2.0f);
             }, Ease::In);
-        s.Do([] { w.weaponPos.y = 260.0f; w.shakeAmp = 22.0f; });
+        s.Do([] { w.weaponPos.y = 260.0f; w.shakeAmp = 22.0f; PlaySe(kSeBoom); });
+        s.Do([] { PlaySe(kSeRumble); });
         s.Frames(30, [](float k) { w.shakeAmp = 22.0f * (1.0f - k); }, Ease::Out);
         s.Wait(15);
         s.Say("pre4_02");   // な、なんですのあれは...
         // 黒丸が戻ってきて古代兵器に乗り込む
         s.Do([] { w.eyeOn = true; w.eyeFloat = false; w.eyeScale = 0.9f; w.eye = { 1500.0f, 200.0f }; });
+        s.Do([] { PlaySe(kSeWhoosh); });
         s.Frames(70, [](float k) {
             const float zoom = GetCameraZoom();
             const Vector2 target = { w.weaponPos.x + kWeaponEyeOffset.x * zoom, w.weaponPos.y + kWeaponEyeOffset.y * zoom };
@@ -1095,10 +1136,12 @@ namespace {
             }, Ease::In);
         s.Frames(25, [](float k) { w.eyeScale = 0.9f * (1.0f - k); });
         // 吸収時は振動だけにする
-        s.Do([] { w.eyeOn = false; w.shakeAmp = 14.0f; });
+        s.Do([] { w.eyeOn = false; w.shakeAmp = 14.0f; PlaySe(kSeFusion); });
+        s.Do([] { PlaySe(kSeRumble); });
         s.Wait(60);
         s.Wait(40);
         // 黒フェードで第四のプレイへ
+        s.Do([] { PlaySe(SeType::SceneChange); });
         s.Frames(30, [](float k) { w.black = k; });
         s.OnFinish([fin] {
             w.bg = Bg::Stage;
@@ -1278,6 +1321,7 @@ namespace Story {
         skipHintT = 0;
         w.blinds = 1.0f;
         w.blindsFadeSpeed = 1.0f / 60.0f;
+        PlaySe(SeType::SceneChange);   // 星型ブラインドが開き始める
         lingerBlinds = true;
         afterBlinds = [onFinish = std::move(onFinish)] {
             SetCameraZoomOverride(0.0f);

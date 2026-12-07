@@ -5,6 +5,7 @@
 #include "RoundIntro.h"
 #include "ExactPlayerBattle.h"
 #include "ScoreSystem.h"
+#include "PlayerTuning.h"
 #include "Scene_Manager.h"
 #include "Se.h"
 #include <algorithm>
@@ -19,6 +20,18 @@ namespace CloudRuntime {
 
 	// 開始カットインを流したかどうか(雲が上に着いた時に1回だけ流す)
 	bool introShown = false;
+
+	//雲を掴んで巻き続けていると振り落とされる
+	int cloudReelT = 0;        // 雲を巻いて削っている累積フレーム(掴みを離している間は減る)
+	int cloudShakeT = 0;       // 雲が揺れ始めてからのフレーム。0=揺れていない
+	int cloudRegripLock = 0;   // 振り落とされた直後、雲を掴めない残りフレーム
+	constexpr int kShakeOffReelFrames = 100;   // この長さ巻き続けると、雲が揺れ始める(約1.7秒)
+	constexpr int kShakeOffHoldFrames = 90;    // 揺れ始めてから振り落とされるまで。この間は掴んだままでいられる(引きはがせば阻止できる)
+	constexpr int kShakeOffRegripLock = 75;    // 振り落とされたあと、雲を掴み直せない時間
+	constexpr float kShakeOffSpeed = 22.0f;    // 振り落とされる時の初速
+	constexpr float kShakeOffShakePx = 70.0f;  // 予告中の雲の振り回す幅(最大)
+	constexpr float kCloudGripPriorityRange = 320.0f; // 雲を優先して掴むのは、プレイヤーがこの距離(px)まで近づいてから
+	constexpr float kGatherStartZone = 250.0f; // 雲が目標の高さ(kGoalY)からこの距離まで登ってきたら、かたまりが集まり始める(画面の上のほう)
 
 	// 再入場しても同じ画像を繰り返し読み込まない。
 	int CloudTexture(const char* path) {
@@ -166,6 +179,9 @@ namespace CloudRuntime {
 		for (int i = 0; i < kCloudPartNum; i++) {
 			parts[i].alive = true;
 		}
+		cloudReelT = 0;
+		cloudShakeT = 0;
+		cloudRegripLock = 0;
 
 		bgTexture[0] = GetTexture(TextureType::Background1Form3);
 		bgTexture[1] = GetTexture(TextureType::Background2Form3);
@@ -272,7 +288,6 @@ namespace CloudRuntime {
 			ExactPlayerBattle::Reset();
 			ExactPlayerBattle::SetSkyMode(true);
 			ExactPlayerBattle::SetScriptedInput(false, false);
-			sunLoosen = 0.0f;
 			for (int i = 0; i < kStakeMax; i++) {
 				stakeOn[i] = false;
 				ExactPlayerBattle::RequestResetStake(i);
@@ -302,6 +317,10 @@ namespace CloudRuntime {
 			lastAttack = 0;
 			attackTest = 0;
 			attackRunning = false;
+			cloudReelT = 0;
+			cloudShakeT = 0;
+			cloudRegripLock = 0;
+			gatherT = 0;
 		}
 
 		// 目玉が逃げ始めたら、プレイヤーの真上(画面の上のほう)に杭が出て、プレイヤーは自動で触手を撃って杭に引っ張られ、そのまま画面の上へ飛んでいく(その間は操作できない)
@@ -375,6 +394,17 @@ namespace CloudRuntime {
 			bossX = clearX;
 			bossY = clearY;
 			bossScale = clearScale;
+		}
+
+		// 登場演出:雲が画面の上のほうまで登ってきたら、かたまりを集め始める(それまでは目玉だけが来る)。完成の瞬間に小さな演出
+		if (isClear == false && gatherT < kGatherFrames && centerY <= kGoalY + kGatherStartZone) {
+			gatherT++;
+			if (gatherT == kGatherFrames) {
+				const ::Vector2 gatherPos = { bossX, kWindowHeight - bossY };
+				CreateCircleEffect(gatherPos, 260.0f, 0.05f, WHITE, TypeDrawEffect::Obj);
+				ShakeCamera(5.0f, 10);
+				PlaySe(SeType::WingScrew);
+			}
 		}
 
 		// テスト待ちがあれば、通常攻撃が終わった次のフレームに始める。
@@ -642,8 +672,7 @@ namespace CloudRuntime {
 			if (timer == 0) {
 				stretchT = 0; // 太陽を出す
 				stretchDir = 1.0f;
-				sunLoosen = 0.0f;
-				sunBroken = false;
+					sunBroken = false;
 			}
 			if (sunBroken == true) {
 				// 掴まれて壊された・引きはがされた:縮んで消える(攻撃はキャンセル)
@@ -668,15 +697,10 @@ namespace CloudRuntime {
 					attack = 0;
 				}
 			}
-			// 太陽は、ある程度育っている間だけ、杭の1つとして掴める(壊れた・縮んだ・攻撃が終わったら掴めない)
+			// 太陽は掴めない(杭として扱わない)
 			stakeX[kSunSlot] = kSunX;
 			stakeY[kSunSlot] = kSunY;
-			if (attack == 5 && sunBroken == false && sunR >= kSunGripMinR) {
-				stakeOn[kSunSlot] = true;
-			}
-			else {
-				stakeOn[kSunSlot] = false;
-			}
+			stakeOn[kSunSlot] = false;
 		}
 
 		// 攻撃が終わったら休憩(4と5のあとは休憩なしで、すぐ次の攻撃)
@@ -811,13 +835,13 @@ namespace CloudRuntime {
 		if (centerY > kGoalY + 50.0f) {
 			introShown = false;   // まだ登っている最中(やり直した時もここで戻る)
 		}
-		if (introShown == false && playerOn == false && isClear == false && centerY <= kGoalY + 50.0f) {
+		if (introShown == false && playerOn == false && isClear == false && centerY <= kGoalY + 50.0f && gatherT >= kGatherFrames) {
 			introShown = true;
 			RoundIntro::Start(2);   // 雲ステージ = ROUND 3/4
 		}
 
 		// 主人公(カットインが終わったら下から出てくる)
-		if (playerOn == false && isClear == false && centerY <= kGoalY + 50.0f && !RoundIntro::IsPlaying()) {
+		if (playerOn == false && isClear == false && centerY <= kGoalY + 50.0f && gatherT >= kGatherFrames && introShown == true && !RoundIntro::IsPlaying()) {
 			playerOn = true;
 			// ラウンド1・2と同じ共通プレイヤーを初期化して、画面の下から勢いよく飛び出させる
 			ExactPlayerBattle::Reset();
@@ -830,9 +854,13 @@ namespace CloudRuntime {
 			if (bossHitT > 0) {
 				bossHitT--;
 			}
+			if (cloudRegripLock > 0) {
+				cloudRegripLock--;
+			}
 
 			// 雲にひっかけられるのは、はっきり見えていて、ふつうの大きさの時だけ(突撃で奥へ行っている間などはだめ)
-			bool cloudGrippable = (bossAlpha >= 200.0f && bossScale >= 0.9f && isClear == false);
+			// 振り落とされた直後も、しばらく掴めない
+			bool cloudGrippable = (bossAlpha >= 200.0f && bossScale >= 0.9f && isClear == false && cloudRegripLock <= 0 && gatherT >= kGatherFrames);
 
 
 			// 雲を1つ剥がす(プレイヤーのいる側にある、残っているかたまりを選ぶ)
@@ -896,6 +924,17 @@ namespace CloudRuntime {
 				}
 				};
 
+			// 雲が揺れている間は、大きく振り回す(触手のつながっている位置も一緒に動く)
+			if (cloudShakeT > 0 && isClear == false) {
+				const float shakeRate = Clamp01(static_cast<float>(cloudShakeT) / kShakeOffHoldFrames);
+				const float shakeAmp = kShakeOffShakePx * (0.4f + 0.6f * shakeRate);
+				const float shakeTime = static_cast<float>(cloudShakeT);
+				// ゆっくり大きく左右に振り回す(「振り落とそうとしている」と分かるように)。細かい震えは少しだけ重ねる
+				bossX += sinf(shakeTime * 0.4f) * shakeAmp + sinf(shakeTime * 2.7f) * shakeAmp * 0.1f;
+				bossY += cosf(shakeTime * 0.55f) * shakeAmp * 0.35f;
+			}
+			bool cloudReeledNow = false;   // このフレームで雲を巻いて削ったか
+
 			// ---------- 共通プレイヤー(ラウンド1・2と同じ ExactPlayerBattle)へ、ひっかけ先を渡す ----------
 			// 座標は上向きが+Y(ワールド座標)。0〜kStakeMax-1=落ちてくる杭 / kStakeMax=太陽 / kStakeMax+1=雲。
 			// 太陽と雲は「ボスのひっかけポイント」として扱う(巻き取りの進み具合・引きはがしの張力が通知される)。
@@ -909,12 +948,20 @@ namespace CloudRuntime {
 			anchors[kSunSlot] = (stakeOn[kSunSlot] == true && isFlyOut == false) ? ::Vector2{ kSunX, kWindowHeight - kSunY } : hidden;
 			anchors[kStakeMax + 1] = (cloudGrippable == true && isFlyOut == false) ? ::Vector2{ bossX, kWindowHeight - bossY } : hidden;
 			ExactPlayerBattle::SetBossAnchorStart(kStakeMax);
-			ExactPlayerBattle::SetGripPriorityTarget(isFlyOut ? -1 : kStakeMax + 1);
 			ExactPlayerBattle::SetGripOnlyTarget(isFlyOut ? flyStake : -1);
 			ExactPlayerBattle::SetMovingAnchorCount(kStakeMax);
 
 			const ExactPlayerBattle::Snapshot before = ExactPlayerBattle::GetSnapshot();
 			const float beforeY = kWindowHeight - before.position.y;   // 画面座標(下向きが+)
+			// 雲を優先して掴むのは、雲にある程度近づいた時だけ(遠い間は、通常の候補と同じ扱い)
+			const float cloudDx = before.position.x - bossX;
+			const float cloudDy = before.position.y - (kWindowHeight - bossY);
+			if (isFlyOut == false && cloudDx * cloudDx + cloudDy * cloudDy <= kCloudGripPriorityRange * kCloudGripPriorityRange) {
+				ExactPlayerBattle::SetGripPriorityTarget(kStakeMax + 1);
+			}
+			else {
+				ExactPlayerBattle::SetGripPriorityTarget(-1);
+			}
 
 			if (isFlyOut == true) {
 				// エンディング:届く高さに杭を出し、左触手で掴んで引き上げる。
@@ -980,6 +1027,7 @@ namespace CloudRuntime {
 			}
 
 			// ---------- プレイヤーの移動・ジャンプ・触手・巻き取り・杭の耐久は、すべて共通プレイヤーが処理する ----------
+			// ステージ共通設定を適用。
 			ExactPlayerBattle::Update(anchors, kStakeMax + 2);
 			const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
 
@@ -1014,22 +1062,15 @@ namespace CloudRuntime {
 
 			// 太陽・雲に巻き付いて巻き取った分(共通プレイヤーが「巻いた量」を通知する)
 			for (int h = 0; h < 2; h++) {
-				if (snap.releasedGrip[h] == kSunSlot && stakeOn[kSunSlot] &&
-					sunLoosen + 0.00001f >= kSunLoosenToBreak) sunBroken = true;
 				const int target = snap.loosenTarget[h];
 				const float delta = snap.loosenDelta[h];
 				if (delta <= 0.0f) {
 					continue;
 				}
-				if (target == kSunSlot && stakeOn[kSunSlot] == true && sunBroken == false) {
-					// 太陽:kSunLoosenToBreak 分巻くと壊れる
-					sunLoosen += delta;
-					ScoreSystem::AddReel(delta, kSunX, kWindowHeight - kSunY);
-				}
-				else if (target == kStakeMax + 1 && cloudGrippable == true && bossHp > 0) {
+				if (target == kStakeMax + 1 && cloudGrippable == true && bossHp > 0) {
 					// 雲:巻いた分だけ体力が削れて、kCloudShedAt を超えるたびに、かたまりが1つ外れる
+					cloudReeledNow = true;
 					bossChip += delta * (kCloudReelChip / kExactFullReelLoosen);
-					ScoreSystem::AddReel(delta, bossX, kWindowHeight - bossY);   // 巻いている間ずっと点が入る
 					bossHitT = kBossHitFrames;
 					while (bossChip >= kCloudShedAt && bossHp > 0) {
 						bossChip -= kCloudShedAt;
@@ -1048,8 +1089,66 @@ namespace CloudRuntime {
 				}
 				else if (snap.yankTarget == kStakeMax + 1 && cloudGrippable == true && bossHp > 0) {
 					peelCloud(true);
+					cloudReelT = 0;    // 引きはがしを使ったので、振り落としはリセット(予告中なら阻止できる)
+					cloudShakeT = 0;
 					if (bossHp <= 0) {
 						bossChip = 0.0f;
+					}
+				}
+			}
+
+			// 雲を巻き続けると振り落とされる:巻き続ける → 雲が震える → 触手が外れて吹き飛ばされる
+			{
+				const bool cloudGripped = (snap.handGripIndex[0] == kStakeMax + 1 || snap.handGripIndex[1] == kStakeMax + 1);
+				if (isClear == true || cloudGrippable == false) {
+					cloudReelT = 0;
+					cloudShakeT = 0;
+				}
+				else if (cloudShakeT > 0) {
+					if (cloudGripped == false) {
+						// 予告中に自分で離した:振り落としはなかったことになる
+						cloudShakeT = 0;
+						cloudReelT = 0;
+					}
+					else {
+						cloudShakeT++;
+						if (cloudShakeT >= kShakeOffHoldFrames) {
+							// 振り落とし:雲の反対方向へ吹き飛ばして、触手を全部外す
+							float awayX = px - bossX;
+							float awayY = py - bossY;
+							float awayLen = sqrtf(awayX * awayX + awayY * awayY);
+							if (awayLen < 1.0f) {
+								awayX = (px < kCenterX) ? -1.0f : 1.0f;
+								awayY = 0.0f;
+								awayLen = 1.0f;
+							}
+							awayX /= awayLen;
+							awayY /= awayLen;
+							ExactPlayerBattle::RequestReleaseAllGrips();
+							ExactPlayerBattle::SetPlayerPose({ snap.position.x, snap.position.y }, { awayX * kShakeOffSpeed, -awayY * kShakeOffSpeed }, true);
+							const ::Vector2 shakePos = { bossX, kWindowHeight - bossY };
+							CreateCircleEffect(shakePos, 260.0f, 0.05f, WHITE, TypeDrawEffect::Obj);
+							CreatePieceEffect(shakePos, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
+							ShakeCamera(14.0f, 20);
+							for (int k = 0; k < 3; k++) {
+								CreatePieceEffect(shakePos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+							}
+							PlaySe(SeType::PassForm2);
+							cloudShakeT = 0;
+							cloudReelT = 0;
+							cloudRegripLock = kShakeOffRegripLock;
+						}
+					}
+				}
+				else {
+					if (cloudReeledNow == true) {
+						cloudReelT++;
+					}
+					else if (cloudGripped == false) {
+						cloudReelT = (cloudReelT > 3) ? cloudReelT - 3 : 0;   // 離している間は、だんだん落ち着く
+					}
+					if (cloudGripped == true && cloudReelT >= kShakeOffReelFrames) {
+						cloudShakeT = 1;   // 雲が揺れ始める
 					}
 				}
 			}

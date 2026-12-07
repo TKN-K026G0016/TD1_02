@@ -210,12 +210,17 @@ namespace Cutscene {
         switch (b.st) {
         case BState::Off: return true;
         case BState::Opening:
-            if (++b.t >= kOpenT) { b.st = BState::Showing; b.t = 0; }
+            if (++b.t >= kOpenT) {
+                b.st = BState::Showing; b.t = 0;
+                const bool isShout = b.key == "ed_04" || b.key == "ed_05" || b.key == "ed_06";
+                if (!isShout) PlaySe(b.meta.who == Speaker::Player ? SeType::VoicePlayer : SeType::VoiceBoss);
+            }
             return false;
         case BState::Showing: {
             const bool fast = Fast();
             const bool fullBefore = b.reveal >= (float)b.meta.w;
             const bool press = ConsumePress();
+            if (press) PlaySe(SeType::MessageSkip);   // 送り・一括表示のボタン音
             if (!fullBefore) {
                 b.reveal += fast ? 20.0f : 7.0f;
                 if (press || b.reveal >= (float)b.meta.w) b.reveal = (float)b.meta.w;   // 押すと一気に表示
@@ -318,6 +323,9 @@ namespace Cutscene {
 
     void DrawCurtain(float amount) {
         amount = Clamp01(amount);
+        static float prevCurtain = 0.0f;
+        if (prevCurtain <= 0.0f && amount > 0.0f) PlaySe(SeType::SceneChange);   // カーテンが閉じ始めた瞬間
+        prevCurtain = amount;
         if (amount <= 0.001f) return;
         const float off = 640.0f * amount;
         if (texCurtainL >= 0 && texCurtainR >= 0) {
