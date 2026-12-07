@@ -58,6 +58,10 @@ namespace Cutscene {
             float reveal = 0.0f;
         } b;
         constexpr int kOpenT = 8, kCloseT = 5;
+        // 「次へ」ボタンのスプライト(元画像は正方形 kNextButtonSrc px、表示サイズは kNextButtonDraw px)
+        const char kNextButtonPath[] = "./resources/texture/cutscene/button_a.png";
+        constexpr int kNextButtonSrc = 64;
+        constexpr int kNextButtonDraw = 28;
 
         struct BoxStyle { unsigned int border, fill; };
         BoxStyle StyleOf(Speaker s) {
@@ -206,12 +210,17 @@ namespace Cutscene {
         switch (b.st) {
         case BState::Off: return true;
         case BState::Opening:
-            if (++b.t >= kOpenT) { b.st = BState::Showing; b.t = 0; }
+            if (++b.t >= kOpenT) {
+                b.st = BState::Showing; b.t = 0;
+                const bool isShout = b.key == "ed_04" || b.key == "ed_05" || b.key == "ed_06";
+                if (!isShout) PlaySe(b.meta.who == Speaker::Player ? SeType::VoicePlayer : SeType::VoiceBoss);
+            }
             return false;
         case BState::Showing: {
             const bool fast = Fast();
             const bool fullBefore = b.reveal >= (float)b.meta.w;
             const bool press = ConsumePress();
+            if (press) PlaySe(SeType::MessageSkip);   // 送り・一括表示のボタン音
             if (!fullBefore) {
                 b.reveal += fast ? 20.0f : 7.0f;
                 if (press || b.reveal >= (float)b.meta.w) b.reveal = (float)b.meta.w;   // 押すと一気に表示
@@ -273,8 +282,18 @@ namespace Cutscene {
         else {
             GameViewport::ScreenPrintf((int)l + 14, (int)t + 11, "[%s.png missing]", b.key.c_str());
         }
-        if (b.reveal >= (float)b.meta.w && (b.age / 20) % 2 == 0)   // 「次へ」の点滅
-            GameViewport::DrawTriangle((int)r - 24, (int)bt - 16, (int)r - 10, (int)bt - 16, (int)r - 17, (int)bt - 7, Col(st.border, 0xFF), kFillModeSolid);
+        if (b.reveal >= (float)b.meta.w && (b.age / 20) % 2 == 0) {   // 「次へ」の点滅
+            static int btnTex = -2;
+            if (btnTex == -2) btnTex = TextureLoad::Optional(kNextButtonPath);
+            if (btnTex >= 0) {
+                const int bx0 = (int)r - 10 - kNextButtonDraw, by0 = (int)bt - 6 - kNextButtonDraw;
+                GameViewport::DrawQuad(bx0, by0, bx0 + kNextButtonDraw, by0, bx0, by0 + kNextButtonDraw, bx0 + kNextButtonDraw, by0 + kNextButtonDraw,
+                    0, 0, kNextButtonSrc, kNextButtonSrc, btnTex, 0xFFFFFFFF);
+            }
+            else {
+                GameViewport::DrawTriangle((int)r - 24, (int)bt - 16, (int)r - 10, (int)bt - 16, (int)r - 17, (int)bt - 7, Col(st.border, 0xFF), kFillModeSolid);
+            }
+        }
     }
 
     //共通描画
@@ -304,6 +323,9 @@ namespace Cutscene {
 
     void DrawCurtain(float amount) {
         amount = Clamp01(amount);
+        static float prevCurtain = 0.0f;
+        if (prevCurtain <= 0.0f && amount > 0.0f) PlaySe(SeType::SceneChange);   // カーテンが閉じ始めた瞬間
+        prevCurtain = amount;
         if (amount <= 0.001f) return;
         const float off = 640.0f * amount;
         if (texCurtainL >= 0 && texCurtainR >= 0) {

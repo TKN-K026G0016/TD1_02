@@ -197,7 +197,6 @@ namespace CloudRuntime {
 		// 5:太陽
 		Bullet bullets[100] = {};
 		float sunR = 0.0f;
-		float sunLoosen = 0.0f;   // 太陽に巻き付いて巻き取った量(共通プレイヤーの「巻いた量」の合計。kSunLoosenToBreak で壊れる)
 		bool flyHoldPrev = false; // エンディングで、前のフレームに左触手を押していたか
 		bool sunBroken = false;   // 太陽が壊された(耐久が0・引きはがし)。縮んで消えて、攻撃が終わる
 		const float kSunX = 640.0f;
@@ -277,5 +276,13 @@ namespace CloudRuntime {
 
 		float stretchSX = 1, stretchSY = 1;
 		int attackTest = 0;
+
+		// 登場演出
+		int gatherT = 0;                                  // 雲が集まり始めてからのフレーム
+		static constexpr int kGatherStagger = 6;          // かたまりごとに集まり始めるずれ
+		static constexpr int kGatherTravel = 50;          // 1つのかたまりが集まりきるまで
+		static constexpr int kGatherFrames = (kCloudPartNum - 1) * kGatherStagger + kGatherTravel;
+		static constexpr float kGatherDist = 420.0f;      // 集まる前のかたまりの距離
+		static constexpr float kGatherSwirl = 1.8f;       // 集まりながら回る量
 	};
 }

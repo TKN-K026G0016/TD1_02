@@ -662,11 +662,13 @@ void Stage4::Init() {
 	}
 	for (int i = 0; i < 6; ++i) {
 		const Cutscene::LineMeta& meta = Cutscene::GetLineMeta(kEdKey[i]);
-		edW[i] = meta.w; edH[i] = meta.h;
+		edW[i] = meta.w; edH[i] = meta.h;   // 画像がない場合のフォールバック
+		const std::string path = std::string("./resources/texture/cutscene/line/") + kEdKey[i] + ".png";
 		if (edTex[i] < 0) {
-			const std::string path = std::string("./resources/texture/cutscene/line/") + kEdKey[i] + ".png";
 			edTex[i] = TextureLoad::Optional(path.c_str());
-			if (edTex[i] >= 0) Cutscene::GetPngSize(path.c_str(), edW[i], edH[i]);
+		}
+		if (edTex[i] >= 0) {
+			Cutscene::GetPngSize(path.c_str(), edW[i], edH[i]);   // ロード済みでも毎回実寸を取得(tsvの値で上書きされるのを防ぐ)
 		}
 	}
 
@@ -805,7 +807,7 @@ void Stage4::Update() {
 			if (s.endT < 170 && s.endT % 3 == 0) {
 				const Vector2 ep = { body.x + static_cast<float>(GetRand(-560, 560)), body.y + static_cast<float>(GetRand(-330, 330)) };
 				CreateExplosionEffect(ep, TypeDrawEffect::Obj);
-				if (s.endT % 9 == 0) ShakeCamera(10.0f, 10);
+				if (s.endT % 9 == 0) { ShakeCamera(10.0f, 10); PlaySe(SeType::Explosion); }
 				for (n = 0; n < 2; ++n) {
 					Debris& db = s.debris[s.debrisNext];
 					s.debrisNext = (s.debrisNext + 1) % 64;
@@ -835,6 +837,7 @@ void Stage4::Update() {
 				s.orbV = { 2.0f, 30.0f };
 				CreateExplosionEffect(eye, TypeDrawEffect::Obj);
 				ShakeCamera(26.0f, 30);
+				PlaySe(SeType::Explosion);
 				s.flash = 0.6f;
 			}
 			if (s.orbMode == 1) {
@@ -846,6 +849,7 @@ void Stage4::Update() {
 			}
 			if (s.endT == 185) {   // 上から落ちてくる
 				s.orbMode = 2; s.orbHit = 0;
+				PlaySe(SeType::FlyCutter);
 				s.orbP = { s.orbLandX, H + 500.0f };
 				s.orbV = { 0.0f, -12.0f };
 			}
@@ -857,6 +861,7 @@ void Stage4::Update() {
 					s.orbP.y = Floor + kOrbR;
 					++s.orbHit;
 					ShakeCamera(20.0f, 20);
+					PlaySe(SeType::BossDown);
 					s.orbMode = 3; s.orbV = { 0.0f, 0.0f }; s.orbRot = 0.0f;   // 着地後に目を回す
 				}
 			}
@@ -896,6 +901,7 @@ void Stage4::Update() {
 					if (s.talk >= 4) {   // 主人公の上にセリフを表示
 						anchor = { 640.0f, 360.0f - static_cast<float>(s.psh) * s.pds * bubbleZoom * 0.5f };
 						ShakeCamera(18.0f, 14); s.flash = 0.35f;   // 打撃を強調
+						PlaySe(s.talk == 4 ? SeType::ShoutPlayer1 : (s.talk == 5 ? SeType::ShoutPlayer2 : SeType::ShoutPlayer3));   // 叫びごとに別のSE
 					}
 					Cutscene::BubbleOpen(edTex[li], kEdKey[li], m, true, anchor);
 				}
@@ -911,6 +917,7 @@ void Stage4::Update() {
 				camX = s.baseX; camZ = 1.4f; camY = GroundCamY(camZ, 570.0f);
 				if (s.endT == 8) {
 					s.dashFrom = s.playerP.x;
+					PlaySe(SeType::Jump);
 					// 黒丸にちょうど触れる位置まで(絵の余白ぶん、半幅の8割で接触とみなす)
 					const float halfW = static_cast<float>(s.psw) * s.pds * 0.5f;
 					s.dashTo = s.orbP.x - s.orbSide * (kOrbR + halfW * 0.8f);
@@ -924,6 +931,7 @@ void Stage4::Update() {
 					ShakeCamera(32.0f, 30);
 					CreateFinishRushHitEffect(s.orbP, TypeDrawEffect::Obj);
 					SpawnFx(1, s.orbP, 0.7f, 20);
+					PlaySe(SeType::HitFinishRush);
 				}
 			}
 		}
@@ -934,6 +942,7 @@ void Stage4::Update() {
 				s.end = 5; s.endT = 0;
 				s.orbMode = 6;
 				s.orbV = { s.orbSide * 22.0f, 15.0f };
+				PlaySe(SeType::PassForm2);
 				s.burstT = -1;
 			}
 		}
@@ -960,6 +969,7 @@ void Stage4::Update() {
 					s.orbMode = 5; s.burstT = 0;
 					s.hitStop = 8; s.flash = 1.0f;
 					ShakeCamera(40.0f, 40);
+					PlaySe(SeType::Explosion);
 				}
 			}
 			if (s.burstT >= 0) {
@@ -970,6 +980,7 @@ void Stage4::Update() {
 		else if (s.end == 6) {
 			// ===== 白くフェードアウト → エンディングへ =====
 			camX = s.baseX; camZ = 1.0f; camY = GroundCamY(camZ, 560.0f);
+			if (s.endT == 1) PlaySe(SeType::SceneChange);   // 白く染まって次へ
 			s.white += 1.0f / 60.0f;
 			if (s.white > 1.0f) s.white = 1.0f;
 			s.bars -= 1.0f / 30.0f;

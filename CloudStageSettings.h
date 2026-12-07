@@ -89,7 +89,6 @@ namespace CloudStageSettings {
 	inline const int kCloudChipShakeFrames = 3;             // 巻いて雲が削れている間の、雲の揺れフレーム数
 	inline const int kSunSlot = kStakeMax;                  // 太陽は、杭と同じ配列の最後の番号を使う(杭と同じように掴んで・巻いて・引きはがせる)
 	inline const float kExactFullReelLoosen = 0.25f;        // 共通プレイヤー(ラウンド1・2と同じ)が、遠くから巻き切る1回で通知する「巻いた量」
-	inline float kSunLoosenToBreak = 0.5f;                   // 太陽がこれだけ巻かれると壊れる(0.25=巻き切る1回分。0.5なら2回)
 	inline const float kSunHpMax = 240.0f;                  // 太陽の耐久度(巻き切る1回で kStakeHpMax 減る。240 なら2回巻き切ると消える)
 	inline const float kSunGripMinR = 30.0f;                // 太陽がこの大きさ(半径)以上の間だけ掴める(育つ前・縮んだあとは掴めない)
 	inline const float kSunBreakShrink = 4.0f;              // 太陽が壊された時に縮む速さ(半径px/フレーム)

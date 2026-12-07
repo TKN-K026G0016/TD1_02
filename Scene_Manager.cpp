@@ -66,7 +66,7 @@ static_assert(sizeof(UpdateFuncs) / sizeof(UpdateFuncs[0]) == ToInt(Scene::Count
 static_assert(sizeof(DrawFuncs) / sizeof(DrawFuncs[0]) == ToInt(Scene::Count), "Missing scene draw");
 
 //現在のシーン
-static Scene nowScene = Scene::Title;
+static Scene nowScene = Scene::Story;   // 起動したらまずOPを流し、終わったらタイトルへ
 
 #pragma endregion
 

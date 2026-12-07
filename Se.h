@@ -66,6 +66,9 @@ enum class SeType {
 	MessageSkip,
 	VoicePlayer,
 	VoiceBoss,
+	ShoutPlayer1,	//エンディングの主人公の叫び1
+	ShoutPlayer2,	//叫び2
+	ShoutPlayer3,	//叫び3
 	FusionBossToObj,
 	WarningEventJingle,
 
