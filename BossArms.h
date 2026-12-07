@@ -19,3 +19,7 @@ void CreateNapalmFlame(Vector2 pos);
 void ShootNapalmBullet(Vector2 shootPos, float shootTheta);
 
 void ShootBounceCutterForm4(Vector2 pos, Vector2 velocity);
+
+// フォーム4の武装。ネジの所属パーツ番号と同じ順番。
+enum class Form4Weapon { Napalm, RapidCannon, Cutter, ExplosionArm };
+void ClearForm4Projectiles(Form4Weapon weapon);

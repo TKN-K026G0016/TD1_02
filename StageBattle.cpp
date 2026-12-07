@@ -61,10 +61,10 @@ void StageBattle::Reset(StageId stage) {
     battleContext.boss.SetTarget(&battleContext.bossTarget);
     const bool coaster = stage == StageId::Coaster;
     if (coaster) Stage2::SetupBoss(battleContext.boss);
+    MiniUnityEditor::ResetRuntime();
     battleContext.arena.SetCoasterStage(coaster);
     battleContext.stageCleared = false;
     battleContext.tutorialFrame = 0;
-    MiniUnityEditor::ResetRuntime();
     battleContext.clearDelayFrames = 0;
     battleContext.previousScrewGrip[0] = battleContext.previousScrewGrip[1] = -1;
     SetBossMashCamera(false, 640.0f, 360.0f);

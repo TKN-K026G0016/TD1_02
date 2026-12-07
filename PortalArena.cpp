@@ -98,18 +98,22 @@ int PortalArena::CollectSceneGrips(Vector2* grips, int capacity) const {
     return MiniUnityEditor::CollectGripPoints(coasterStage_ ? 2 : 1, grips, capacity);
 }
 
-bool PortalArena::Update() {
-    const int anchorCount = ActiveAnchorCount();
-    // エディターのGPは目標配列に直接書き込む。中間配列とコピーを省く。
+void PortalArena::SetCoasterStage(bool active) {
+    coasterStage_ = active;
+    armorTension_.SetForm(active ? 1 : 0);
+    if (!active) return;
+
+    // ROUND演出より先に、流れるGPを開始フレームの位置に置く。
     Vector2 points[kMaxAnchors + kEditorGripCapacity + PeelEditor::kTargetCount] = {};
-    const int additionalCount = CollectSceneGrips(points + anchorCount, kEditorGripCapacity);
-    const int fixedCount = anchorCount + additionalCount;
-    const int totalCount = fixedCount + PeelEditor::kTargetCount;
-    // 【注目】【入力取得】キーボード／ゲームパッドを共通形式へ変換。
-    const PortalCommands commands = input_.Read();
-    connected_ = commands.connected;
-    mashPulse_ = commands.mashTap;
-    if (commands.reset) return true;
+    const int anchorCount = ActiveAnchorCount();
+    const int fixedCount = BuildGripTargets(points, anchorCount);
+    ExactPlayerBattle::SetMovingAnchorCount(anchorCount);
+    ExactPlayerBattle::SetBossAnchorStart(fixedCount);
+    ExactPlayerBattle::InitializeGrips(points, fixedCount + PeelEditor::kTargetCount);
+}
+
+int PortalArena::BuildGripTargets(Vector2* points, int anchorCount) const {
+    const int fixedCount = anchorCount + CollectSceneGrips(points + anchorCount, kEditorGripCapacity);
     // 【ターゲット一覧】設定された移動用杭＋ボス外装の四隅ネジ4点。
     // 取り外した外装は巨大な距離へ追い出して選択できなくする。
     // 【注目】【目標配列】前半＝移動杭、後半＝ボスのネジ。固定杭の個数を境界としてPlayerに渡す。
@@ -128,6 +132,19 @@ bool PortalArena::Update() {
         points[fixedCount + BossBattleSettings::kArmorHooks + i] = extraPointEnabled_[i]
         ? extraPoints_[i] : Vector2{ 100000.0f,100000.0f };
     for (int id = PeelEditor::kCustomFirst;id < PeelEditor::kTargetCount;++id)points[fixedCount + id] = ScrewExists(id) ? GetScrewWorldPosition(id) : Vector2{ 100000,100000 };
+    return fixedCount;
+}
+
+bool PortalArena::Update() {
+    const PortalCommands commands = input_.Read();
+    connected_ = commands.connected;
+    mashPulse_ = commands.mashTap;
+    if (commands.reset) return true;
+
+    Vector2 points[kMaxAnchors + kEditorGripCapacity + PeelEditor::kTargetCount] = {};
+    const int anchorCount = ActiveAnchorCount();
+    const int fixedCount = BuildGripTargets(points, anchorCount);
+    const int totalCount = fixedCount + PeelEditor::kTargetCount;
     // 共通のプレイヤーと触手の物理を1フレーム進める。
     if (!player_.IsDefeated()) {
         ExactPlayerBattle::SetMovingAnchorCount(coasterStage_ ? anchorCount : 0);

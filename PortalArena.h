@@ -17,7 +17,7 @@ public:
     bool IsForm4GripAvailable(int index) const { return form4_ && MovingGpAvailable(index); }
     // エディターが配置した杭をゲームに反映する。リロード時も使用。
     void SetBattleSettings(const BossBattleSettings& settings);
-    void SetCoasterStage(bool active) { coasterStage_ = active; armorTension_.SetForm(active ? 1 : 0); }
+    void SetCoasterStage(bool active);
     void SetBossOutsideScreen(bool outside) { bossOutsideScreen_ = outside; }
     void UpdateStage2(Vector2 bossPosition, int bossHp, int bossMaxHp, int specialMode, int specialFrame);
     int Stage2HitPlayer(Vector2 player, Vector2* source);
@@ -60,6 +60,7 @@ private:
     int ActiveAnchorCount() const;
     Vector2 AnchorPosition(int index) const;
     int CollectSceneGrips(Vector2* grips, int capacity) const;
+    int BuildGripTargets(Vector2* points, int anchorCount) const;
 
 #pragma region テクスチャ
     Texture bgForm1Texture;

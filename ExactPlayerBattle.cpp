@@ -828,7 +828,7 @@ namespace ExactPlayerMotion {
 			}
 			snapshot.fellInPit = false;
 		}
-		if (anchors && anchorCount > 0 && update) {
+		if (anchors && anchorCount > 0 && (update || reset)) {
 			for (int i = 0;i < kStakeNum;++i) {
 				if (i < anchorCount) {
 					// Boss uses a world Y-up coordinate system; sample uses screen Y-down.
@@ -2664,6 +2664,12 @@ namespace ExactPlayerBattle {
 	}
 
 
+
+	void InitializeGrips(const ::Vector2* anchors, int count) {
+		count = (std::clamp)(count, 0, PeelEditor::kGripCapacity);
+		ExactPlayerMotion::Frame(false, false, true, anchors, count, current);
+		pendingReset = false;
+	}
 
 	void Update(const ::Vector2* anchors, int count) {
 		count = (std::clamp)(count, 0, PeelEditor::kGripCapacity);
