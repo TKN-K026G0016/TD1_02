@@ -185,6 +185,7 @@ namespace BossPartsEditor {
                 if (!(f >> std::quoted(p.name) >> std::quoted(p.path) >>
                     p.x >> p.y >> p.scale >> p.angle >> p.layer >> p.link >> vis)) return false;
                 p.visible = vis != 0;
+                if (i == 3 && p.name == "GP引き抜き・巻き直しアーム") p.name = "GP引き抜きアーム";
                 // 旧BOSS_PARTS_V1は追加パラメーター無しでも読み込める。
                 std::string remains;
                 std::getline(f, remains);
@@ -192,7 +193,8 @@ namespace BossPartsEditor {
                     std::istringstream extra(remains);
                     if (!(extra >> p.collisionType >> p.colliderScale >> p.contactDamage)) {
                         p.collisionType = 0; p.colliderScale = 1.f; p.contactDamage = 5;
-                    } else if (extra >> p.spin) {
+                    }
+                    else if (extra >> p.spin) {
                         if (!std::isfinite(p.spin)) p.spin = 0.f;
                         p.spin = (std::max)(-1440.f, (std::min)(1440.f, p.spin));
                         for (auto& c : p.clips) {
@@ -313,7 +315,8 @@ namespace BossPartsEditor {
                 if (RenderCamera::Visible()) {
                     DrawPart(p, screenX, screenY, cameraZoom, flipX, worldMode, worldTime, angle, groupAngle);
                 }
-            } else {
+            }
+            else {
                 if (wasVisible[index] && !basePart /*&& p.clips[3].enabled*/) {
                     breaking[index] = true;
                     breakTime[index] = 0.f;
@@ -482,7 +485,8 @@ namespace BossPartsEditor {
             if (ImGui::Button("このパーツを削除")) {
                 pf.parts.erase(pf.parts.begin() + selectedPart); ResetAnimation();selectedPart = -1;
             }
-        } else {
+        }
+        else {
             ImGui::TextUnformatted("左の一覧でパーツを選択してください。");
         }
         ImGui::EndGroup();

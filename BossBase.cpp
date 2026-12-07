@@ -2,7 +2,8 @@
 #include "PeelEditorSettings.h"
 #include "Stage2Tuning.h"
 #include "BossCombatEditorSettings.h"
-
+// 【このファイルの役割】BossBase.cpp — ステージ1・2共通のボス状態・外装・戦闘処理
+// 5種類の攻撃、4ネジ解除、墜落、連打スタン、第2段階、被弾、撃破を管理する。
 
 #include "BossBase.h"
 #include "BossHelpers.h"
@@ -171,7 +172,7 @@ void Boss::Initialize(Vector2 spawnPos) {
 	armorDamage_ = hitCooldown_ = hitstop_ = defeatFrame_ = attackCount_ = 0;
 	armorStrainPlate_ = -1; armorStrain_ = 0.0f;
 	wakeBlastPending_ = false;
-	targetVelocity_ = {};targetGrounded_ = true;targetUsingWire_ = false;targetStillFrames_ = 0;
+	targetVelocity_ = {};targetGrounded_ = true;targetUsingWire_ = false;targetIsTentacle_ = false;targetStillFrames_ = 0;
 	previousAttack_ = BossAttack::Press; aiRandomState_ = 0x9E3779B9u;
 	for (int i = 0; i < 5; ++i) attackStaleness_[i] = 0;
 	normalComboHits_ = normalComboTimer_ = spinCounterCooldown_ = 0;
@@ -364,10 +365,11 @@ bool Boss::ConsumeWakeBlast() {
 	return result;
 }
 // プレイヤーの速度・着地・ワイヤー状態をAIの判断材料に保存する。
-void Boss::SetTargetMotion(Vector2 velocity, bool grounded, bool usingWire) {
+void Boss::SetTargetMotion(Vector2 velocity, bool grounded, bool usingWire, bool targetIsTentacle) {
 	targetVelocity_ = velocity;
 	targetGrounded_ = grounded;
 	targetUsingWire_ = usingWire;
+	targetIsTentacle_ = targetIsTentacle;
 	// 【AIの観察】動かず地上にいるプレイヤーはコマ攻撃の優先度が上がる。
 	if (grounded && Abs(velocity.x) < 1.5f) {
 		if (targetStillFrames_ < 180) ++targetStillFrames_;
@@ -539,10 +541,14 @@ void Boss::Shoot(int spreadIndex) {
 	b = {};b.active = true;b.life = 96;
 	// 移動している相手を少し先読み。ただし射撃開始後に弾は追尾しない。
 	const Vector2 current = targetPosition_ ? *targetPosition_ : Vector2{ position_.x - 260.0f,position_.y };
-	const Vector2 target = { Clamp(current.x + targetVelocity_.x * battleSettings_.shotPredict,
-								BossStage1::kArenaLeft,BossStage1::kArenaRight),
-						  Clamp(current.y + targetVelocity_.y * battleSettings_.shotPredict,
-								BossStage1::kFloorY + 20.0f,PortalConfig::kWorldCeiling) };
+	Vector2 target = current;
+	if (!targetIsTentacle_) {
+		// 本体を狙うときだけ従来の移動予測を使う。
+		target.x = Clamp(current.x + targetVelocity_.x * battleSettings_.shotPredict,
+			BossStage1::kArenaLeft, BossStage1::kArenaRight);
+		target.y = Clamp(current.y + targetVelocity_.y * battleSettings_.shotPredict,
+			BossStage1::kFloorY + 20.0f, PortalConfig::kWorldCeiling);
+	}
 	b.position = { position_.x + BossCombatEditor::values.startOffsetX[int(BossAttack::Shot)],
 		(target.y > position_.y ? position_.y + 12.0f : position_.y - 12.0f) + BossCombatEditor::values.startOffsetY[int(BossAttack::Shot)] };
 	float dx = target.x - b.position.x, dy = target.y - b.position.y + spreadIndex * 34.0f;
@@ -558,19 +564,10 @@ bool Boss::TriggerAttackForEditor(BossAttack attack) {
 		state_ == BossState::ArmorImpact || state_ == BossState::ArmorStun || state_ == BossState::WakeBlast)
 		return false;
 	for (auto& b : bullets_)b.active = false;
-	repairingScrew_ = -1;
 	nextAttack_ = attack;
 	ChangeState(BossState::Warning); // 始点まで移動→予兆→攻撃、ワープしない
 	return true;
 }
-
-bool Boss::BeginScrewRepair(int screwIndex) {
-	if (!BossCombatEditor::values.repairEnabled || state_ != BossState::Idle || IsDefeated())return false;
-	repairingScrew_ = screwIndex;
-	ChangeState(BossState::ScrewRepair);
-	return true;
-}
-
 
 void Boss::UpdateBullets() {
 	for (auto& b : bullets_) if (b.active) {
@@ -897,10 +894,6 @@ void Boss::Update() {
 		}
 		break;
 	}
-	case BossState::ScrewRepair:
-		// 手を伸ばす描画はStage側。移動・攻撃を停止してネジを締める。
-		if (stateFrame_ >= BossCombatEditor::values.repairDuration) { repairingScrew_ = -1;ChangeState(BossState::Idle); }
-		break;
 	case BossState::Recovery:
 		// 突進を終えた場所から滑らかに飛行再開。固定位置には戻らない。
 		// 反動で場外に出ないよう、端で速度を落としてから自由飛行へ移る。
@@ -1243,10 +1236,6 @@ void Boss::ChangeState(BossState next) {
 		visual_.SetMode(BossVfxMode::Warning);
 		break;
 	case BossState::Recovery: visual_.SetMode(BossVfxMode::Recovery); break;
-	case BossState::ScrewRepair:
-		flightVelocity_ = {};
-		visual_.SetMode(BossVfxMode::Recovery);
-		break;
 	case BossState::ArmorCurl:
 		// ネジ全解除で専用イベントへ移る。飛んでいた弾が連打を邪魔しないよう消す。
 		for (auto& b : bullets_)b.active = false;

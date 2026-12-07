@@ -118,8 +118,8 @@ namespace {
         { 200.0f, 0, { kNone, kNone, kNone } },                                                           // 0 移動・ジャンプ
         { 500.0f, 1, { { kGpStep1.x, kGpStep1.y, false, 0.0f }, kNone, kNone } },                         // 1 触手を撃つ
         { 560.0f, 1, { { kGpStep2.x, kGpStep2.y, false, 0.0f }, kNone, kNone } },                         // 2 巻き取り
-        { 640.0f, 1, { { kGpStep3.x, kGpStep3.y, false, 0.0f }, kNone, kNone } },                         // 3 離してぶら下がる
-        { 640.0f, 1, { { kGpStep4.x, kGpStep4.y, false, 0.0f }, kNone, kNone } },                         // 4 もう一度巻く
+        { 640.0f, 1, { { kGpStep3.x, kGpStep3.y, false, 0.0f }, kNone, kNone } },                         // 3 GPを離す
+        { 640.0f, 1, { { kGpStep4.x, kGpStep4.y, false, 0.0f }, kNone, kNone } },                         // 4 巻き取りから飛び出す
         { 560.0f, 1, { { kStakeStep5.x, kStakeStep5.y, true, 0.0f }, kNone, kNone } },                    // 5 緩ませ
         { 640.0f, 2, { { kGpStep6L.x, kGpStep6L.y, false, 0.0f }, { kGpStep6R.x, kGpStep6R.y, false, 0.0f }, kNone } },   // 6 2本目
         { 140.0f, 3, { { kGpSwing1.x, kGpSwing1.y, false, 0.0f }, { kGpSwing2.x, kGpSwing2.y, false, 0.0f }, { kGpSwing3.x, kGpSwing3.y, false, 0.0f } } },  // 7 渡る
@@ -190,7 +190,7 @@ namespace {
         case 1:
             if (t >= 15 && t < 45) g.keys |= kKeyUp | kKeyRight;
             if (t >= 30 && t < 40) g.keys |= kKeyTentR;
-            Shot(1, kGpStep1, t, 30, 170);
+            Shot(1, kGpStep1, t, 30, 50);
             break;
         case 2: {
             const float dx = kGpStep2.x - sx0, dy = kGpStep2.y - gy;
@@ -202,8 +202,8 @@ namespace {
                 g.pos.x = Lerpf(sx0, kGpStep2.x, p);
                 g.pos.y = Lerpf(gy, kGpStep2.y, p);
             }
-            else if (t >= 100) {
-                const float q = Clamp01((t - 100) / 35.0f);
+            else if (t >= 135) {
+                const float q = Clamp01((t - 135) / 35.0f);
                 g.pos.x = kGpStep2.x + dx / dl * 90.0f * q;
                 g.pos.y = kGpStep2.y + dy / dl * 90.0f * q - 40.0f * std::sin(kPi * q);
             }
@@ -212,18 +212,23 @@ namespace {
         }
         case 3:
             if (t >= 15 && t < 45) g.keys |= kKeyUp | kKeyRight;
-            if (t >= 30 && t < 42) g.keys |= kKeyTentR;
-            Shot(1, kGpStep3, t, 30, 200);
+            if (t >= 30 && t < 48) g.keys |= kKeyTentR;
+            if (t >= 40) {
+                const float p = Clamp01((t - 40) / 12.0f) * 0.18f;
+                g.pos = { Lerpf(sx0, kGpStep3.x, p), Lerpf(gy, kGpStep3.y, p) };
+            }
+            Shot(1, kGpStep3, t, 30, 58);
             break;
         case 4:
-            if ((t >= 15 && t < 45) || (t >= 90 && t < 160)) g.keys |= kKeyUp | kKeyRight;
-            if ((t >= 30 && t < 42) || (t >= 100 && t < 160)) g.keys |= kKeyTentR;
-            if (t >= 105) {
-                const float p = Clamp01((t - 105) / 45.0f);
-                g.pos.x = Lerpf(sx0, sx0 + (kGpStep4.x - sx0) * 0.5f, p);
-                g.pos.y = Lerpf(gy, gy + (kGpStep4.y - gy) * 0.5f, p);
+            if (t >= 15 && t < 72) g.keys |= kKeyUp | kKeyRight;
+            if (t >= 30 && t < 72) g.keys |= kKeyTentR;
+            if (t >= 42) {
+                const float p = Clamp01((t - 42) / 30.0f) * 0.5f;
+                const float q = Clamp01((t - 72) / 28.0f);
+                g.pos.x = Lerpf(sx0, kGpStep4.x, p) + 95.0f * q;
+                g.pos.y = Lerpf(gy, kGpStep4.y, p) - 70.0f * std::sin(kPi * q);
             }
-            Shot(1, kGpStep4, t, 30, 200);
+            Shot(1, kGpStep4, t, 30, 82);
             break;
         case 5: {
             const int ct = t % 90;
@@ -245,11 +250,11 @@ namespace {
         case 6:
             g.pos.x = 640.0f;
             if (t >= 10 && t < 40) g.keys |= kKeyUp | kKeyLeft;
-            if (t >= 25 && t < 35) g.keys |= kKeyTentL;
+            if (t >= 25 && t < 110) g.keys |= kKeyTentL;
             if (t >= 70 && t < 100) g.keys |= kKeyUp | kKeyRight;
-            if (t >= 85 && t < 95) g.keys |= kKeyTentR;
-            Shot(0, kGpStep6L, t, 25, 260);
-            Shot(1, kGpStep6R, t, 85, 260);
+            if (t >= 85 && t < 110) g.keys |= kKeyTentR;
+            Shot(0, kGpStep6L, t, 25, 120);
+            Shot(1, kGpStep6R, t, 85, 120);
             break;
         case 7: {
             auto Dir = [](Vector2 from, Vector2 to, float& nx, float& ny) {
@@ -311,7 +316,7 @@ namespace {
         case 9:
             g.pos.x = sx0;
             if (t >= 5 && t < 35) g.keys |= kKeyRight;
-            if (t >= 20 && t < 30) g.keys |= kKeyTentL;
+            if (t >= 20 && t < 190) g.keys |= kKeyTentL;
             if (t >= 80 && t < 190) g.keys |= kKeyLeft;
             if (t >= 90 && t < 190) g.keys |= kKeyTentR;
             if (t >= 110 && t < 160) {
@@ -503,11 +508,11 @@ namespace {
     bool goalDone = false;
 
     // 達成イベント
-    bool evMoved, evJumped, evCaught, evPull, evKeep, evReReel, evLoose, evTwo, evPeel, evRelease;
-    int moveFrames = 0, keepTimer = 0;
+    bool evMoved, evJumped, evCaught, evPull, evLetGo, evReelLaunch, evLoose, evTwo, evPeel, evRelease;
+    int moveFrames = 0;
     int swingCount = 0, swingLastHand = -1, swingLastIdx = -1;
     int prevGrip[2] = { -1, -1 };
-    bool wasHanging[2] = { false, false };
+    bool wasReeling[2] = { false, false };
     bool prevAnyGrip = false;
     int holdHand = -1;                 // 練習用ネジを掴んでいる手(引き剥がし案内用)
     bool holdScrew = false, holdFar = false;
@@ -743,10 +748,10 @@ namespace {
     void SetupStep(int s) {
         step = s; phase = kTalk; line = 0; timer = 0; goalDone = false;
         msgOpenT = 0; lineRevealT = 0; practiceT = 0; okT = -1;
-        evMoved = evJumped = evCaught = evPull = evKeep = evReReel = evLoose = evTwo = evPeel = evRelease = false;
-        moveFrames = 0; keepTimer = 0;
+        evMoved = evJumped = evCaught = evPull = evLetGo = evReelLaunch = evLoose = evTwo = evPeel = evRelease = false;
+        moveFrames = 0;
         swingCount = 0; swingLastHand = -1; swingLastIdx = -1;
-        for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasHanging[h] = false; }
+        for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasReeling[h] = false; }
         prevAnyGrip = false;
         holdHand = -1; holdScrew = holdFar = false; lastGapNow = -1.0f;
 
@@ -780,28 +785,33 @@ namespace {
         swingLastIdx = idx;
     }
 
+    const char* GripLessonText(int lesson) {
+        if (lesson == 3) return "Release the arm button to detach from a GP.";
+        if (lesson == 4) return "Hold to reel in. Release while reeling to launch.";
+        return nullptr;
+    }
+
     // スナップショットから達成状況を調べる
     void EvaluateEvents(const ExactPlayerBattle::Snapshot& snap, bool releaseHeld) {
         bool grip[2];
-        bool keeping = false;
+
         holdHand = -1; holdScrew = holdFar = false;
         for (int h = 0; h < 2; ++h) {
             const int idx = snap.handGripIndex[h];
             grip[h] = idx >= 0;
-            const bool hanging = snap.handAttached[h] && !snap.handPulling[h];
             if (snap.handPulling[h]) evPull = true;
-            if (hanging) keeping = true;
-            if (wasHanging[h] && snap.handPulling[h] && idx == prevGrip[h]) evReReel = true;   // ぶら下がり中にもう一度巻いた
+            if (snap.releasedGrip[h] >= 0) {
+                evLetGo = true;
+                if (wasReeling[h]) evReelLaunch = true;
+            }
             if (grip[h] && idx != prevGrip[h]) OnGrab(h, idx);                                  // 新しく掴んだ
             if (idx == kAnchorSlots + kScrewPart) { holdScrew = true; holdHand = h; }
             if (idx == 0) holdFar = true;
-            wasHanging[h] = hanging;
+            wasReeling[h] = snap.handPulling[h];
             prevGrip[h] = idx;
         }
         if (grip[0] || grip[1]) evCaught = true;
         if (grip[0] && grip[1]) evTwo = true;
-        keepTimer = keeping ? keepTimer + 1 : 0;
-        if (keepTimer >= 40) evKeep = true;
 
         // 掴んでいたのに、解除ボタンを押して外れた
         const bool anyGrip = grip[0] || grip[1];
@@ -815,8 +825,8 @@ namespace {
 
         // 解説中の操作は数えない
         if (phase != kPractice) {
-            evMoved = evJumped = evCaught = evPull = evKeep = evReReel = evLoose = evTwo = evPeel = evRelease = false;
-            moveFrames = 0; keepTimer = 0; swingCount = 0; swingLastHand = -1; swingLastIdx = -1;
+            evMoved = evJumped = evCaught = evPull = evLetGo = evReelLaunch = evLoose = evTwo = evPeel = evRelease = false;
+            moveFrames = 0; swingCount = 0; swingLastHand = -1; swingLastIdx = -1;
         }
     }
 
@@ -1396,8 +1406,8 @@ namespace Tutorial {
         case 0: goalDone = evMoved && evJumped; break;
         case 1: goalDone = evCaught; break;
         case 2: goalDone = evPull; break;
-        case 3: goalDone = evKeep; break;
-        case 4: goalDone = evReReel; break;
+        case 3: goalDone = evLetGo; break;
+        case 4: goalDone = evReelLaunch; break;
         case kStepLoose: goalDone = evLoose; break;
         case 6: goalDone = evTwo; break;
         case kStepSwing: goalDone = swingCount >= kSwingNeed; break;
@@ -1505,15 +1515,21 @@ namespace Tutorial {
         // 操作ボード
         if (phase == kPractice && step < kStepHit) { if (isPadMode) DrawBoardPad(); else DrawBoardKeyboard(); }
 
+        const char* gripLesson = GripLessonText(step);
         // ステップ見出し
-        if (phase == kTalk && step < kStepNum) {
+        if (phase == kTalk && gripLesson) {
+            Novice::ScreenPrintf(520, 650, "%s", step == 3 ? "Release a GP" : "Reel and launch");
+        }
+        else if (phase == kTalk && step < kStepNum) {
             float pop = EaseOutElastic(Clamp01(timer / 24.0f));
             if (timer >= 170) pop *= Clamp01(1.0f - (timer - 170) / 14.0f);
             DrawSpr(stepTex[step], 640.0f, 650.0f, 560, 84, 1.0f + 0.35f * (1.0f - pop), pop, 0xFFFFFFFF);
         }
         // 目標
-        if (phase == kPractice && practiceT >= 8)
-            DrawSpr(goalTex[step], 760.0f, 128.0f, 640, 52, 1.0f, 1.0f, goalDone ? 0xFFFFA0FFu : 0xFFFFFFFFu);
+        if (phase == kPractice && practiceT >= 8) {
+            if (gripLesson) Novice::ScreenPrintf(420, 128, "%s", gripLesson);
+            else DrawSpr(goalTex[step], 760.0f, 128.0f, 640, 52, 1.0f, 1.0f, goalDone ? 0xFFFFA0FFu : 0xFFFFFFFFu);
+        }
 
         // セリフ窓
         {
@@ -1534,7 +1550,8 @@ namespace Tutorial {
                 Novice::DrawQuad(kMsgBoxX, boxY, kMsgBoxX + kMsgBoxW, boxY, kMsgBoxX, boxY + kMsgBoxH,
                     kMsgBoxX + kMsgBoxW, boxY + kMsgBoxH, 0, 0, kMsgBoxW, kMsgBoxH, texMsgBox, 0xFFFFFFFF);
                 const int lineY = kLineY + static_cast<int>(slide);
-                for (int r = 0; r < rows && now.tex >= 0; ++r) {
+                if (gripLesson && phase != kEnd) Novice::ScreenPrintf(kLineX, lineY, "%s", gripLesson);
+                for (int r = 0; r < rows && now.tex >= 0 && (!gripLesson || phase == kEnd); ++r) {
                     int w = reveal - r * kLineW;
                     if (w > kLineW) w = kLineW;
                     if (w <= 0) break;

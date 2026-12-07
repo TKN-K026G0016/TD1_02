@@ -7,6 +7,7 @@
 #include "Effect.h"
 #include "Se.h"
 #include "Input.h"
+#include "Camera.h"
 
 #pragma region データ: 振動演出
 
@@ -78,26 +79,8 @@ public:
 			}
 		}
 
-		for (int i = 1; i < partCount && i < kMaxParts; ++i) {
-			if (pendingChainBreak_[i]) {
-				pendingChainBreak_[i] = false;
-				// すでに別の要因で破壊済み（座標が無効）ならスキップ
-				const int gripIdx = fixedCount + i;
-				if (gripIdx >= gripPointCount || !gripPoints || gripPoints[gripIdx].x >= 10000.f) continue;
-
-				Vector2 pos = gripPoints[gripIdx];
-				for (int j = 0; j < 2; ++j) {
-					CreatePieceEffect(pos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
-				}
-				PlaySe(SeType::BreakPartsByWing);
-
-				ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
-				StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
-
-				return i;
-			}
-		}
-
+		const int chained = ConsumeChainBreak(fixedCount, partCount, gripPoints, gripPointCount);
+		if (chained >= 0) return chained;
 
 		// ネジに「新しく接続した瞬間」だけ緩み度を加算する。
 		// 掴み続けた時間・巻き取り量は緩み度に影響しない。
@@ -161,13 +144,131 @@ public:
 			}
 			previousGrip_[h] = grip;
 		}
+		return TryYank(snap, fixedCount, partCount, gripPoints, gripPointCount);
+	}
+
+	// 長押し中に緩みを蓄積し、離したフレームで満タンのネジだけ外す。
+	int UpdateWhileHeld(const ExactPlayerBattle::Snapshot& snap, int fixedCount,
+		const Vector2* gripPoints, int gripPointCount, int(&peeled)[2], bool* firstWasYank = nullptr) {
+		if (resultFrames_ > 0) --resultFrames_;
+		const auto valid = [&](int index) {
+			const int part = index - fixedCount;
+			return part > 0 && part < kMaxParts && part != 9 && gripPoints &&
+				index < gripPointCount && gripPoints[index].x < 10000.0f;
+			};
+		for (int hand = 0; hand < 2; ++hand) {
+			const int index = snap.loosenTarget[hand];
+			if (!valid(index)) continue;
+			const int part = index - fixedCount;
+			const float next = loosen_[part] + snap.loosenDelta[hand] / PeelEditor::Resistance(form_, part);
+			loosen_[part] = next >= 0.99999f ? 1.0f : Clamp01(next);
+			displayTarget_ = part;
+		}
+		const int yanked = TryYank(snap, fixedCount, kMaxParts, gripPoints, gripPointCount);
+		if (firstWasYank) *firstWasYank = yanked >= 0;
+		int count = 0;
+		if (yanked >= 0) peeled[count++] = yanked;
+		for (int index : snap.releasedGrip) {
+			if (count >= 2 || !valid(index)) continue;
+			const int part = index - fixedCount;
+			if (loosen_[part] < 1.0f || (count > 0 && peeled[0] == part)) continue;
+			pendingChainBreak_[part] = false;
+			peeled[count++] = part;
+			const Vector2 point = gripPoints[index];
+
+			CreatePeelOffEffect(point, TypeDrawEffect::Obj);
+			CreatePeelOffBackground();
+			CreatePieceEffect(point, WHITE, TypePieceEffect::L, TypeDrawEffect::Obj);
+			for (int i = 0; i < 3; i++) {
+				CreatePieceEffect(point, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+			}
+
+			ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
+			StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
+
+			PlaySe(SeType::BreakPartsByPeelOff1);
+			PlaySe(SeType::BreakPartsByPeelOff2);
+			success_ = true;
+			resultFrames_ = 60;
+		}
+		if (count < 2 && yanked < 0) {
+			const int chained = ConsumeChainBreak(fixedCount, kMaxParts, gripPoints, gripPointCount);
+			if (chained >= 0) peeled[count++] = chained;
+		}
+		return count;
+	}
+
+	float Loosen(int index) const {
+		return index >= 0 && index < kMaxParts ? loosen_[index] : 0.0f;
+	}
+
+	void SetLoosen(int index, float amount) {
+		if (index >= 0 && index < kMaxParts)
+			loosen_[index] = Clamp01(amount);
+	}
+
+	float RequiredTension(int index) const {
+		return (BossCombatEditor::values.requiredTensionFull -
+			(BossCombatEditor::values.requiredTensionFull - BossCombatEditor::values.requiredTensionLoose) * Loosen(index)) * PeelEditor::Resistance(form_, index);
+	}
+
+	// 形態の復帰時にネジの緩み度を戻す。
+	void Tighten(int index, float amount) {
+		if (index >= 0 && index < kMaxParts && amount>0.0f)
+			loosen_[index] = Clamp01(loosen_[index] - amount);
+	}
+
+
+	int MostLoose(int count, float* loosenValue = nullptr) const {
+		int index = -1; float best = 0.0f;
+		for (int i = 0;i < count && i < kMaxParts;++i)
+			if (loosen_[i] > best) { best = loosen_[i]; index = i; }
+		if (loosenValue)*loosenValue = best;
+		return index;
+	}
+
+	int DisplayTarget() const { return displayTarget_; }
+	float LastGap() const { return lastGap_; }
+	int ResultFrames() const { return resultFrames_; }
+	bool LastSuccess() const { return success_; }
+	// HUD: 0=未操作, 1=成功, 2=張力不足
+	int LastYankState() const { return resultFrames_ > 0 ? (success_ ? 1 : 2) : 0; }
+
+	void OnPartPeeled(int index) {
+		if (index >= 0 && index < kMaxParts) loosen_[index] = 0.0f;
+	}
+
+private:
+	int ConsumeChainBreak(int fixedCount, int partCount, const Vector2* gripPoints, int gripPointCount) {
+		for (int i = 1; i < partCount && i < kMaxParts; ++i) {
+			if (pendingChainBreak_[i]) {
+				pendingChainBreak_[i] = false;
+				// すでに別の要因で破壊済み（座標が無効）ならスキップ
+				const int gripIdx = fixedCount + i;
+				if (gripIdx >= gripPointCount || !gripPoints || gripPoints[gripIdx].x >= 10000.f) continue;
+
+				Vector2 pos = gripPoints[gripIdx];
+				for (int j = 0; j < 2; ++j) {
+					CreatePieceEffect(pos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+				}
+				PlaySe(SeType::BreakPartsByWing);
+
+				ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
+				StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
+
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	int TryYank(const ExactPlayerBattle::Snapshot& snap, int fixedCount, int partCount,
+		const Vector2* gripPoints, int gripPointCount) {
 		const int target = snap.yankTarget - fixedCount;
 
 
 
-		// yankTarget はプレイヤー側で「背景GPの巻き取り中、ボス側の
-		// 触手が限界まで張った瞬間」にのみ発行される。
-		// 接続だけでは剥がれず、張力を発生させる必要がある。
+		// プレイヤーからは、古いロープが張って離れたフレームだけ届く。
 		if (BossCombatEditor::values.twoGripPeelEnabled
 			&& snap.yankTarget >= fixedCount && target > 0 && target < partCount && target != 9 && target < kMaxParts
 			&& gripPoints && snap.yankTarget < gripPointCount && gripPoints[snap.yankTarget].x < 10000.f) {
@@ -251,90 +352,6 @@ public:
 		}
 		return -1;
 	}
-	// 長押し中に緩みを蓄積し、離したフレームで満タンのネジだけ外す。
-	int UpdateWhileHeld(const ExactPlayerBattle::Snapshot& snap, int fixedCount,
-		const Vector2* gripPoints, int gripPointCount, int(&peeled)[2]) {
-		if (resultFrames_ > 0) --resultFrames_;
-		const auto valid = [&](int index) {
-			const int part = index - fixedCount;
-			return part > 0 && part < kMaxParts && part != 9 &&
-				index < gripPointCount && gripPoints[index].x < 10000.0f;
-			};
-		for (int hand = 0; hand < 2; ++hand) {
-			const int index = snap.loosenTarget[hand];
-			if (!valid(index)) continue;
-			const int part = index - fixedCount;
-			const float next = loosen_[part] + snap.loosenDelta[hand] / PeelEditor::Resistance(form_, part);
-			loosen_[part] = next >= 0.99999f ? 1.0f : Clamp01(next);
-			displayTarget_ = part;
-		}
-		int count = 0;
-		for (int index : snap.releasedGrip) {
-			if (!valid(index)) continue;
-			const int part = index - fixedCount;
-			if (loosen_[part] < 1.0f || (count > 0 && peeled[0] == part)) continue;
-			peeled[count++] = part;
-			const Vector2 point = gripPoints[index];
-
-			CreatePeelOffEffect(point, TypeDrawEffect::Obj);
-			CreatePeelOffBackground();
-			CreatePieceEffect(point, WHITE, TypePieceEffect::L, TypeDrawEffect::Obj);
-			for (int i = 0; i < 3; i++) {
-				CreatePieceEffect(point, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
-			}
-
-			ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
-			StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
-
-			PlaySe(SeType::BreakPartsByPeelOff1);
-			PlaySe(SeType::BreakPartsByPeelOff2);
-			success_ = true;
-			resultFrames_ = 60;
-		}
-		return count;
-	}
-
-	float Loosen(int index) const {
-		return index >= 0 && index < kMaxParts ? loosen_[index] : 0.0f;
-	}
-
-	void SetLoosen(int index, float amount) {
-		if (index >= 0 && index < kMaxParts)
-			loosen_[index] = Clamp01(amount);
-	}
-
-	float RequiredTension(int index) const {
-		return (BossCombatEditor::values.requiredTensionFull -
-			(BossCombatEditor::values.requiredTensionFull - BossCombatEditor::values.requiredTensionLoose) * Loosen(index)) * PeelEditor::Resistance(form_, index);
-	}
-
-	// AIが巻き直しを行う。緩み度を減らす（0%で完全に締まった状態）。
-	void Tighten(int index, float amount) {
-		if (index >= 0 && index < kMaxParts && amount>0.0f)
-			loosen_[index] = Clamp01(loosen_[index] - amount);
-	}
-
-
-	int MostLoose(int count, float* loosenValue = nullptr) const {
-		int index = -1; float best = 0.0f;
-		for (int i = 0;i < count && i < kMaxParts;++i)
-			if (loosen_[i] > best) { best = loosen_[i]; index = i; }
-		if (loosenValue)*loosenValue = best;
-		return index;
-	}
-
-	int DisplayTarget() const { return displayTarget_; }
-	float LastGap() const { return lastGap_; }
-	int ResultFrames() const { return resultFrames_; }
-	bool LastSuccess() const { return success_; }
-	// HUD: 0=未操作, 1=成功, 2=張力不足
-	int LastYankState() const { return resultFrames_ > 0 ? (success_ ? 1 : 2) : 0; }
-
-	void OnPartPeeled(int index) {
-		if (index >= 0 && index < kMaxParts) loosen_[index] = 0.0f;
-	}
-
-private:
 	int form_ = 0;
 	static float Clamp01(float a) { return a < 0 ? 0 : (a > 1 ? 1 : a); }
 	float loosen_[kMaxParts] = {};

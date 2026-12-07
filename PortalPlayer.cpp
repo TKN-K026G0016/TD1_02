@@ -691,6 +691,17 @@ void PortalPlayer::ApplyWakeBlast(Vector2 bossPosition, float pushX, float downS
 }
 
 
+Vector2 PortalPlayer::DamageTargetNearest(Vector2 origin) const {
+    const auto centers = DamageCenters();
+    // 2本出ているときは近い方。同距離なら先に並んでいる手を選ぶ。
+    if (centers.size() == 2) {
+        const Vector2 first = Sub(centers[0], origin);
+        const Vector2 second = Sub(centers[1], origin);
+        if (PortalMath::Dot(second, second) < PortalMath::Dot(first, first)) return centers[1];
+    }
+    return centers.front();
+}
+
 void PortalPlayer::DrawDamageHitboxes(bool enabled) const {
     if (!PortalDraw::showPlayerHitbox || IsDefeated() || GetIsFinishRush()) return;
     const unsigned int color = enabled && CanTakeDamage() ? 0xFF0000FF : 0xB4B4B4FF;

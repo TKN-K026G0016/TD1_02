@@ -1,4 +1,5 @@
 #include "BossArms.h"
+#include "Stage4.h"
 
 #include "Effect.h"
 #include "Input.h"
@@ -14,10 +15,6 @@
 #include <math.h>
 #include <algorithm>
 #include <vector>
-
-Vector2 GetPlayerPosStage4(void);
-Vector2 GetArenaSizeStage4(void);
-bool TryDamagePlayerStage4(Vector2 attackPos, float attackRadius, int damageAmount);
 
 #pragma region データ: BounceCutter
 
@@ -102,7 +99,6 @@ public:
 
 	void Trigger(bool enable, Vector2 pos);
 	bool GetIsShoot(void) const { return isShoot_; }
-	Vector2 GetPos(void) const { return pos_; }
 
 };
 static ExplosionBulletSight explosionBulletSight;
@@ -140,7 +136,7 @@ private:
 	Texture texture_ = {};
 
 public:
-	ExplosionBullet(Vector2 pos);
+	ExplosionBullet(Vector2 pos, Vector2 target);
 
 	void Update();
 	void Draw(void);
@@ -158,7 +154,7 @@ struct DataNapalmBullet {
 	Vector2 size = { 200, 200 };
 
 	float moveSpeed = 7.0f;
-	
+
 	float breakMargin = 0.5f;
 
 	float hitRadius = 90.0f;
@@ -174,7 +170,7 @@ private:
 
 	Vector2 pos_ = {};
 	float shootTheta_ = 0.0f;
-	
+
 	Timer createFlameTimer_{ 40 };
 
 	Texture texture_ = {};
@@ -452,7 +448,7 @@ void BounceCutter::Move(void) {
 		if (pos_.x < dataBounceCutter.bouncePos[0].x) {
 			pos_.x = dataBounceCutter.bouncePos[0].x;
 			moveVec_.x *= -1;
-			
+
 			bounced = true;
 		}
 		if (pos_.x > dataBounceCutter.bouncePos[1].x) {
@@ -538,7 +534,7 @@ void ExplosionBulletSight::Init(void) {
 void ExplosionBulletSight::Update(void) {
 	if (!isShoot_) return;
 
-	Vector2 targetPos = GetPlayerPosStage4();
+	Vector2 targetPos = GetPlayerDamageTargetStage4(pos_);
 
 	Vector2 diff = { targetPos.x - pos_.x, targetPos.y - pos_.y };
 	float disTotal = sqrtf(diff.x * diff.x + diff.y * diff.y);
@@ -602,7 +598,7 @@ static void UpdateExplosionBullet(void) {
 
 		if (!explosionBullets[i].GetIsShoot()) {
 			explosionBullets.erase(explosionBullets.begin() + i);
-		
+
 			continue;
 		}
 
@@ -623,23 +619,26 @@ static void DrawExplosionBullet(void) {
 /// </summary>
 /// <param name="shootPos">射撃座標</param>
 void ShootExplosionBullet(Vector2 shootPos) {
-	explosionBullets.push_back(ExplosionBullet(shootPos));
+	const Vector2 target = GetPlayerDamageTargetStage4(shootPos);
+	// 発射した瞬間の被弾判定を着弾点として固定し、予兆の照準もそこへ合わせる。
+	explosionBulletSight.Trigger(true, target);
+	explosionBullets.emplace_back(shootPos, target);
 
 	PlaySe(SeType::ShootObj);
 }
 
-ExplosionBullet::ExplosionBullet(Vector2 pos) {
+ExplosionBullet::ExplosionBullet(Vector2 pos, Vector2 target) {
 	isShoot_ = true;
 
 	pos_ = pos;
 
-	targetPos_ = explosionBulletSight.GetPos();
+	targetPos_ = target;
 }
 
 void ExplosionBullet::Update(void) {
 	Vector2 diff = { targetPos_.x - pos_.x, targetPos_.y - pos_.y };
 	float disTotal = sqrtf(diff.x * diff.x + diff.y * diff.y);
-	
+
 	//たどり着いたら爆発させる
 	if (disTotal <= dataExplosionBullet.moveSpeed) {
 		pos_ = targetPos_;

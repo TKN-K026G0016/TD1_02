@@ -42,6 +42,8 @@ public:
         if (UsesTentacleDamageHitboxes()) return { damageTips_.data(),damageTipCount_ };
         return { &damageBodyCenter_,1 };
     }
+    // 攻撃の発生元に最も近い、現在の被弾判定の中心を返す。
+    Vector2 DamageTargetNearest(Vector2 origin) const;
     void DrawDamageHitboxes(bool enabled) const;
     void DrawDamageHitboxGlow(bool visible) const;
     Vector2 GetVelocity() const { return velocity_; }

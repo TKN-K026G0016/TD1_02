@@ -443,13 +443,17 @@ namespace CloudRuntime {
 			else if (timer < 135) {
 				bossScale = 0.35f;
 				// 狙い位置はプレイヤーをなめらかに追い、105フレーム目で固定
-				if (timer == 45) {
-					tx = px;
-					ty = py;
-				}
 				if (timer < 105) {
-					tx += (px - tx) * 0.15f;
-					ty += (py - ty) * 0.15f;
+					const ::Vector2 target = playerCombat.DamageTargetNearest({ bossX, kWindowHeight - bossY });
+					const float targetY = kWindowHeight - target.y;
+					if (timer == 45 || timer == 104) {
+						tx = target.x;
+						ty = targetY;
+					}
+					else {
+						tx += (target.x - tx) * 0.15f;
+						ty += (targetY - ty) * 0.15f;
+					}
 				}
 			}
 			else if (timer < 155) {
@@ -508,7 +512,7 @@ namespace CloudRuntime {
 				over = 1.0f - EaseInOut((timer - 345) / 40.0f);
 			}
 			if (timer == 240) {
-				lightX = px;
+				lightX = playerCombat.DamageTargetNearest({ idleX, kWindowHeight - idleY }).x;
 			}
 			bossX = Lerp(idleX, lightX, over);
 
@@ -1037,14 +1041,12 @@ namespace CloudRuntime {
 				}
 			}
 
-			// 引きはがし:片方の触手でひっかけたまま、もう片方で引っ張って、2つの先が kPeelNeedLen 以上離れた時
+			// 古い触手は共通の物理で外れているので、後から掛けた手の接続は保つ。
 			if (snap.yankTarget >= kStakeMax && snap.yankGap >= kPeelNeedLen) {
 				if (snap.yankTarget == kSunSlot && stakeOn[kSunSlot] == true) {
-					ExactPlayerBattle::RequestReleaseBossGrips();
 					sunBroken = true;
 				}
 				else if (snap.yankTarget == kStakeMax + 1 && cloudGrippable == true && bossHp > 0) {
-					ExactPlayerBattle::RequestReleaseBossGrips();
 					peelCloud(true);
 					if (bossHp <= 0) {
 						bossChip = 0.0f;

@@ -16,8 +16,7 @@ namespace StageBattleInternal {
         int reloadIndicatorFrames = 0;
         bool f8Prev = false;
         int tutorialFrame = 0;
-        int screwRepairCooldownFrames = 0;
-        bool repairWasActive = false;
+        Vector2 bossTarget{};
         bool showDebugOverlay = false;
         int clearDelayFrames = 0;
     };

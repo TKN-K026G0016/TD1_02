@@ -198,14 +198,14 @@ void PortalArena::DrawHUD() const {
     RenderCamera::Scope camera(RenderCamera::Text);
     if (coasterStage_) stage2_.DrawHud();
     RenderCameraDraw::Print(18, 12, "A/D MOVE  SPACE JUMP  Q/J LEFT ARM  E/K RIGHT ARM  SHIFT RELEASE");
-    RenderCameraDraw::Print(18, 32, "TAP: SWING / HOLD: REEL / LET GO: LAUNCH (100%%: PEEL)");
+    RenderCameraDraw::Print(18, 32, "HOLD: GRAB AND REEL / RELEASE: LET GO (100%%: PEEL)");
     const int screw = armorTension_.DisplayTarget();
     if (screw >= 0 && ScrewExists(screw)) {
         const float loose = armorTension_.Loosen(screw);
         RenderCameraDraw::Print(18, 106, "SCREW %d  LOOSEN %d%%", screw, static_cast<int>(loose * 100.0f));
     }
     if (armorTension_.ResultFrames() > 0)
-        RenderCameraDraw::Print(18, 160, "ARMOR REMOVED");
+        RenderCameraDraw::Print(18, 160, "%s", armorTension_.LastSuccess() ? "ARMOR REMOVED" : "ROPE SNAPPED");
 }
 
 

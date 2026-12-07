@@ -44,7 +44,6 @@ enum class BossState {
 	Rush,
 	Press,
 	Shot,
-	ScrewRepair,
 
 	//攻撃(Form1)
 	Toy,
@@ -118,12 +117,9 @@ public:
 	void SetTarget(const Vector2* playerPosition);
 	// 【AI入力】速度・地上/空中・ワイヤーの使用状況を受け取る。
 	// PlayerをBossに所有させない（既存のクラス分担を維持）。
-	void SetTargetMotion(Vector2 velocity, bool grounded, bool usingWire);
+	void SetTargetMotion(Vector2 velocity, bool grounded, bool usingWire, bool targetIsTentacle);
 	bool TriggerAttackForEditor(BossAttack attack); // 5技とも予兆から強制テスト
 	bool TriggerFlybyForEditor(int style); // ステージ2：0水平/1高高度/2急上昇/3 S字
-	bool BeginScrewRepair(int screwIndex);
-	bool IsRepairingScrew() const { return state_ == BossState::ScrewRepair; }
-	int RepairScrewIndex() const { return repairingScrew_; }
 
 	// グラップルの綱も外装剥がしに使う。第2引数はその判定。
 	// 戻り値: このフレームにダメージ/外装ヒットが成立したらtrue。
@@ -289,7 +285,6 @@ private:
 	BossVisualEffect visual_ = {};
 	Bullet bullets_[kMaxBullets] = {};
 
-	int repairingScrew_ = -1;
 	int flybyStyle_ = 0;
 	int stage2SpecialMode_ = 0;
 	int forcedFlybyStyle_ = -1;
@@ -330,6 +325,7 @@ private:
 	Vector2 targetVelocity_ = {};
 	bool targetGrounded_ = true;
 	bool targetUsingWire_ = false;
+	bool targetIsTentacle_ = false;
 	int targetStillFrames_ = 0;
 	BossAttack previousAttack_ = BossAttack::Press;
 	unsigned int aiRandomState_ = 0x9E3779B9u;
