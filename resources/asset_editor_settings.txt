@@ -1,5 +1,5 @@
 AssetEditorV3
-0	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_00_000003.png
+0	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_00_000006.png
 1	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_01_000001.png
 2	64	96	1	1	1.0000	./resources/texture/editor_assets/slot_02_000002.png
 3	64	96	1	1	1.0000	./resources/texture/editor_assets/slot_03_000003.png
@@ -16,3 +16,8 @@ AssetEditorV3
 14	32	32	8	1	1.0000	-
 15	128	128	15	1	1.0000	./resources/texture/editor_assets/slot_15_000003.png
 16	128	128	8	1	1.0000	./resources/texture/editor_assets/slot_16_000003.png
+17	32	32	8	1	1.0000	-
+18	1600	900	8	1	1.0000	./resources/texture/editor_assets/slot_18_000007.png
+19	32	32	8	1	1.0000	-
+20	32	32	8	1	1.0000	-
+21	32	32	8	1	1.0000	-

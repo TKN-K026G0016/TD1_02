@@ -1,34 +1,13 @@
 BOSS_PARTS_V1
-0 1 10
-"ジェット1" "./resources/texture/boss/editor_parts/boss1_part01_0001.png" -83 -115 1 0 1 10 1 0 1 5 0 1 4 1 4 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"ジェット2" "./resources/texture/boss/editor_parts/boss1_part02_0002.png" -13 -119 1 0 2 11 1 0 1 5 0 1 4 1 4 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"ジェット3" "./resources/texture/boss/editor_parts/boss1_part03_0003.png" -12 -108 1 0 -2 12 1 0 1 5 0 1 4 1 4 12.0950003 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"ジェット4" "./resources/texture/boss/editor_parts/boss1_part04_0001.png" 176 -88 1 0 -3 13 1 0 1 5 0 1 4 1 4 12.0950003 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"パイプ" "./resources/texture/boss/editor_parts/boss1_part05_0005.png" 80 29 1 0 -1 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"プロペラ1" "./resources/texture/boss/editor_parts/boss1_part06_0006.png" 103 21 1 0 5 3 1 0 1 5 0 1 3 1 3 25.8869991 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"プロペラ2" "./resources/texture/boss/editor_parts/boss1_part07_0007.png" -37 53 1 0 -2 2 1 0 1 5 0 1 3 1 3 23.4829998 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"プロペラ3" "./resources/texture/boss/editor_parts/boss1_part08_0008.png" -175 20 1 0 -3 1 1 0 1 5 0 1 3 1 3 19.1480007 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"本体" "./resources/texture/boss/form1/boss_body.png" -49 17 1 0 0 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"目" "./resources/texture/boss/form1/boss_eye.png" -110 -12 1 0 5 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-1 1 7
-"Body" "./resources/texture/boss/editor_parts/boss2_part01_0007.png" 0 0 1 0 0 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"Wing_side" "./resources/texture/boss/editor_parts/boss2_part02_0002.png" 55.5555573 -62.2222252 1 0 1 2 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"Propeller_Front" "./resources/texture/boss/editor_parts/boss2_part03_0003.png" -170 0 1 0 1 1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"Wing_Rear" "./resources/texture/boss/editor_parts/boss2_part04_0004.png" 219.889008 0 1 0 -1 3 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"Wing_Rear_Side" "./resources/texture/boss/editor_parts/boss2_part05_0008.png" 233 0 1 0 1 3 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"Wing_Top" "./resources/texture/boss/editor_parts/boss2_part06_0006.png" 144 88 1 0 -1 110 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"Eye" "./resources/texture/boss/editor_parts/boss2_part07_0009.png" -84 8 1 0 2 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
+0 0 0
+1 0 0
 2 0 0
 3 1 14
 "排気管" "./resources/texture/boss/form4/boss_box5.png" 169 122 1 0 0 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"GP引き抜き・巻き直しアーム" "./resources/texture/boss/form4/part_beam.png" -180 152 1 0 1 10 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
+"GP引き抜きアーム" "./resources/texture/boss/form4/part_beam.png" -180 152 1 0 1 10 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
 "ナパーム砲" "./resources/texture/boss/form4/part_napalm.png" 202 220 1 0 2 1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
 "上部フレーム" "./resources/texture/boss/form4/boss_box4.png" 127 71 1 0 3 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-
 "連射砲・上部" "./resources/texture/boss/form4/boss_box3.png" -271 36 1 0 4 2 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-=======
-"連射砲・上部" "./resources/texture/boss/editor_parts/boss4_part05_0002.png" -271 36 1 0 4 2 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-
 "カッター支持アーム" "./resources/texture/boss/form4/boss_cutter_arm.png" 485 -10 1 0 5 3 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
 "本体" "./resources/texture/boss/form4/boss_body.png" 0 -290 1 0 6 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
 "左側フレーム" "./resources/texture/boss/form4/boss_box2.png" -154 -99 1 0 7 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
@@ -37,8 +16,4 @@ BOSS_PARTS_V1
 "右履帯" "./resources/texture/boss/form4/boss_caterpiller.png" 351 -356 1 0 10 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
 "連射砲・下部" "./resources/texture/boss/form4/part_cannon.png" -338 -218 1 0 11 2 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
 "反射カッター" "./resources/texture/boss/form2/arms/cutter2.png" 535 -17 1.64999998 0 12 3 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-
-"目" "./resources/texture/boss/form4/boss_eye.png" 261 -83 1 0 13 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-
-"目" "./resources/texture/boss/form4/boss_eye.png" 261 -83 1 0 13 11 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 1 1 1 1 1 1 0 1 1 1 12 1 0
-
+"目" "./resources/texture/boss/form4/boss_eye.png" 261 -83 1 0 13 11 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0

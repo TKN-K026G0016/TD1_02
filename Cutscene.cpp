@@ -394,7 +394,7 @@ namespace Cutscene {
     void DrawTentacle(Vector2 a, Vector2 bb, unsigned int tint, float time, float widthRate, bool coil) {
         const float dx = bb.x - a.x, dy = bb.y - a.y;
         const float len = std::sqrt(dx * dx + dy * dy);
-        if (len < 2.0f) return;
+        if (!std::isfinite(len) || len < 2.0f) return;
         const float ux = dx / len, uy = dy / len;
         const float nx = -uy, ny = ux;
         if (texTentacle < 0) {
@@ -422,9 +422,9 @@ namespace Cutscene {
         }
         const float lineDx = endX - a.x, lineDy = endY - a.y;
         const float lineLen = std::sqrt(lineDx * lineDx + lineDy * lineDy);
+        if (!std::isfinite(lineLen) || lineLen <= 0.0f) return;
         const float lnx = -lineDy / lineLen, lny = lineDx / lineLen;
-        int lineCount = (int)(lineLen / 8.0f) + 1;
-        if (lineCount > 240) lineCount = 240;
+        const int lineCount = static_cast<int>((std::min)(lineLen / 8.0f, 239.0f)) + 1;
         for (int i = 0; i <= lineCount; ++i) {
             const float s = i / (float)lineCount;
             const float wave = std::sin(s * 6.28318f + time * 0.11f) * std::sin(s * 3.14159f) * 9.0f;
@@ -446,6 +446,8 @@ namespace Cutscene {
             }
         }
 
+        // 点が足りない場合は、末尾を参照する前に描画を中止する。
+        if (count < 2 || count > static_cast<int>(sizeof(cum) / sizeof(cum[0]))) return;
         cum[0] = 0.0f;
         for (int i = 1; i < count; ++i) {
             const float sx = px[i] - px[i - 1], sy = py[i] - py[i - 1];
