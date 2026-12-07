@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "RenderCamera.h"
 #include "tool.h"
 #include "vector2.h"
@@ -699,12 +700,12 @@ void DrawHitCircle(Vector2 centerPos, float radius, unsigned int color, bool sol
 	unsigned int viewColor = (color & 0xFFFFFF00) | kDebugHitColorAlpha;
 
 	if (solidSwitch) {
-		Novice::DrawEllipse(
+		GameViewport::DrawEllipse(
 			posS.x, posS.y, viewRadius, viewRadius, 0.0f, viewColor, kFillModeSolid
 		);
 	}
 	else {
-		Novice::DrawEllipse(
+		GameViewport::DrawEllipse(
 			posS.x, posS.y, viewRadius, viewRadius, 0.0f, viewColor, kFillModeWireFrame
 		);
 	}
@@ -723,10 +724,10 @@ void DrawHitBox(Vector2 vertex[kVertexNum], unsigned int color) {
 
 	unsigned int lineColor = (color & 0xFFFFFF00) | kDebugHitColorAlpha;
 
-	Novice::DrawLine(vertexS[0].x, vertexS[0].y, vertexS[1].x, vertexS[1].y, lineColor);
-	Novice::DrawLine(vertexS[1].x, vertexS[1].y, vertexS[3].x, vertexS[3].y, lineColor);
-	Novice::DrawLine(vertexS[3].x, vertexS[3].y, vertexS[2].x, vertexS[2].y, lineColor);
-	Novice::DrawLine(vertexS[2].x, vertexS[2].y, vertexS[0].x, vertexS[0].y, lineColor);
+	GameViewport::DrawLine(vertexS[0].x, vertexS[0].y, vertexS[1].x, vertexS[1].y, lineColor);
+	GameViewport::DrawLine(vertexS[1].x, vertexS[1].y, vertexS[3].x, vertexS[3].y, lineColor);
+	GameViewport::DrawLine(vertexS[3].x, vertexS[3].y, vertexS[2].x, vertexS[2].y, lineColor);
+	GameViewport::DrawLine(vertexS[2].x, vertexS[2].y, vertexS[0].x, vertexS[0].y, lineColor);
 }
 
 #pragma endregion

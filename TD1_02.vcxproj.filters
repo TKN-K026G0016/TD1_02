@@ -236,6 +236,9 @@
     <ClCompile Include="BossArms.cpp">
       <Filter>Boss\BossArms</Filter>
     </ClCompile>
+    <ClCompile Include="Settings.cpp">
+      <Filter>KamataEngine</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="C:\KamataEngine\DirectXGame\audio\Audio.h">
@@ -518,6 +521,8 @@
     <ClInclude Include="BossArms.h">
       <Filter>Boss\BossArms</Filter>
     </ClInclude>
+    <ClInclude Include="Settings.h" />
+    <ClInclude Include="GameViewport.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="TD1_02.rc" />

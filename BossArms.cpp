@@ -200,8 +200,6 @@ struct DataNapalmFlame {
 
 	float hitRadiusMax = 60.0f;
 	float hitRadiusMin = 0.0f;
-	int damage = 5;
-
 	Texture texture = {};
 };
 static DataNapalmFlame dataNapalmFlame;
@@ -244,7 +242,6 @@ struct DataBounceCutterForm4 {
 
 	int damage = 10;
 
-	float moveSpeed = 13.0f;
 	float rotateSpeed = ToFloat(M_PI) / 30.0f;
 
 	//バウンド関係
@@ -836,7 +833,7 @@ void NapalmFlame::Update(void) {
 #pragma endregion
 
 	//当たり判定
-	TryDamagePlayerStage4(pos_, hitRadius_, dataNapalmFlame.damage);
+	TryDamagePlayerStage4(pos_, hitRadius_, Stage4::NapalmFlameDamage());
 
 	CreateEnemyAfterimage(pos_, texture_, size_, 0.0f, false);
 }
@@ -915,8 +912,9 @@ void BounceCutterForm4::Move(void) {
 		vec.y /= vecLength;
 	}
 
-	pos_.x += vec.x * dataBounceCutterForm4.moveSpeed;
-	pos_.y += vec.y * dataBounceCutterForm4.moveSpeed;
+	const float moveSpeed = Stage4::CutterSpeed();
+	pos_.x += vec.x * moveSpeed;
+	pos_.y += vec.y * moveSpeed;
 
 	//反射処理
 	if (bounceCount_ < dataBounceCutterForm4.bounceMax) {

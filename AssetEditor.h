@@ -1,4 +1,5 @@
 #pragma once
+#include "GameViewport.h"
 #include "RenderCameraDraw.h"
 // Game asset swap + sprite sheet preview (header only; C++20)
 // No player physics or collision behavior is modified here.
@@ -20,7 +21,7 @@ namespace AssetEditor {
     enum Slot {
         Background1, Background2, PlayerIdle, PlayerWalk, PlayerJump, PlayerFall,
         Tentacle, Gate, BossBody, BossForm2, MapChip,
-        Custom1, Custom2, Custom3, Custom4, Stage2Missile, Stage2Cutter, SlotCount
+        Custom1, Custom2, Custom3, Custom4, Stage2Missile, Stage2Cutter, Background3, Background4, Floor1, Floor2, Floor4, SlotCount
     };
     struct Data {
         char path[512]{};
@@ -40,7 +41,8 @@ namespace AssetEditor {
         "ボス：第1形態", "ボス：第2形態", "マップチップ",
         "追加PNG 1（プレビュー用）", "追加PNG 2（プレビュー用）",
         "追加PNG 3（プレビュー用）", "追加PNG 4（プレビュー用）",
-        "ステージ2：大型ミサイル", "ステージ2：8の字カッター"
+        "ステージ2：大型ミサイル", "ステージ2：8の字カッター",
+        "背景：ステージ3", "背景：ステージ4", "床：ステージ1", "床：ステージ2", "床：ステージ4"
     };
     inline const char* defaults[SlotCount] = {
         "", "", "./resources/texture/player/video_sample/playerIdle.png",
@@ -52,7 +54,7 @@ namespace AssetEditor {
         "./resources/texture/boss/form1/boss_body.png",
         "./resources/texture/boss/form2/boss_body.png",
         "./resources/texture/stage/mapchip.png", "", "", "", "",
-        "./resources/texture/boss/form2/missile_1.png", ""
+        "./resources/texture/boss/form2/missile_1.png", "", "", "", "", "", ""
     };
     inline bool opened = false; // 統合画面の画像タブでのみプレビュー
     inline int selected = PlayerIdle;
@@ -338,23 +340,53 @@ namespace AssetEditor {
         const int dw = (std::max)(1, int(a.cellW * scale));
         const int dh = (std::max)(1, int(a.cellH * scale));
         const int x = 1050 - dw / 2, y = 350 - dh / 2;
-        Novice::DrawBox(850, 175, 400, 350, 0, 0x0E1422E8, kFillModeSolid);
-        Novice::DrawQuad(x, y, x + dw, y, x, y + dh, x + dw, y + dh,
+        GameViewport::DrawBox(850, 175, 400, 350, 0, 0x0E1422E8, kFillModeSolid);
+        GameViewport::DrawQuad(x, y, x + dw, y, x, y + dh, x + dw, y + dh,
             sx, sy, a.cellW, a.cellH, a.handle, WHITE);
-        Novice::ScreenPrintf(858, 187, "SPRITE PREVIEW  %d / %d", a.frame + 1, (std::max)(1, a.columns * a.rows));
+        GameViewport::ScreenPrintf(858, 187, "SPRITE PREVIEW  %d / %d", a.frame + 1, (std::max)(1, a.columns * a.rows));
     }
     // 統合ImGuiの「画像/アニメ」タブから呼ばれる。別ウィンドウは作らない。
-    inline void DrawPanel() {
+    inline Slot StageBackground(int stage) {
+        constexpr Slot slots[] = { Background1, Background2, Background3, Background4 };
+        return slots[(std::clamp)(stage - 1, 0, 3)];
+    }
+    inline bool DrawImageRect(Slot slot, int x, int y, int w, int h) {
+        const auto& a = assets[slot];
+        if (a.handle < 0 || a.width <= 0 || a.height <= 0) return false;
+        RenderCameraDraw::Quad(x, y, x + w, y, x, y + h, x + w, y + h, 0, 0, a.width, a.height, a.handle, WHITE);
+        return true;
+    }
+    inline bool DrawScrollingImage(Slot slot, float offset, int x = 0, int y = 0) {
+        int shift = static_cast<int>(std::fmod(offset, 1280.0f));
+        if (shift < 0) shift += 1280;
+        if (!DrawImageRect(slot, x - shift, y, 1280, 720)) return false;
+        if (shift) DrawImageRect(slot, x + 1280 - shift, y, 1280, 720);
+        return true;
+    }
+    inline void DrawPanel(int stage = 1) {
 #ifdef USE_IMGUI
         ImGui::TextUnformatted("画像を選択するとゲームの描画へ即時反映します。");
         ImGui::TextUnformatted("変更を次回起動に残すには、上部の「まとめて保存」を押してください。");
         ImGui::Separator();
         ImGui::BeginChild("##AssetSlotList", ImVec2(0, 168), true);
-        for (int i = 0; i < SlotCount; ++i) {
-            ImGui::PushID(i);
-            if (ImGui::Selectable(names[i], selected == i)) selected = i;
+        const Slot background = StageBackground(stage);
+        const auto shared = [](int slot) { return slot >= PlayerIdle && slot <= Gate; };
+        const auto stageImage = [&](int slot) {
+            return slot == background || (stage == 1 && (slot == Floor1 || slot == BossBody)) ||
+                (stage == 2 && (slot == Floor2 || slot == BossForm2 || slot == Stage2Missile || slot == Stage2Cutter)) ||
+                (stage == 4 && slot == Floor4);
+            };
+        if (!shared(selected) && !stageImage(selected)) selected = background;
+        const auto row = [&](int slot) {
+            ImGui::PushID(slot);
+            if (ImGui::Selectable(names[slot], selected == slot)) selected = slot;
             ImGui::PopID();
-        }
+            };
+        ImGui::Text("ステージ%dの画像", stage);
+        for (int i = 0; i < SlotCount; ++i) if (stageImage(i)) row(i);
+        ImGui::Separator();
+        ImGui::TextUnformatted("全ステージ共通");
+        for (int i = PlayerIdle; i <= Gate; ++i) row(i);
         ImGui::EndChild();
         Data& a = assets[selected];
         ImGui::Text("%s", names[selected]);

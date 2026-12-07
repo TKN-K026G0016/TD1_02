@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 //スコア管理とスプライト点数ポップアップ
 
 #include "ScoreSystem.h"
@@ -101,7 +102,8 @@ namespace ScoreSystem {
             run = runAtStart[s];
             run.damages = damages;
             ++run.continues;
-        } else {
+        }
+        else {
             runAtStart[s] = run;
             entered[s] = true;
         }
@@ -136,7 +138,7 @@ namespace ScoreSystem {
         const bool yank = pendingYank && (tickFrame - pendingFrame) <= 6;
         pendingYank = false;
         if (yank) { ++run.yankPeels;   AddWorld(kScrewYank, wx, wy); }
-        else      { ++run.loosenPeels; AddWorld(kScrewLoosen, wx, wy); }
+        else { ++run.loosenPeels; AddWorld(kScrewLoosen, wx, wy); }
     }
 
     void AddWorld(int points, float wx, float wy, bool big) {
@@ -232,7 +234,7 @@ namespace ScoreSystem {
         float x = cx - NumberWidth(value, scale) * 0.5f;
         for (int j = len - 1; j >= 0; --j) {
             const float w = (seq[j] == 10 ? kCommaAdv : kDigitAdv) * scale;
-            Novice::DrawSpriteRect(
+            GameViewport::DrawSpriteRect(
                 static_cast<int>(x + w * 0.5f - kCellW * 0.5f * scale),
                 static_cast<int>(cy - kCellH * 0.5f * scale),
                 seq[j] * kCellW, row * kCellH, kCellW, kCellH, digitsTex,

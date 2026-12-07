@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include<cmath>
 #include<Novice.h>
 #include "MovingPlatform.h"
@@ -70,7 +71,7 @@ void MovingPlatform::Draw() const {
 		);
 
 	// 足場を四角形で描画する
-	Novice::DrawBox(
+	GameViewport::DrawBox(
 		drawX,
 		drawY,
 		width,

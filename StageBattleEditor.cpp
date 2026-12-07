@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "Stage4.h"
 #include "ExactPlayerBattle.h"
 #include "CloudStage.h"
@@ -225,7 +226,7 @@ static void ReloadEditorSettings() {
     const bool parts = BossPartsEditor::Load(), peel = PeelEditor::Load();
     const bool trajectory = Stage2Tuning::Load(Stage2FilePath().c_str());
     const bool cloud = LoadCloudTuning(), stage4 = Stage4::LoadTuning();
-    const bool scene = MiniUnityEditor::Load(), tiles = TileMapEditor::Load();
+    const bool scene = MiniUnityEditor::Load();
     const bool combat = BossCombatEditor::Load(BossCombatFilePath().c_str());
     const bool camera = CameraBackgroundTuning::Load(CameraBGFilePath().c_str());
     const bool render = RenderCamera::Load(), hud = GameHudEditor::Load(GameHudFilePath().c_str());
@@ -246,11 +247,17 @@ static void ReloadEditorSettings() {
         boss ? "OK" : "未読込", combat ? "OK" : "未読込", trajectory ? "OK" : "未読込",
         cloud ? "OK" : "未読込", stage4 ? "OK" : "未読込", player ? "OK" : "未読込",
         peel ? "OK" : "未読込", parts ? "OK" : "未読込", hud ? "OK" : "未読込",
-        camera && render ? "OK" : "未読込", scene && tiles ? "OK" : "未読込");
+        camera && render ? "OK" : "未読込", scene ? "OK" : "未読込");
 }
 
 // 既存のゲーム設定と画像設定を一つの画面から扱う。
 // 操作はF5:ステージ配置 / F6:画像 / F9:ボス / F8:バランス再読込。
+static bool expandedLayout = false;
+
+bool StageBattleEditor::UsesLiveViewport() {
+    return showGameEditor && !expandedLayout && ImGui::GetCurrentContext();
+}
+
 void StageBattleEditor::Draw() {
     if (!showGameEditor || !ImGui::GetCurrentContext()) return;
     // 画面いっぱいを初期サイズにする（Noviceのウィンドウ外には広げない）。
@@ -258,23 +265,13 @@ void StageBattleEditor::Draw() {
     const ImVec2 editorDisplay = ImGui::GetIO().DisplaySize;
     const ImVec2 editorSize((std::max)(320.0f, editorDisplay.x - 4.0f),
         (std::max)(320.0f, editorDisplay.y - 4.0f));
-    static bool full = true;
-    if (full) {
-        ImGui::SetNextWindowPos(ImVec2(2.0f, 2.0f), ImGuiCond_Always);
-        ImGui::SetNextWindowSize(editorSize, ImGuiCond_Always);
-    }
-    else {
-        ImGui::SetNextWindowSize(ImVec2(570, editorSize.y), ImGuiCond_Once);
-    }
+    ImGui::SetNextWindowPos(ImVec2(2.0f, 2.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(expandedLayout ? editorSize.x : float(GameViewport::panelWidth),
+        editorSize.y), ImGuiCond_Always);
     if (!ImGui::Begin("ゲーム調整エディター###UnifiedGameEditorLarge", &showGameEditor)) {
         ImGui::End(); return;
     }
-    if (ImGui::SmallButton(full ? "ゲームを見ながら調整" : "全画面編集")) {
-        full = !full;
-        if (!full) { ImGui::SetWindowPos(ImVec2(2, 2)); ImGui::SetWindowSize(ImVec2(570, editorSize.y)); }
-    }
-    ImGui::SameLine();
-    ImGui::TextUnformatted("F5 開閉  /  F8 再読込  /  F9 攻撃タブ");
+    if (ImGui::SmallButton(expandedLayout ? "ライブ調整へ" : "配置を広く編集")) expandedLayout = !expandedLayout;
     const StageId stage = GetStageId();
     const bool cloud = stage == StageId::Cloud;
     const bool form4 = stage == StageId::Form4;
@@ -318,7 +315,6 @@ void StageBattleEditor::Draw() {
         const bool stage4Ok = Stage4::SaveTuning();
         const bool trajectoryOk = Stage2Tuning::Save(Stage2FilePath().c_str());
         const bool sceneOk = MiniUnityEditor::Save();
-        const bool tilesOk = TileMapEditor::Save();
         const bool combatOk = BossCombatEditor::Save(BossCombatFilePath().c_str());
         const bool cameraOk = CameraBackgroundTuning::Save(CameraBGFilePath().c_str());
         const bool renderOk = RenderCamera::Save();
@@ -330,7 +326,7 @@ void StageBattleEditor::Draw() {
             trajectoryOk ? "OK" : "失敗", cloudOk ? "OK" : "失敗", stage4Ok ? "OK" : "失敗",
             playerOk ? "OK" : "失敗", peelOk ? "OK" : "失敗", partsOk ? "OK" : "失敗",
             hudOk ? "OK" : "失敗", cameraOk && renderOk ? "OK" : "失敗",
-            sceneOk && tilesOk ? "OK" : "失敗");
+            sceneOk ? "OK" : "失敗");
         if (bossOk) { battleEditorDirty = false; FinalTuningEditor::dirty = false; }
     }
     ImGui::SameLine();
@@ -523,19 +519,22 @@ void StageBattleEditor::Draw() {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("画像・アニメ", nullptr, tab1)) {
-            AssetEditor::opened = true;
             ImGui::BeginChild("##ImageArea", ImVec2(0, 0), false);
-            AssetEditor::DrawPanel();
+            auto& background = CameraBackgroundTuning::Current();
+            ImGui::Checkbox("背景スクロール##ImagePanel", &background.parallax);
+            ImGui::SliderFloat("背景の流速 (px/F)", &background.autoSpeed[0], -15.0f, 15.0f, "%.2f");
+            if (cloud) ImGui::TextWrapped("雲ステージの背景PNGを指定すると、横スクロールを調整できます。");
+            AssetEditor::DrawPanel(int(stage));
+            if (!cloud && ImGui::CollapsingHeader("ボスパーツの画像")) {
+                BossPartsEditor::selectedBoss = int(stage) - 1;
+                BossPartsEditor::DrawPanel();
+            }
             ImGui::EndChild();
             ImGui::EndTabItem();
         }
         // カメラ編集は探しやすいよう上部の独立タブにまとめる。
         if (hasStageLayout && ImGui::BeginTabItem("ステージ配置", nullptr, tab5)) {
             ImGui::BeginChild("##MiniUnitySceneArea", ImVec2(0, 0), false);
-            if (ImGui::SmallButton("マップチップを開く")) {
-                MiniUnityEditor::paintTool = MiniUnityEditor::PaintTool::Tile;
-                MiniUnityEditor::marioShowPalette = true;
-            }
             MiniUnityEditor::DrawPanel(int(GetStageId()), battleContext.arena.GetPlayer().GetPosition(), battleContext.boss.GetPosition());
             ImGui::EndChild();
             ImGui::EndTabItem();
@@ -581,6 +580,7 @@ void StageBattleEditor::Draw() {
 
 #ifndef USE_IMGUI
 void StageBattleEditor::Draw() {}
+bool StageBattleEditor::UsesLiveViewport() { return false; }
 #endif
 
 bool StageBattleEditor::CanAdvanceBattle() {

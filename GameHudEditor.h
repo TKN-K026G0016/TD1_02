@@ -1,4 +1,5 @@
 #pragma once
+#include "GameViewport.h"
 #include "RenderCameraDraw.h"
 // ステージ別HUDと勝敗ルール。Noviceの文字/矩形描画だけで軽量に動作する。
 #include <cstdio>
@@ -262,7 +263,7 @@ namespace GameHudEditor {
         return base * ((attached || RenderCamera::IsOverride()) ? GetCameraZoom() : 1.0f);
     }
     inline void DrawScaledText(int x, int y, const char* value, float scale) {
-        if (std::fabs(scale - 1.0f) < 0.015f) { Novice::ScreenPrintf(x, y, "%s", value); return; }
+        if (std::fabs(scale - 1.0f) < 0.015f) { GameViewport::ScreenPrintf(x, y, "%s", value); return; }
         // 描画負荷を抑えるためサイズは1～6pxの整数単位に丸める。
         const int pixel = Clamp(int(scale * 2.0f + 0.5f), 1, 12);
         const int pitch = 6 * pixel;
@@ -274,7 +275,7 @@ namespace GameHudEditor {
                 const uint8_t bits = GlyphRow(char(c), r);
                 for (int j = 0; j < 5; ++j)
                     if (bits & (1 << (4 - j)))
-                        Novice::DrawBox(ox + j * pixel, y + r * pixel, pixel, pixel, 0, 0xFFFFFFFF, kFillModeSolid);
+                        GameViewport::DrawBox(ox + j * pixel, y + r * pixel, pixel, pixel, 0, 0xFFFFFFFF, kFillModeSolid);
             }
             ox += pitch;
         }
@@ -284,8 +285,8 @@ namespace GameHudEditor {
         const int drawnWidth = (std::max)(2, int(width * scale));
         const int drawnHeight = (std::max)(2, int(15.0f * scale));
         const int filled = Clamp(current, 0, safeMax) * (drawnWidth - 2) / safeMax;
-        Novice::DrawBox(x, y, drawnWidth, drawnHeight, 0, 0x222735FF, kFillModeSolid);
-        Novice::DrawBox(x + 1, y + 1, filled, (std::max)(1, drawnHeight - 2), 0, color, kFillModeSolid);
+        GameViewport::DrawBox(x, y, drawnWidth, drawnHeight, 0, 0x222735FF, kFillModeSolid);
+        GameViewport::DrawBox(x + 1, y + 1, filled, (std::max)(1, drawnHeight - 2), 0, color, kFillModeSolid);
     }
     inline void Draw(int playerHp, int maxPlayerHp, int bossHp, int maxBossHp,
         int armor, int maxArmor, bool enraged) {

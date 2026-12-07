@@ -82,7 +82,7 @@ namespace CameraBackgroundTuning {
         ImGui::Separator();
 
         if (stageIndex == 3) {
-            ImGui::TextWrapped("ステージ4は広いアリーナ内を自動追従します。ズームと追従速度のみ変更できます。");
+            ImGui::TextWrapped("ステージ4は広いアリーナ内を自動追従します。ズームと追従速度を変更できます。背景は「画像・アニメ」で調整できます。");
             ImGui::SliderFloat("追従速度", &s.followEase, 0.01f, 1.0f, "%.2f");
             ImGui::SliderFloat("ズーム倍率", &s.zoom, 1.0f, 2.0f, "%.2f");
             return;
@@ -100,7 +100,7 @@ namespace CameraBackgroundTuning {
             }
             if (s.follow && s.minX == s.maxX && s.minY == s.maxY) {
                 ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f),
-                    "移動範囲が固定されています。追従するには『追従範囲を広げる』を押してください。");
+                    "移動範囲が固定されています。追従するには『画面内で追従を有効化』を押してください。");
             }
             if (ImGui::Button("画面内で追従を有効化")) {
                 // 1280x720画面の内側だけ。実際の可動範囲はズーム率でも制限する。
@@ -119,7 +119,10 @@ namespace CameraBackgroundTuning {
                 ImGui::TreePop();
             }
         }
-        if (ImGui::CollapsingHeader("背景スクロール", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (stageIndex == 2) {
+            ImGui::TextDisabled("雲ステージの背景PNGと横スクロールは「画像・アニメ」で調整できます。");
+        }
+        else if (ImGui::CollapsingHeader("背景スクロール", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::Checkbox("背景スクロールを使用", &s.parallax);
             ImGui::TextWrapped("遠景 = ステージ背景 / 中景 = 追加PNG 1 / 近景 = 追加PNG 2");
             ImGui::TextWrapped("追従倍率0ならカメラに連動せず、1なら同じ速度で動きます。");

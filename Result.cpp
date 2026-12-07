@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 
 #include "Result.h"
 #include "ScoreSystem.h"
@@ -110,7 +111,7 @@ namespace {
     void Sprite(float ox, float oy, float k, float x, float y, int sx, int sy, int sw, int sh,
         int tex, int texW, int texH, float scaleX, float scaleY, unsigned int color) {
         (void)texW; (void)texH;
-        Novice::DrawSpriteRect(static_cast<int>(ox + x * k), static_cast<int>(oy + y * k),
+        GameViewport::DrawSpriteRect(static_cast<int>(ox + x * k), static_cast<int>(oy + y * k),
             sx, sy, sw, sh, tex, scaleX, scaleY, 0.0f, color);
     }
 }
@@ -146,7 +147,8 @@ void UpdateResult(void) {
         if (phase == 5) {
             PlaySe(SeType::Sample);
             toEnding = true;
-        } else if (phase >= 1) {
+        }
+        else if (phase >= 1) {
             if (phase < 4) RegisterRanking();   // 4以降は登録済み
             StartFinalBgm();                    // スキップでもスコア確定のSEとBGM
             displayScore = data.finalScore;
@@ -170,7 +172,8 @@ void UpdateResult(void) {
         ++timer;
         if (phase == 0) {
             if (timer >= 50) { phase = 1; timer = 0; PlayBgmFade(BgmType::ResultDrum, 0.03f); }   // スコアカウント開始: ドラムロール
-        } else if (phase == 1) {
+        }
+        else if (phase == 1) {
             displayScore += 150 + data.baseScore / 200;   // 点数が大きくても数秒で終わる
             if (displayScore >= data.baseScore) {
                 displayScore = data.baseScore;
@@ -178,7 +181,8 @@ void UpdateResult(void) {
                 bonusIndex = NextBonus(0);
                 if (bonusIndex >= ScoreSystem::kBonusCount) phase = 3;
             }
-        } else if (phase == 2) {
+        }
+        else if (phase == 2) {
             if (timer == 18) {
                 displayScore += ScoreSystem::kBonusValue[bonusIndex];
                 scorePop = 0.35f;
@@ -189,17 +193,20 @@ void UpdateResult(void) {
                 bonusIndex = NextBonus(bonusIndex + 1);
                 if (bonusIndex >= ScoreSystem::kBonusCount) phase = 3;
             }
-        } else if (phase == 3) {
+        }
+        else if (phase == 3) {
             if (timer >= 40) {
                 phase = 4; timer = 0;
                 displayScore = data.finalScore;
                 RegisterRanking();
                 StartFinalBgm();
             }
-        } else if (phase == 4) {
+        }
+        else if (phase == 4) {
             if (timer == 45) Burst(24, 0, 800.0f, 288.0f, 304.0f, 304.0f, 35, 15);
             if (timer >= 70) { phase = 5; timer = 0; }
-        } else if (phase == 5) {
+        }
+        else if (phase == 5) {
             if (timer % 20 == 0) Burst(3, 0, 800.0f, 288.0f, 304.0f, 304.0f, 35, 15);
             else if (timer % 3 == 0) Confetti();
         }
@@ -231,13 +238,13 @@ void DrawResult(void) {
     const unsigned int fadeOpen = 0xFFFFFF00u + static_cast<unsigned int>(255.0f * open);
 
     // 後ろを暗くする
-    Novice::DrawBox(0, 0, 1280, 720, 0.0f, static_cast<unsigned int>(150.0f * openT), kFillModeSolid);
+    GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, static_cast<unsigned int>(150.0f * openT), kFillModeSolid);
 
     // 窓(中央から広がる)
     const float k = EaseOutBack(openT);
     const float ox = 640.0f - 512.0f * k;
     const float oy = 360.0f - 288.0f * k;
-    Novice::DrawBox(static_cast<int>(ox) - 8, static_cast<int>(oy) - 8,
+    GameViewport::DrawBox(static_cast<int>(ox) - 8, static_cast<int>(oy) - 8,
         static_cast<int>(1024.0f * k) + 16, static_cast<int>(576.0f * k) + 16, 0.0f, 0xFFFFFFFF, kFillModeSolid);
     Sprite(ox, oy, k, 0, 0, 0, 0, 1024, 576, texBg, 1024, 576, k, k, 0xFFFFFFFF);
 
@@ -293,6 +300,6 @@ void DrawResult(void) {
     // 紙吹雪(画面全体)
     for (int i = 0; i < kMaxParticle; ++i)
         if (spLife[i] > 0 && spKind[i] == 1)
-            Novice::DrawSpriteRect(static_cast<int>(spX[i]), static_cast<int>(spY[i]), spColor[i] * 38, 38, 38, 38, texFx,
+            GameViewport::DrawSpriteRect(static_cast<int>(spX[i]), static_cast<int>(spY[i]), spColor[i] * 38, 38, 38, 38, texFx,
                 24.0f / 228.0f, 24.0f / 76.0f, static_cast<float>(spLife[i]) * 0.15f, 0xFFFFFFFF);
 }

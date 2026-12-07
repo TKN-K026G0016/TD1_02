@@ -1,5 +1,6 @@
 
 #pragma once
+#include "GameViewport.h"
 #include "RenderCameraDraw.h"
 // ボス1～4共通の軽量パーツ配置エディター。
 // 画像を変更した時だけ読み込み、通常フレームではキャッシュ済みハンドルを使う。
@@ -277,7 +278,7 @@ namespace BossPartsEditor {
             };
         const auto a = corner(-1.f, -1.f), b = corner(1.f, -1.f);
         const auto c2 = corner(-1.f, 1.f), d = corner(1.f, 1.f);
-        Novice::DrawQuad(a.first, a.second, b.first, b.second, c2.first, c2.second, d.first, d.second,
+        GameViewport::DrawQuad(a.first, a.second, b.first, b.second, c2.first, c2.second, d.first, d.second,
             (frame % cols) * w, (frame / cols) * h, w, h, p.handle, 0xFFFFFFFF);
     }
     // 可視状態を呼び出し元が返す。装甲・付属品の破壊状態と表示を一致させる。

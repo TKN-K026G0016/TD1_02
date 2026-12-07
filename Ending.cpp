@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "Ending.h"
 #include "Texture.h"
 #include "TextureLoad.h"
@@ -105,7 +106,7 @@ void UpdateEnding(void) {
 }
 
 void DrawEnding(void) {
-    Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0x000000FF, kFillModeSolid);
+    GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0x000000FF, kFillModeSolid);
 
     // ===== 見上げる量: 主人公が走り抜けて背景が止まったあと、画面全体が下へずれて上の空が見えてくる =====
     float skRaw = static_cast<float>(t - kSkyStart) / static_cast<float>(kSkyLen);
@@ -115,13 +116,14 @@ void DrawEnding(void) {
     const int panY = static_cast<int>(720.0f * sk);
     if (panY > 0) {   // 空の1枚絵: 景色の真上に置く
         if (skyTex >= 0) {
-            Novice::DrawQuad(0, panY - 720, 1280, panY - 720, 0, panY, 1280, panY, 0, 0, 1280, 720, skyTex, 0xFFFFFFFF);
-        } else {   // 画像が無い時は空色のグラデーション
+            GameViewport::DrawQuad(0, panY - 720, 1280, panY - 720, 0, panY, 1280, panY, 0, 0, 1280, 720, skyTex, 0xFFFFFFFF);
+        }
+        else {   // 画像が無い時は空色のグラデーション
             for (int y = 0; y < 720; y += 20) {
                 const float g = static_cast<float>(y) / 720.0f;
                 const unsigned int r = static_cast<unsigned int>(110.0f + 100.0f * g);
                 const unsigned int gr = static_cast<unsigned int>(180.0f + 55.0f * g);
-                Novice::DrawBox(0, y + panY - 720, 1280, 21, 0.0f, (r << 24) | (gr << 16) | (0xF0u << 8) | 0xFFu, kFillModeSolid);
+                GameViewport::DrawBox(0, y + panY - 720, 1280, 21, 0.0f, (r << 24) | (gr << 16) | (0xF0u << 8) | 0xFFu, kFillModeSolid);
             }
         }
     }
@@ -131,7 +133,7 @@ void DrawEnding(void) {
     {
         const int sc = 0;
         const unsigned int a = 255u;
-        Novice::DrawBox(0, panY, 1280, kSceneH, 0.0f, (kSceneBase[sc] & 0xFFFFFF00u) | a, kFillModeSolid);
+        GameViewport::DrawBox(0, panY, 1280, kSceneH, 0.0f, (kSceneBase[sc] & 0xFFFFFF00u) | a, kFillModeSolid);
         for (int j = 0; j < layerCount[sc]; ++j) {
             const Layer& ly = layers[sc][j];
             if (ly.handle < 0) continue;
@@ -140,7 +142,7 @@ void DrawEnding(void) {
             const float off = std::fmod(scroll * ly.speed, 1280.0f);
             for (int rep = 0; rep < 2; ++rep) {
                 const int dx = static_cast<int>(off) - rep * 1280;
-                Novice::DrawQuad(dx, panY, dx + 1280, panY, dx, panY + kSceneH, dx + 1280, panY + kSceneH, 0, srcY, ly.w, srcH, ly.handle, 0xFFFFFF00u | a);
+                GameViewport::DrawQuad(dx, panY, dx + 1280, panY, dx, panY + kSceneH, dx + 1280, panY + kSceneH, 0, srcY, ly.w, srcH, ly.handle, 0xFFFFFF00u | a);
             }
         }
     }
@@ -159,7 +161,7 @@ void DrawEnding(void) {
 
     // ===== 下の黒帯とスタッフロール =====
     const int bandY = kSceneH + static_cast<int>(static_cast<float>(kBandH) * sk);
-    Novice::DrawBox(0, bandY, 1280, kBandH, 0.0f, 0x000000FF, kFillModeSolid);
+    GameViewport::DrawBox(0, bandY, 1280, kBandH, 0.0f, 0x000000FF, kFillModeSolid);
     // スタッフロールは左から右へ流れる(1枚ずつ、左の画面外から入って右の画面外へ出る)
     for (int ci = 0; ci < kCreditCount; ++ci) {
         const int cl = t - (kCreditStart + ci * kCreditLen);
@@ -168,14 +170,15 @@ void DrawEnding(void) {
         if (cx0 > 1280) continue;
         const int cy0 = kSceneH + (kBandH - creditH[ci]) / 2;
         if (creditTex[ci] >= 0) {
-            Novice::DrawQuad(cx0, cy0, cx0 + creditW[ci], cy0, cx0, cy0 + creditH[ci], cx0 + creditW[ci], cy0 + creditH[ci],
+            GameViewport::DrawQuad(cx0, cy0, cx0 + creditW[ci], cy0, cx0, cy0 + creditH[ci], cx0 + creditW[ci], cy0 + creditH[ci],
                 0, 0, creditW[ci], creditH[ci], creditTex[ci], 0xFFFFFFFF);
-        } else {
-            Novice::ScreenPrintf(cx0 + 520, kSceneH + 60, "[%s.png missing]", kCreditKey[ci]);
+        }
+        else {
+            GameViewport::ScreenPrintf(cx0 + 520, kSceneH + 60, "[%s.png missing]", kCreditKey[ci]);
         }
     }
 
     // ===== 最初は黒からフェードイン =====
-    if (t < 40) Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0x00000000u | static_cast<unsigned int>(255.0f * (1.0f - static_cast<float>(t) / 40.0f)), kFillModeSolid);
+    if (t < 40) GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0x00000000u | static_cast<unsigned int>(255.0f * (1.0f - static_cast<float>(t) / 40.0f)), kFillModeSolid);
     Cutscene::DrawEventHint();   // 長押し:早送り / Tab:スキップ(常時)
 }

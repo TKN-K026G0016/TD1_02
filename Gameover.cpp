@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "GameOver.h"
 #include "Input.h"
 #include "Scene_Manager.h"
@@ -220,12 +221,12 @@ void DrawGameOver(void) {
 		dim = 1.0f;
 	}
 	if (dim > 0.0f) {
-		Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0x00000000 | static_cast<unsigned int>(kDimAlpha * dim), kFillModeSolid);
+		GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0x00000000 | static_cast<unsigned int>(kDimAlpha * dim), kFillModeSolid);
 	}
 
 	// 最初の閃光
 	if (flash > 0.02f) {
-		Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00 | static_cast<unsigned int>(255.0f * flash), kFillModeSolid);
+		GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00 | static_cast<unsigned int>(255.0f * flash), kFillModeSolid);
 	}
 
 	// 赤い光の弾(プレイヤーが散ったもの)。
@@ -238,10 +239,10 @@ void DrawGameOver(void) {
 			const int burstHalf = static_cast<int>(60.0f + static_cast<float>(sinceScatter) * 14.0f);
 			const unsigned int burstColor = 0xFFFFFF00 | static_cast<unsigned int>(255.0f * burst);
 			if (orbHandle < 0) {
-				Novice::DrawEllipse(static_cast<int>(originX), static_cast<int>(originY), burstHalf, burstHalf, 0.0f, burstColor, kFillModeSolid);
+				GameViewport::DrawEllipse(static_cast<int>(originX), static_cast<int>(originY), burstHalf, burstHalf, 0.0f, burstColor, kFillModeSolid);
 			}
 			else {
-				Novice::DrawQuad(
+				GameViewport::DrawQuad(
 					static_cast<int>(originX) - burstHalf, static_cast<int>(originY) - burstHalf,
 					static_cast<int>(originX) + burstHalf, static_cast<int>(originY) - burstHalf,
 					static_cast<int>(originX) - burstHalf, static_cast<int>(originY) + burstHalf,
@@ -264,10 +265,10 @@ void DrawGameOver(void) {
 			const int half = static_cast<int>(size * 2.6f);   // 画像の半分の幅(後半ほど小さく、薄くなる)
 			const unsigned int orbColor = 0xFFFFFF00 | static_cast<unsigned int>(255.0f * (1.0f - p));
 			if (orbHandle < 0) {
-				Novice::DrawEllipse(static_cast<int>(x), static_cast<int>(y), half / 2, half / 2, 0.0f, orbColor, kFillModeSolid);
+				GameViewport::DrawEllipse(static_cast<int>(x), static_cast<int>(y), half / 2, half / 2, 0.0f, orbColor, kFillModeSolid);
 			}
 			else {
-				Novice::DrawQuad(
+				GameViewport::DrawQuad(
 					static_cast<int>(x) - half, static_cast<int>(y) - half,
 					static_cast<int>(x) + half, static_cast<int>(y) - half,
 					static_cast<int>(x) - half, static_cast<int>(y) + half,
@@ -354,11 +355,11 @@ void DrawGameOver(void) {
 			const int y1 = static_cast<int>(centerY + h * 0.5f + shift);
 			if (handles[line] < 0) {
 				// 画像が無い時は色付きの四角で代わりに描く
-				Novice::DrawBox(x0, y0, x1 - x0, y1 - y0, 0.0f, color, kFillModeSolid);
+				GameViewport::DrawBox(x0, y0, x1 - x0, y1 - y0, 0.0f, color, kFillModeSolid);
 			}
 			else {
 				// 頂点の順番は 左上・右上・左下・右下
-				Novice::DrawQuad(x0, y0, x1, y0, x0, y1, x1, y1,
+				GameViewport::DrawQuad(x0, y0, x1, y0, x0, y1, x1, y1,
 					0, 0, srcW, srcH,
 					handles[line], color);
 			}
@@ -367,7 +368,7 @@ void DrawGameOver(void) {
 		// 選んでいる選択肢の左に三角
 		if (isSelectedLine) {
 			const float tx = left - 20.0f + std::sin(static_cast<float>(frame) * 0.2f) * 4.0f;
-			Novice::DrawTriangle(
+			GameViewport::DrawTriangle(
 				static_cast<int>(tx), static_cast<int>(centerY - 14.0f),
 				static_cast<int>(tx), static_cast<int>(centerY + 14.0f),
 				static_cast<int>(tx + 22.0f), static_cast<int>(centerY),
@@ -397,7 +398,7 @@ void PrepareGameOverStagePlayerDraw(void) {
 void DrawGameOverStageOverlay(void) {
 	const GameOverEffect effect = GetGameOverEffect();
 	if (effect.red > 0.0f) {
-		Novice::DrawBox(0, 0, 1280, 720, 0.0f,
+		GameViewport::DrawBox(0, 0, 1280, 720, 0.0f,
 			0xC00A1400 | static_cast<unsigned int>(255.0f * effect.red), kFillModeSolid);
 		ExactPlayerBattle::DrawPlayerBodyLast();
 	}

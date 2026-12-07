@@ -1182,6 +1182,7 @@ namespace CloudRuntime {
 #pragma region 背景のスクロール
 
 		for (int i = 0; i < kBgLimit; i++) {
+			if (i == 0) CameraBackgroundTuning::Tick();
 			bgScrollY[i] -= kBgScrollSpeed[i];
 			if (bgScrollY[i] <= -720.0f) {
 				bgScrollY[i] += 720.0f;

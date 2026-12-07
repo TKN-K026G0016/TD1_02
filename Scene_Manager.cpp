@@ -245,7 +245,10 @@ void DrawScene(void) {
 		DrawFuncs[ToInt(nowScene)]();
 	}
 	else {
+		const bool preview = nowScene == Scene::Play && StageBattleEditor::UsesLiveViewport();
+		if (preview) GameViewport::Begin();
 		DrawFuncs[ToInt(nowScene)]();
+		if (preview) GameViewport::End();
 		if (nowScene == Scene::Play) StageBattleEditor::Draw();
 	}
 
