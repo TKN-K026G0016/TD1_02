@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "TextureLoad.h"
 #include "GripPathMath.h"
 #include <Novice.h>
@@ -317,7 +318,7 @@ namespace ExactSampleCommon {
 			if (stakeTex < 0) {
 				return false;
 			}
-			Novice::DrawQuad(x, y, x + size, y, x, y + size, x + size, y + size,
+			GameViewport::DrawQuad(x, y, x + size, y, x, y + size, x + size, y + size,
 				0, 0, kTileSize, kTileSize, stakeTex, color);
 			return true;
 			};
@@ -1261,7 +1262,7 @@ namespace ExactSampleCommon {
 			///
 
 			// 背景
-			Novice::DrawBox(0, 0, kWindowWidth, kWindowHeight, 0.0f, 0xB0CADCFF, kFillModeSolid);
+			GameViewport::DrawBox(0, 0, kWindowWidth, kWindowHeight, 0.0f, 0xB0CADCFF, kFillModeSolid);
 
 			auto RoundPx = [](float v) -> int {
 				return static_cast<int>(floorf(v + 0.5f));
@@ -1272,7 +1273,7 @@ namespace ExactSampleCommon {
 				float half = size * 0.5f;
 				float c = cosf(ang);
 				float sn = sinf(ang);
-				Novice::DrawQuad(
+				GameViewport::DrawQuad(
 					RoundPx(cx + (-half) * c - (-half) * sn), RoundPx(cy + (-half) * sn + (-half) * c),
 					RoundPx(cx + half * c - (-half) * sn), RoundPx(cy + half * sn + (-half) * c),
 					RoundPx(cx + (-half) * c - half * sn), RoundPx(cy + (-half) * sn + half * c),
@@ -1288,7 +1289,7 @@ namespace ExactSampleCommon {
 				}
 				else {
 					int rad = static_cast<int>(size * 0.5f);
-					Novice::DrawEllipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
+					GameViewport::DrawEllipse(RoundPx(cx), RoundPx(cy), rad, rad, 0.0f, col, kFillModeSolid);
 				}
 				};
 
@@ -1299,7 +1300,7 @@ namespace ExactSampleCommon {
 				}
 				else {
 					float rad = size * 0.5f;
-					Novice::DrawEllipse(RoundPx(cx), RoundPx(cy), static_cast<int>(rad), static_cast<int>(rad), 0.0f, col, kFillModeWireFrame);
+					GameViewport::DrawEllipse(RoundPx(cx), RoundPx(cy), static_cast<int>(rad), static_cast<int>(rad), 0.0f, col, kFillModeWireFrame);
 				}
 				};
 
@@ -1311,7 +1312,7 @@ namespace ExactSampleCommon {
 					float a1 = a0 + (2.0f * kPi / dashN) * 0.55f;
 					for (int th = 0; th < 2; th++) {
 						float rr = r + th;
-						Novice::DrawLine(RoundPx(cx + cosf(a0) * rr), RoundPx(cy + sinf(a0) * rr),
+						GameViewport::DrawLine(RoundPx(cx + cosf(a0) * rr), RoundPx(cy + sinf(a0) * rr),
 							RoundPx(cx + cosf(a1) * rr), RoundPx(cy + sinf(a1) * rr), col);
 					}
 				}
@@ -1321,7 +1322,7 @@ namespace ExactSampleCommon {
 			{
 				int floorTop = static_cast<int>(kFloorY);
 				for (int x = 0; x < kWindowWidth; x += kTileSize) {
-					Novice::DrawQuad(x, floorTop, x + kTileSize, floorTop, x, floorTop + kTileSize, x + kTileSize, floorTop + kTileSize,
+					GameViewport::DrawQuad(x, floorTop, x + kTileSize, floorTop, x, floorTop + kTileSize, x + kTileSize, floorTop + kTileSize,
 						0, 0, kTileSize, kTileSize, blockTex, 0xFFFFFFFF);
 				}
 			}
@@ -1369,13 +1370,13 @@ namespace ExactSampleCommon {
 								}
 								int dx = goneX0 + d * (goneW + kNumGap) + off;
 								int dy = goneY0 + off;
-								Novice::DrawQuad(dx, dy, dx + goneW, dy, dx, dy + goneH, dx + goneW, dy + goneH,
+								GameViewport::DrawQuad(dx, dy, dx + goneW, dy, dx, dy + goneH, dx + goneW, dy + goneH,
 									digit * kNumSpriteW, 0, kNumSpriteW, kNumSpriteH, numTex, c);
 							}
 						}
 					}
 					else {
-						Novice::ScreenPrintf(RoundPx(mcx) - 8, RoundPx(mcy) - 8, "%d", goneSec);
+						GameViewport::ScreenPrintf(RoundPx(mcx) - 8, RoundPx(mcy) - 8, "%d", goneSec);
 					}
 					continue;
 				}
@@ -1403,23 +1404,23 @@ namespace ExactSampleCommon {
 					popScale = (pt < 0.7f) ? 1.15f * (pt / 0.7f) : 1.15f - 0.15f * ((pt - 0.7f) / 0.3f);
 					if (popScale < 0.05f) { popScale = 0.05f; }
 					float burstR = kGripRadius + 24.0f * pt;
-					Novice::DrawEllipse(RoundPx(mcx), RoundPx(mcy), static_cast<int>(burstR), static_cast<int>(burstR), 0.0f, 0xFFFFFF00 | static_cast<unsigned int>(200.0f * (1.0f - pt)), kFillModeWireFrame);
+					GameViewport::DrawEllipse(RoundPx(mcx), RoundPx(mcy), static_cast<int>(burstR), static_cast<int>(burstR), 0.0f, 0xFFFFFF00 | static_cast<unsigned int>(200.0f * (1.0f - pt)), kFillModeWireFrame);
 				}
 				int drawSize = static_cast<int>(kTileSize * popScale);
 				int drawX = px + (kTileSize - drawSize) / 2 + shakeX;
 				int drawY = py + (kTileSize - drawSize) / 2;
 				if (DrawStakeSprite(drawX, drawY, drawSize, stakeTint) == false) {
 					int fr = static_cast<int>(kGripRadius * popScale);
-					Novice::DrawEllipse(RoundPx(mcx), RoundPx(mcy), fr, fr, 0.0f, fallbackTint, kFillModeSolid);
+					GameViewport::DrawEllipse(RoundPx(mcx), RoundPx(mcy), fr, fr, 0.0f, fallbackTint, kFillModeSolid);
 				}
 
 				if (hpRate < 1.0f) {
 					int gr = static_cast<int>(kGripRadius);
 					// 傷んだ分だけ赤黒い色を重ねる
-					Novice::DrawEllipse(RoundPx(mcx), RoundPx(mcy), gr, gr, 0.0f, 0x3C000000 | static_cast<unsigned int>(140.0f * dmgRate), kFillModeSolid);
+					GameViewport::DrawEllipse(RoundPx(mcx), RoundPx(mcy), gr, gr, 0.0f, 0x3C000000 | static_cast<unsigned int>(140.0f * dmgRate), kFillModeSolid);
 					// 耐久が3割を切ったら赤く点滅(もうすぐ外れる)
 					if (hpRate < 0.3f && (frameCount / 4) % 2 == 0) {
-						Novice::DrawEllipse(RoundPx(mcx), RoundPx(mcy), gr, gr, 0.0f, 0xFF281450, kFillModeSolid);
+						GameViewport::DrawEllipse(RoundPx(mcx), RoundPx(mcy), gr, gr, 0.0f, 0xFF281450, kFillModeSolid);
 					}
 					// ひび割れ:傷むほど本数が増える(最大4本)
 					static const float kCrack[4][6] = {
@@ -1437,15 +1438,15 @@ namespace ExactSampleCommon {
 						int cx2 = RoundPx(mcx + kCrack[c][4]);
 						int cy2 = RoundPx(mcy + kCrack[c][5]);
 						for (int th = 0; th < 2; th++) {
-							Novice::DrawLine(cx0 + th, cy0, cx1 + th, cy1, 0x200800FFu);
-							Novice::DrawLine(cx1 + th, cy1, cx2 + th, cy2, 0x200800FFu);
+							GameViewport::DrawLine(cx0 + th, cy0, cx1 + th, cy1, 0x200800FFu);
+							GameViewport::DrawLine(cx1 + th, cy1, cx2 + th, cy2, 0x200800FFu);
 						}
 					}
 					// 耐久バー
 					int barW = kTileSize - 8;
 					unsigned int barCol = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
-					Novice::DrawBox(px + 3, py + 1, barW + 2, 7, 0.0f, 0x000000C0u, kFillModeSolid);
-					Novice::DrawBox(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
+					GameViewport::DrawBox(px + 3, py + 1, barW + 2, 7, 0.0f, 0x000000C0u, kFillModeSolid);
+					GameViewport::DrawBox(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
 				}
 			}
 
@@ -1507,7 +1508,7 @@ namespace ExactSampleCommon {
 				float by = nx;
 				float hw = kGateHalfW * (0.3f + 0.7f * ts.gateOpen);
 				float hh = kGateHalfLen * ts.gateOpen;
-				Novice::DrawQuad(
+				GameViewport::DrawQuad(
 					static_cast<int>(cx - nx * hw - bx * hh), static_cast<int>(cy - ny * hw - by * hh),
 					static_cast<int>(cx + nx * hw - bx * hh), static_cast<int>(cy + ny * hw - by * hh),
 					static_cast<int>(cx - nx * hw + bx * hh), static_cast<int>(cy - ny * hw + by * hh),
@@ -1631,7 +1632,7 @@ namespace ExactSampleCommon {
 							float cy1 = sampleY[n + 1];
 
 							// 左半分
-							Novice::DrawQuad(
+							GameViewport::DrawQuad(
 								RoundPx(cx0 - perpX[n] * wTop), RoundPx(cy0 - perpY[n] * wTop),
 								RoundPx(cx0), RoundPx(cy0),
 								RoundPx(cx1 - perpX[n + 1] * wBot), RoundPx(cy1 - perpY[n + 1] * wBot),
@@ -1639,7 +1640,7 @@ namespace ExactSampleCommon {
 								0, srcY, srcHalfW, srcRows, tentacleTex, tentCol);
 
 							// 右半分
-							Novice::DrawQuad(
+							GameViewport::DrawQuad(
 								RoundPx(cx0), RoundPx(cy0),
 								RoundPx(cx0 + perpX[n] * wTop), RoundPx(cy0 + perpY[n] * wTop),
 								RoundPx(cx1), RoundPx(cy1),
@@ -1658,7 +1659,7 @@ namespace ExactSampleCommon {
 				float sideX = player.isFacingRight ? kPlayerHalfW : -kPlayerHalfW;
 				float cx = player.pos.x;
 				float cy = player.pos.y;
-				Novice::DrawQuad(
+				GameViewport::DrawQuad(
 					static_cast<int>(cx - sideX), static_cast<int>(cy - kPlayerHalfH),
 					static_cast<int>(cx + sideX), static_cast<int>(cy - kPlayerHalfH),
 					static_cast<int>(cx - sideX), static_cast<int>(cy + kPlayerHalfH),
@@ -1693,7 +1694,7 @@ namespace ExactSampleCommon {
 				unsigned int arrowColor = ((isGripLock == true) ? 0xFFE040FFu : 0xFFFFFFFFu) & 0xFFFFFF00u;
 				arrowColor |= arrowAlpha;
 				if (aimArrowTex >= 0) {
-					Novice::DrawQuad(
+					GameViewport::DrawQuad(
 						RoundPx(ax + (-half) * c - (-half) * sn), RoundPx(ay + (-half) * sn + (-half) * c),
 						RoundPx(ax + half * c - (-half) * sn), RoundPx(ay + half * sn + (-half) * c),
 						RoundPx(ax + (-half) * c - half * sn), RoundPx(ay + (-half) * sn + half * c),
@@ -1701,7 +1702,7 @@ namespace ExactSampleCommon {
 						0, 0, kAimArrowSpriteSize, kAimArrowSpriteSize, aimArrowTex, arrowColor);
 				}
 				else {
-					Novice::DrawEllipse(RoundPx(ax), RoundPx(ay), static_cast<int>(half * 0.5f), static_cast<int>(half * 0.5f), 0.0f, arrowColor, kFillModeSolid);
+					GameViewport::DrawEllipse(RoundPx(ax), RoundPx(ay), static_cast<int>(half * 0.5f), static_cast<int>(half * 0.5f), 0.0f, arrowColor, kFillModeSolid);
 				}
 			}
 
@@ -1721,17 +1722,17 @@ namespace ExactSampleCommon {
 				}
 				int ringX = RoundPx(ts.gripPos.x);
 				int ringY = RoundPx(ts.gripPos.y);
-				Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR), static_cast<int>(ringR), 0.0f, drawCol[s], kFillModeWireFrame);
-				Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 1, static_cast<int>(ringR) + 1, 0.0f, drawCol[s], kFillModeWireFrame);
+				GameViewport::DrawEllipse(ringX, ringY, static_cast<int>(ringR), static_cast<int>(ringR), 0.0f, drawCol[s], kFillModeWireFrame);
+				GameViewport::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 1, static_cast<int>(ringR) + 1, 0.0f, drawCol[s], kFillModeWireFrame);
 				if (ts.gripPhase == kGripPull) {
 					// 引っ張ってる杭は輪を太く(外側にもう2本)
-					Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
-					Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
+					GameViewport::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
+					GameViewport::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
 				}
 				if (isReadyRing == true) {
 					// 輪を太く(外側にもう2本)
-					Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
-					Novice::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
+					GameViewport::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 2, static_cast<int>(ringR) + 2, 0.0f, drawCol[s], kFillModeWireFrame);
+					GameViewport::DrawEllipse(ringX, ringY, static_cast<int>(ringR) + 3, static_cast<int>(ringR) + 3, 0.0f, drawCol[s], kFillModeWireFrame);
 				}
 				DrawLRBadge(s, static_cast<float>(ringX), ringY - ringR - kLRMarkSize * 0.5f - 2.0f, kLRMarkSize, drawCol[s]);
 
@@ -1761,7 +1762,7 @@ namespace ExactSampleCommon {
 				if (gripMarkTex >= 0) {
 					float c = cosf(ang);
 					float sn = sinf(ang);
-					Novice::DrawQuad(
+					GameViewport::DrawQuad(
 						RoundPx(mx + (-half) * c - (-half) * sn), RoundPx(my + (-half) * sn + (-half) * c),
 						RoundPx(mx + half * c - (-half) * sn), RoundPx(my + half * sn + (-half) * c),
 						RoundPx(mx + (-half) * c - half * sn), RoundPx(my + (-half) * sn + half * c),
@@ -1770,7 +1771,7 @@ namespace ExactSampleCommon {
 				}
 				else {
 					// 絵が無い時の仮のマーク(丸枠)
-					Novice::DrawEllipse(RoundPx(mx), RoundPx(my), static_cast<int>(half), static_cast<int>(half), 0.0f, markColor, kFillModeWireFrame);
+					GameViewport::DrawEllipse(RoundPx(mx), RoundPx(my), static_cast<int>(half), static_cast<int>(half), 0.0f, markColor, kFillModeWireFrame);
 				}
 			}
 
@@ -1785,7 +1786,7 @@ namespace ExactSampleCommon {
 				int spy = RoundPx(stakePeels[i].y);
 				if (DrawStakeSprite(spx - kTileSize / 2, spy - kTileSize / 2, kTileSize, stakeColor) == false) {
 					unsigned int fallbackColor = 0x8B5A2B00u | static_cast<unsigned int>(255.0f * stakeFade);
-					Novice::DrawEllipse(spx, spy, static_cast<int>(kGripRadius), static_cast<int>(kGripRadius), 0.0f, fallbackColor, kFillModeSolid);
+					GameViewport::DrawEllipse(spx, spy, static_cast<int>(kGripRadius), static_cast<int>(kGripRadius), 0.0f, fallbackColor, kFillModeSolid);
 				}
 			}
 
@@ -1800,8 +1801,8 @@ namespace ExactSampleCommon {
 					// 成功:杭のあった場所から輪が広がる
 					float burstR = 14.0f + popups[i].t * 3.5f;
 					unsigned int burstA = static_cast<unsigned int>(220.0f * (1.0f - static_cast<float>(popups[i].t) / kPopupFrames));
-					Novice::DrawEllipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR), static_cast<int>(burstR), 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
-					Novice::DrawEllipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR) + 1, static_cast<int>(burstR) + 1, 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
+					GameViewport::DrawEllipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR), static_cast<int>(burstR), 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
+					GameViewport::DrawEllipse(RoundPx(sx), RoundPx(sy), static_cast<int>(burstR) + 1, static_cast<int>(burstR) + 1, 0.0f, 0x78FFA000 | burstA, kFillModeWireFrame);
 				}
 			}
 
@@ -1825,7 +1826,7 @@ namespace ExactSampleCommon {
 					}
 				}
 				static const char* stateText[5] = { "READY", "SHOOT", "HOOKED", "PULL", "RETURN" };
-				Novice::ScreenPrintf(44, RoundPx(hudY) + 4, "%s", stateText[stateFrame]);
+				GameViewport::ScreenPrintf(44, RoundPx(hudY) + 4, "%s", stateText[stateFrame]);
 			}
 
 

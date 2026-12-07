@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "RenderCamera.h"
 // このボス専用のAI・移動・攻撃処理。
 #include "BossBase.h"
@@ -352,7 +353,7 @@ namespace {
                 ? AssetEditor::assets[AssetEditor::BossBody].height : art.height;
             const int w = static_cast<int>(imageW * drawScale);
             const int h = static_cast<int>(imageH * drawScale);
-            Novice::DrawSprite(screen.x - w / 2, screen.y - h / 2,
+            GameViewport::DrawSprite(screen.x - w / 2, screen.y - h / 2,
                 handle, drawScale, drawScale, -angle, 0xFFFFFFFF);
         }
         else {

@@ -297,6 +297,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="FinalTuningEditor.h" />
     <ClInclude Include="GameHudEditor.h" />
     <ClInclude Include="GameOver.h" />
+    <ClInclude Include="GameViewport.h" />
     <ClInclude Include="GripPathMath.h" />
     <ClInclude Include="Input.h" />
     <ClInclude Include="Map.h" />

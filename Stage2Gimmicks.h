@@ -1,5 +1,6 @@
 #pragma once
 // Stage 2 prototype extras. Player sample's physics/draw are intentionally untouched.
+#include "GameViewport.h"
 #include "Vector2.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
@@ -174,7 +175,7 @@ public:
                 //const int dh = int(frameH * scale);
                 //const float direction = std::atan2(m.velocity.y, m.velocity.x);
 
-                //Novice::DrawSpriteRect(
+                //GameViewport::DrawSpriteRect(
                 //    screen.x - dw / 2, screen.y - dh / 2,
                 //    srcX, 0, frameW, frameH,
                 //    missileImage.handle,
@@ -222,7 +223,7 @@ public:
                 const float scale = GetCameraZoom() * AssetEditor::Scale(AssetEditor::Stage2Cutter);
                 const Vector2i screen = PortalDraw::ToScreen(c);
                 const int dw = int(cutterImage.width * scale), dh = int(cutterImage.height * scale);
-                Novice::DrawSprite(screen.x - dw / 2, screen.y - dh / 2,
+                GameViewport::DrawSprite(screen.x - dw / 2, screen.y - dh / 2,
                     cutterImage.handle, scale, scale, frame_ * 0.22f, 0xFFFFFFFF);
             }
             else {
@@ -236,8 +237,8 @@ public:
             CurrentPattern() == Pattern::Cutter ? "FIGURE-8 CUTTER - LOOSEN SCREW" :
             CanCounter() ? "OPENING - PREPARE TWO-ARM PEEL" : "WAIT / PREPARE";
         RenderCameraDraw::Print(18, 232, "STAGE 2: %s", move);
-        Novice::ScreenPrintf(18, 254, "ARMOR: WIND SCREWS FIRST, THEN YANK WITH BOTH ARMS");
-        if (split_) Novice::ScreenPrintf(18, 291, "COASTER SPLIT: CENTER GAP (VISUAL PROTOTYPE)");
+        GameViewport::ScreenPrintf(18, 254, "ARMOR: WIND SCREWS FIRST, THEN YANK WITH BOTH ARMS");
+        if (split_) GameViewport::ScreenPrintf(18, 291, "COASTER SPLIT: CENTER GAP (VISUAL PROTOTYPE)");
     }
 private:
     struct Missile { Vector2 position = {}, velocity = {};int life = 0, age = 0;bool active = false; };

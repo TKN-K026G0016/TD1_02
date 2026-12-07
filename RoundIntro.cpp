@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "RoundIntro.h"
 #include "Se.h"
 #include "Bgm.h"
@@ -58,7 +59,7 @@ namespace {
             x[i] = static_cast<int>(std::floor(kIntroX + (lu[i] * c - lv[i] * sn) * kIntroScale + 0.5f));
             y[i] = static_cast<int>(std::floor(kIntroY + (lu[i] * sn + lv[i] * c) * kIntroScale + 0.5f));
         }
-        Novice::DrawQuad(x[0], y[0], x[1], y[1], x[2], y[2], x[3], y[3],
+        GameViewport::DrawQuad(x[0], y[0], x[1], y[1], x[2], y[2], x[3], y[3],
             cell * cw, 0, cw, s.h, s.tex, color);
     }
 
@@ -76,115 +77,115 @@ namespace {
 
 namespace RoundIntro {
 
-void Load() {
-    if (loaded) return;
-    loaded = true;
-    for (auto& s : sprites) s.tex = Novice::LoadTexture(s.path);
-}
-
-void Start(int round) {
-    Load();
-    if (round < 0) round = 0;
-    if (round > 3) round = 3;
-    round_ = round;
-    timer_ = 0;
-    playing = true;
-
-    PlaySe(SeType::Ready);
-}
-
-void Stop() { playing = false; }
-
-void Update() {
-    if (!playing) return;
-
-    if (timer_ == kFightIn) {
-        PlaySe(SeType::Go);
+    void Load() {
+        if (loaded) return;
+        loaded = true;
+        for (auto& s : sprites) s.tex = Novice::LoadTexture(s.path);
     }
 
-    if (++timer_ >= kIntroEnd) {
-        playing = false;
-        PlayBgmFade(BgmType::Stage);   // ラウンド開始演出が終わったらBGM(同じ曲が流れていれば何もしない)
+    void Start(int round) {
+        Load();
+        if (round < 0) round = 0;
+        if (round > 3) round = 3;
+        round_ = round;
+        timer_ = 0;
+        playing = true;
+
+        PlaySe(SeType::Ready);
     }
-}
 
-bool IsPlaying() { return playing; }
+    void Stop() { playing = false; }
 
-void Draw() {
-    if (!playing) return;
-    const int t = timer_;
-    const int round = round_;
-    const unsigned int accent = kAccent[round];
-    const unsigned int ink = 0x0E0F18;
+    void Update() {
+        if (!playing) return;
 
-    // 最後にすーっと消える(消えながら左へ流れる)
-    const float fade = Rate(t, kFightOut, kIntroEnd - kFightOut);
-    const float alpha = 1.0f - fade;
-    const float exitU = -fade * 200.0f;
+        if (timer_ == kFightIn) {
+            PlaySe(SeType::Go);
+        }
 
-    //帯 右からカットイン
-    const float slideColor = (1.0f - EaseOut(Rate(t, 0, 22))) * 1200.0f;
-    const float slideWhite = (1.0f - EaseOut(Rate(t, 4, 22))) * 1200.0f;
-    DrawSpr(kPlateColor, 0, slideColor - 16.0f + exitU, 12.0f, 1.0f, 1.0f, Col(accent, alpha));
-    if (t >= 4) DrawSpr(kPlate, 0, slideWhite + exitU, 0.0f, 1.0f, 1.0f, Col(0xFFFFFF, alpha));
+        if (++timer_ >= kIntroEnd) {
+            playing = false;
+            PlayBgmFade(BgmType::Stage);   // ラウンド開始演出が終わったらBGM(同じ曲が流れていれば何もしない)
+        }
+    }
 
-    // FIGHTのときは帯が差し色に切り替わる(右から塗り替える)
-    const float wipe = EaseOut(Rate(t, kFightIn - 4, 16));
-    if (wipe > 0.0f)
-        DrawSpr(kPlateColor, 0, (1.0f - wipe) * 500.0f + exitU, 0.0f, 1.0f, 1.0f, Col(accent, alpha));
+    bool IsPlaying() { return playing; }
 
-    if (t < kFightIn) {
-        // 全部まとめて左へ流す量
-        const float gone = Rate(t, kRoundOut, 8);
-        const float goneU = -gone * 400.0f;
-        const float goneA = 1.0f - gone;
-        // ずっとゆっくり左へ流れ続ける量
-        const float drift = (t - 40) * -0.15f;
+    void Draw() {
+        if (!playing) return;
+        const int t = timer_;
+        const int round = round_;
+        const unsigned int accent = kAccent[round];
+        const unsigned int ink = 0x0E0F18;
 
-        // ROUND を1文字ずつ
-        for (int i = 0; i < 5; i++) {
-            const int start = 8 + i * 2;
+        // 最後にすーっと消える(消えながら左へ流れる)
+        const float fade = Rate(t, kFightOut, kIntroEnd - kFightOut);
+        const float alpha = 1.0f - fade;
+        const float exitU = -fade * 200.0f;
+
+        //帯 右からカットイン
+        const float slideColor = (1.0f - EaseOut(Rate(t, 0, 22))) * 1200.0f;
+        const float slideWhite = (1.0f - EaseOut(Rate(t, 4, 22))) * 1200.0f;
+        DrawSpr(kPlateColor, 0, slideColor - 16.0f + exitU, 12.0f, 1.0f, 1.0f, Col(accent, alpha));
+        if (t >= 4) DrawSpr(kPlate, 0, slideWhite + exitU, 0.0f, 1.0f, 1.0f, Col(0xFFFFFF, alpha));
+
+        // FIGHTのときは帯が差し色に切り替わる(右から塗り替える)
+        const float wipe = EaseOut(Rate(t, kFightIn - 4, 16));
+        if (wipe > 0.0f)
+            DrawSpr(kPlateColor, 0, (1.0f - wipe) * 500.0f + exitU, 0.0f, 1.0f, 1.0f, Col(accent, alpha));
+
+        if (t < kFightIn) {
+            // 全部まとめて左へ流す量
+            const float gone = Rate(t, kRoundOut, 8);
+            const float goneU = -gone * 400.0f;
+            const float goneA = 1.0f - gone;
+            // ずっとゆっくり左へ流れ続ける量
+            const float drift = (t - 40) * -0.15f;
+
+            // ROUND を1文字ずつ
+            for (int i = 0; i < 5; i++) {
+                const int start = 8 + i * 2;
+                if (t < start) continue;
+                const float in = EaseOut(Rate(t, start, 18));
+                const float u = -215.0f + i * 54.0f + (1.0f - in) * 500.0f + goneU + drift;
+                const float a = Rate(t, start, 6) * goneA;
+                DrawSpr(kRound, i, u, 0.0f, 1.0f, 1.0f, Col(0xFFFFFF, a));
+            }
+            // 数字
+            if (t >= 22) {
+                const float in = EaseOutBack(Rate(t, 22, 16));
+                const float u = 108.0f + (1.0f - in) * 300.0f + goneU + drift;
+                const float a = Rate(t, 22, 6) * goneA;
+                DrawSpr(kNum, round, u + 6.0f, 0.0f, 1.0f, 1.0f, Col(accent, a));
+                DrawSpr(kNum, round, u, -5.0f, 1.0f, 1.0f, Col(0xFFFFFF, a));
+            }
+            // /4
+            if (t >= 28) {
+                const float in = EaseOut(Rate(t, 28, 18));
+                const float u = 188.0f + (1.0f - in) * 300.0f + goneU + drift;
+                DrawSpr(kOf4, 0, u, 13.0f, 1.0f, 1.0f, Col(accent, Rate(t, 28, 6) * goneA));
+            }
+            // ラウンドの進み具合
+            for (int i = 0; i < 4; i++) {
+                const float s = EaseOutBack(Rate(t, 32 + i * 3, 10));
+                const float u = 252.0f + i * 25.0f + goneU;
+                DrawSpr(kPip, (i <= round) ? 1 : 0, u, -28.0f, s, s, Col((i == round) ? accent : 0xFFFFFF, goneA));
+            }
+        }
+
+        //FIGHT!
+        const float charU[6] = { -134.0f, -85.0f, -34.0f, 34.0f, 97.0f, 146.0f };
+        const float spread = Rate(t, kFightIn + 12, 36);
+        for (int i = 0; i < 6; i++) {
+            const int start = kFightIn + i;
             if (t < start) continue;
-            const float in = EaseOut(Rate(t, start, 18));
-            const float u = -215.0f + i * 54.0f + (1.0f - in) * 500.0f + goneU + drift;
-            const float a = Rate(t, start, 6) * goneA;
-            DrawSpr(kRound, i, u, 0.0f, 1.0f, 1.0f, Col(0xFFFFFF, a));
-        }
-        // 数字
-        if (t >= 22) {
-            const float in = EaseOutBack(Rate(t, 22, 16));
-            const float u = 108.0f + (1.0f - in) * 300.0f + goneU + drift;
-            const float a = Rate(t, 22, 6) * goneA;
-            DrawSpr(kNum, round, u + 6.0f, 0.0f, 1.0f, 1.0f, Col(accent, a));
-            DrawSpr(kNum, round, u, -5.0f, 1.0f, 1.0f, Col(0xFFFFFF, a));
-        }
-        // /4
-        if (t >= 28) {
-            const float in = EaseOut(Rate(t, 28, 18));
-            const float u = 188.0f + (1.0f - in) * 300.0f + goneU + drift;
-            DrawSpr(kOf4, 0, u, 13.0f, 1.0f, 1.0f, Col(accent, Rate(t, 28, 6) * goneA));
-        }
-        // ラウンドの進み具合
-        for (int i = 0; i < 4; i++) {
-            const float s = EaseOutBack(Rate(t, 32 + i * 3, 10));
-            const float u = 252.0f + i * 25.0f + goneU;
-            DrawSpr(kPip, (i <= round) ? 1 : 0, u, -28.0f, s, s, Col((i == round) ? accent : 0xFFFFFF, goneA));
+            const float r = Rate(t, start, 12);
+            const float u = charU[i] * (1.0f + spread * 0.07f) + (1.0f - EaseOutBack(r)) * 160.0f + exitU;
+            const float s = 1.0f + (1.0f - EaseOut(r)) * 0.45f;
+            const float a = Rate(t, start, 5) * alpha;
+            DrawSpr(kFight, i, u + 5.0f, 1.0f, s, s, Col(0xFFFFFF, a));
+            DrawSpr(kFight, i, u, -3.0f, s, s, Col(ink, a));
         }
     }
-
-    //FIGHT!
-    const float charU[6] = { -134.0f, -85.0f, -34.0f, 34.0f, 97.0f, 146.0f };
-    const float spread = Rate(t, kFightIn + 12, 36);
-    for (int i = 0; i < 6; i++) {
-        const int start = kFightIn + i;
-        if (t < start) continue;
-        const float r = Rate(t, start, 12);
-        const float u = charU[i] * (1.0f + spread * 0.07f) + (1.0f - EaseOutBack(r)) * 160.0f + exitU;
-        const float s = 1.0f + (1.0f - EaseOut(r)) * 0.45f;
-        const float a = Rate(t, start, 5) * alpha;
-        DrawSpr(kFight, i, u + 5.0f, 1.0f, s, s, Col(0xFFFFFF, a));
-        DrawSpr(kFight, i, u, -3.0f, s, s, Col(ink, a));
-    }
-}
 
 } // namespace RoundIntro

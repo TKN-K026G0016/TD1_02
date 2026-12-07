@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 
 #include "Tutorial.h"
 #include "Camera.h"
@@ -541,13 +542,13 @@ namespace {
     void DrawSpr(int tex, float cx, float cy, int sw, int sh, float sx, float sy, unsigned int col) {
         if (sx <= 0.001f || sy <= 0.001f || tex < 0) return;
         const float hw = sw * 0.5f * sx, hh = sh * 0.5f * sy;
-        Novice::DrawQuad(int(cx - hw), int(cy - hh), int(cx + hw), int(cy - hh),
+        GameViewport::DrawQuad(int(cx - hw), int(cy - hh), int(cx + hw), int(cy - hh),
             int(cx - hw), int(cy + hh), int(cx + hw), int(cy + hh), 0, 0, sw, sh, tex, col);
     }
     void DrawRotSprite(int tex, float cx, float cy, float size, float ang, int srcX, int srcY, int srcW, int srcH, unsigned int col) {
         if (tex < 0) return;
         const float half = size * 0.5f, c = std::cos(ang), sn = std::sin(ang);
-        Novice::DrawQuad(
+        GameViewport::DrawQuad(
             RoundPx(cx + (-half) * c - (-half) * sn), RoundPx(cy + (-half) * sn + (-half) * c),
             RoundPx(cx + half * c - (-half) * sn), RoundPx(cy + half * sn + (-half) * c),
             RoundPx(cx + (-half) * c - half * sn), RoundPx(cy + (-half) * sn + half * c),
@@ -564,7 +565,7 @@ namespace {
             const float a1 = a0 + (2.0f * kPi / dashN) * 0.55f;
             for (int th = 0; th < 2; ++th) {
                 const float rr = r + th;
-                Novice::DrawLine(RoundPx(cx + std::cos(a0) * rr), RoundPx(cy + std::sin(a0) * rr),
+                GameViewport::DrawLine(RoundPx(cx + std::cos(a0) * rr), RoundPx(cy + std::sin(a0) * rr),
                     RoundPx(cx + std::cos(a1) * rr), RoundPx(cy + std::sin(a1) * rr), col);
             }
         }
@@ -572,8 +573,8 @@ namespace {
     void DrawCurtain(float cover) {
         const int cw = static_cast<int>(1280 * 0.5f * cover) + (cover > 0.98f ? 2 : 0);
         if (cw <= 0) return;
-        Novice::DrawQuad(cw - 640, 0, cw, 0, cw - 640, 720, cw, 720, 0, 0, 640, 720, texWipe, 0xFFFFFFFF);
-        Novice::DrawQuad(1280 - cw + 640, 0, 1280 - cw, 0, 1280 - cw + 640, 720, 1280 - cw, 720, 0, 0, 640, 720, texWipe, 0xFFFFFFFF);
+        GameViewport::DrawQuad(cw - 640, 0, cw, 0, cw - 640, 720, cw, 720, 0, 0, 640, 720, texWipe, 0xFFFFFFFF);
+        GameViewport::DrawQuad(1280 - cw + 640, 0, 1280 - cw, 0, 1280 - cw + 640, 720, 1280 - cw, 720, 0, 0, 640, 720, texWipe, 0xFFFFFFFF);
     }
     void DrawFrame9(int x, int y, int w, int h, unsigned int col) {
         const int c = kFrameCorner, s = kFrameSize;
@@ -581,7 +582,7 @@ namespace {
         const int dy[4] = { y, y + c, y + h - c, y + h };
         const int sx[4] = { 0, c, s - c, s };
         for (int j = 0; j < 3; ++j) for (int i = 0; i < 3; ++i)
-            Novice::DrawQuad(dx[i], dy[j], dx[i + 1], dy[j], dx[i], dy[j + 1], dx[i + 1], dy[j + 1],
+            GameViewport::DrawQuad(dx[i], dy[j], dx[i + 1], dy[j], dx[i], dy[j + 1], dx[i + 1], dy[j + 1],
                 sx[i], sx[j], sx[i + 1] - sx[i], sx[j + 1] - sx[j], texFrame, col);
     }
     int NumberWidth(int value, int scale) {
@@ -593,7 +594,7 @@ namespace {
         const int n = static_cast<int>(std::strlen(nb));
         for (int i = 0; i < n; ++i) {
             const int d = nb[i] - '0', nx = x + i * 7 * scale;
-            Novice::DrawQuad(nx, y, nx + 7 * scale, y, nx, y + 9 * scale, nx + 7 * scale, y + 9 * scale, d * 7, 0, 7, 9, texNumber, col);
+            GameViewport::DrawQuad(nx, y, nx + 7 * scale, y, nx, y + 9 * scale, nx + 7 * scale, y + 9 * scale, d * 7, 0, 7, 9, texNumber, col);
         }
         return n * 7 * scale;
     }
@@ -607,7 +608,7 @@ namespace {
         DrawFrame9(x - 12, cy - labelH / 2 - 6, total + 24, labelH + 12, 0xFFFFFFFF);
         const int numY = cy - 9 * sc / 2;
         auto PutLabel = [&](int tex, int w) {
-            Novice::DrawQuad(x, cy - labelH / 2, x + w, cy - labelH / 2, x, cy + labelH / 2, x + w, cy + labelH / 2, 0, 0, w, labelH, tex, 0xFFFFFFFF);
+            GameViewport::DrawQuad(x, cy - labelH / 2, x + w, cy - labelH / 2, x, cy + labelH / 2, x + w, cy + labelH / 2, 0, 0, w, labelH, tex, 0xFFFFFFFF);
             x += w;
             };
         if (withNow) {
@@ -674,10 +675,10 @@ namespace {
             if (n == stepCount - 1 && lastRows >= 1) rows = lastRows;
             const int srcRows = rows * kPixelScale;
             const float cx0 = sampleX[n], cy0 = sampleY[n], cx1 = sampleX[n + 1], cy1 = sampleY[n + 1];
-            Novice::DrawQuad(RoundPx(cx0 - perpX[n] * wTop), RoundPx(cy0 - perpY[n] * wTop), RoundPx(cx0), RoundPx(cy0),
+            GameViewport::DrawQuad(RoundPx(cx0 - perpX[n] * wTop), RoundPx(cy0 - perpY[n] * wTop), RoundPx(cx0), RoundPx(cy0),
                 RoundPx(cx1 - perpX[n + 1] * wBot), RoundPx(cy1 - perpY[n + 1] * wBot), RoundPx(cx1), RoundPx(cy1),
                 0, srcY, srcHalfW, srcRows, tentacleTex, tentCol);
-            Novice::DrawQuad(RoundPx(cx0), RoundPx(cy0), RoundPx(cx0 + perpX[n] * wTop), RoundPx(cy0 + perpY[n] * wTop),
+            GameViewport::DrawQuad(RoundPx(cx0), RoundPx(cy0), RoundPx(cx0 + perpX[n] * wTop), RoundPx(cy0 + perpY[n] * wTop),
                 RoundPx(cx1), RoundPx(cy1), RoundPx(cx1 + perpX[n + 1] * wBot), RoundPx(cy1 + perpY[n + 1] * wBot),
                 kTentacleSpriteW - srcHalfW, srcY, srcHalfW, srcRows, tentacleTex, tentCol);
         }
@@ -719,7 +720,7 @@ namespace {
         if (gateTex < 0) return;
         const float gbx = -dir.y, gby = dir.x;
         const float hw = kGateHalfW * (0.3f + 0.7f * open), hh = kGateHalfLen * open;
-        Novice::DrawQuad(
+        GameViewport::DrawQuad(
             int(gpos.x - dir.x * hw - gbx * hh), int(gpos.y - dir.y * hw - gby * hh),
             int(gpos.x + dir.x * hw - gbx * hh), int(gpos.y + dir.y * hw - gby * hh),
             int(gpos.x - dir.x * hw + gbx * hh), int(gpos.y - dir.y * hw + gby * hh),
@@ -737,7 +738,7 @@ namespace {
         const float sideX = faceRight ? hw : -hw;
         const float bottom = cy + kPlayerHalfH;
         const float top = bottom - fs.h * sc;
-        Novice::DrawQuad(RoundPx(cx - sideX), RoundPx(top), RoundPx(cx + sideX), RoundPx(top),
+        GameViewport::DrawQuad(RoundPx(cx - sideX), RoundPx(top), RoundPx(cx + sideX), RoundPx(top),
             RoundPx(cx - sideX), RoundPx(bottom), RoundPx(cx + sideX), RoundPx(bottom),
             fs.x, fs.y, fs.w, fs.h, tex, col);
     }
@@ -916,7 +917,7 @@ namespace {
     }
 
     void DrawConfirm() {
-        Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0x10142AFF, kFillModeSolid);
+        GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0x10142AFF, kFillModeSolid);
         const float inT = Clamp01(static_cast<float>(cT) / kWakabaInFrames);
         const float inP = 1.0f - (1.0f - inT) * (1.0f - inT) * (1.0f - inT);
         float offX = (1.0f - inP) * (1280 * 0.5f + kWakabaW);
@@ -931,7 +932,7 @@ namespace {
         DrawSpr(texWakabaR, 640.0f + offX + kWakabaW * 0.5f, wcy, kWakabaW, kWakabaH, 1.0f, 1.0f, 0xFFFFFFFF);
         if (cT >= kWakabaInFrames && cT < kWakabaInFrames + 5 && cDecided < 0) {   // 合体した時に光る(音)
             Novice::SetBlendMode(kBlendModeAdd);
-            Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00u | static_cast<unsigned int>(70.0f * (1.0f - (cT - kWakabaInFrames) / 5.0f)), kFillModeSolid);
+            GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00u | static_cast<unsigned int>(70.0f * (1.0f - (cT - kWakabaInFrames) / 5.0f)), kFillModeSolid);
             Novice::SetBlendMode(kBlendModeNormal);
 
             if (!CheckIsPlayingSe(SeType::WakabaCombine)) {
@@ -943,7 +944,7 @@ namespace {
             const float tp = Clamp01((cT - kConfirmTextT) / 12.0f);
             const float rise = (1.0f - EaseOutBack(Clamp01((cT - kConfirmTextT) / 10.0f))) * 12.0f;
             const int revealW = static_cast<int>(760.0f * tp), tx = 640 - 380, ty = static_cast<int>(kConfirmTextY - 55.0f + rise);
-            Novice::DrawQuad(tx, ty, tx + revealW, ty, tx, ty + 110, tx + revealW, ty + 110, 0, 0, revealW, 110, texConfirmText, 0xFFFFFF00u | aAll);
+            GameViewport::DrawQuad(tx, ty, tx + revealW, ty, tx, ty + 110, tx + revealW, ty + 110, 0, 0, revealW, 110, texConfirmText, 0xFFFFFF00u | aAll);
         }
         if (cT >= kConfirmChoiceT) {
             const float cp = EaseOutElastic(Clamp01((cT - kConfirmChoiceT) / 16.0f));
@@ -1035,13 +1036,13 @@ namespace {
 
         for (int ti = -2; ti < 2; ++ti) {              // 足場
             const int tx = RoundPx(dpx) + ti * kTileSize, ty = RoundPx(dpy + kPlayerHalfH);
-            Novice::DrawQuad(tx, ty, tx + kTileSize, ty, tx, ty + kTileSize, tx + kTileSize, ty + kTileSize, 0, 0, kTileSize, kTileSize, texBlock, 0xFFFFFFFF);
+            GameViewport::DrawQuad(tx, ty, tx + kTileSize, ty, tx, ty + kTileSize, tx + kTileSize, ty + kTileSize, 0, 0, kTileSize, kTileSize, texBlock, 0xFFFFFFFF);
         }
         for (int e = 0; e < 2; ++e) {
             const float ey = e == 0 ? lowEy : upEy;
             for (int ti = -1; ti < 1; ++ti) {
                 const int tx = RoundPx(enemyX) + ti * kTileSize, ty = RoundPx(ey + kDemoEnemyH * 0.5f);
-                Novice::DrawQuad(tx, ty, tx + kTileSize, ty, tx, ty + kTileSize, tx + kTileSize, ty + kTileSize, 0, 0, kTileSize, kTileSize, texBlock, 0xFFFFFFFF);
+                GameViewport::DrawQuad(tx, ty, tx + kTileSize, ty, tx, ty + kTileSize, tx + kTileSize, ty + kTileSize, 0, 0, kTileSize, kTileSize, texBlock, 0xFFFFFFFF);
             }
         }
         const int fireA = 30, fireB = 230, fireC = 330;
@@ -1062,7 +1063,7 @@ namespace {
         }
         if (texStake >= 0) {                           // 杭
             const int x = RoundPx(gpPos.x) - kTileSize / 2, y = RoundPx(gpPos.y) - kTileSize / 2;
-            Novice::DrawQuad(x, y, x + kTileSize, y, x, y + kTileSize, x + kTileSize, y + kTileSize, 0, 0, kTileSize, kTileSize, texStake, 0x9CB8FFFF);
+            GameViewport::DrawQuad(x, y, x + kTileSize, y, x, y + kTileSize, x + kTileSize, y + kTileSize, 0, 0, kTileSize, kTileSize, texStake, 0x9CB8FFFF);
         }
         if (ext > 0.0f) {                              // 触手
             DrawGateAt(dGate, dDir, Clamp01(ext * 4.0f), kTentColor[0]);
@@ -1137,7 +1138,7 @@ namespace {
             const float dx = sp.x - farPos.x, dy = sp.y - farPos.y;
             const float ld = std::sqrt(dx * dx + dy * dy);
             const bool ok = ld >= need;
-            Novice::DrawLine(RoundPx(sp.x), RoundPx(sp.y), RoundPx(farPos.x), RoundPx(farPos.y), ok ? 0x60FF60FF : 0xFF6060FF);
+            GameViewport::DrawLine(RoundPx(sp.x), RoundPx(sp.y), RoundPx(farPos.x), RoundPx(farPos.y), ok ? 0x60FF60FF : 0xFF6060FF);
             DrawPeelGauge(RoundPx((sp.x + farPos.x) * 0.5f), RoundPx((sp.y + farPos.y) * 0.5f) - 28, static_cast<int>(ld), need, ok);
         }
         (void)loose;
@@ -1156,8 +1157,8 @@ namespace {
         else { gx = RoundPx((sp.x + farPos.x) * 0.5f); gy = RoundPx(sp.y) - 70; gcol = 0x60FF60FF; guideTexIdx = 5; }
         if (!holdScrew || !holdFar) {
             const int r = 44 + static_cast<int>(8.0f * wave);
-            Novice::DrawEllipse(gx, gy, r, r, 0.0f, gcol, kFillModeWireFrame);
-            Novice::DrawEllipse(gx, gy, r - 4, r - 4, 0.0f, gcol, kFillModeWireFrame);
+            GameViewport::DrawEllipse(gx, gy, r, r, 0.0f, gcol, kFillModeWireFrame);
+            GameViewport::DrawEllipse(gx, gy, r - 4, r - 4, 0.0f, gcol, kFillModeWireFrame);
             gy = gy - r - 28;
         }
         int gcx = gx;
@@ -1199,7 +1200,7 @@ namespace {
                 const float glowK = 0.5f + 0.5f * std::sin(frameCount * 0.25f);
                 const unsigned int glowA = static_cast<unsigned int>(90.0f + 100.0f * glowK);
                 const unsigned int glowC = youOn ? 0xFFE040u : 0x40D0FFu;
-                Novice::DrawBox(int(keyX - w * 0.5f) - 4, int(keyY - h * 0.5f) - 4, w + 8, h + 8, 0.0f, (glowC << 8) | glowA, kFillModeSolid);
+                GameViewport::DrawBox(int(keyX - w * 0.5f) - 4, int(keyY - h * 0.5f) - 4, w + 8, h + 8, 0.0f, (glowC << 8) | glowA, kFillModeSolid);
             }
             DrawSpr(tex, keyX, keyY, w, h, 1.0f, 1.0f, keyCol);
             };
@@ -1262,24 +1263,24 @@ namespace {
         if (hasTent) {
             DrawSpr(labelTex[1][0], cpCx, tentLabelCy, kBoardLabelW, kBoardLabelH, 1.0f, 1.0f, 0xFFFFFF00u | padLabelA);
             for (int i = 0; i < 2; ++i) {
-                Novice::DrawLine(RoundPx(btnX[i]), RoundPx(tentLabelCy) + kBoardLabelH / 2, RoundPx(btnX[i]), RoundPx(btnY[i]) - 10, lineCol);
-                Novice::DrawEllipse(RoundPx(btnX[i]), RoundPx(btnY[i]) - 10, 3, 3, 0.0f, lineCol, kFillModeSolid);
+                GameViewport::DrawLine(RoundPx(btnX[i]), RoundPx(tentLabelCy) + kBoardLabelH / 2, RoundPx(btnX[i]), RoundPx(btnY[i]) - 10, lineCol);
+                GameViewport::DrawEllipse(RoundPx(btnX[i]), RoundPx(btnY[i]) - 10, 3, 3, 0.0f, lineCol, kFillModeSolid);
             }
         }
         if ((padUse & (kKeyLeft | kKeyRight | kKeyUp | kKeyDown)) != 0) {
             DrawSpr(labelTex[1][1], cpCx, moveLabelCy, kBoardLabelW, kBoardLabelH, 1.0f, 1.0f, 0xFFFFFF00u | padLabelA);
-            Novice::DrawLine(RoundPx(btnX[2]), RoundPx(moveLabelCy) - kBoardLabelH / 2, RoundPx(btnX[2]), RoundPx(btnY[2]) + 16, lineCol);
-            Novice::DrawEllipse(RoundPx(btnX[2]), RoundPx(btnY[2]) + 16, 3, 3, 0.0f, lineCol, kFillModeSolid);
+            GameViewport::DrawLine(RoundPx(btnX[2]), RoundPx(moveLabelCy) - kBoardLabelH / 2, RoundPx(btnX[2]), RoundPx(btnY[2]) + 16, lineCol);
+            GameViewport::DrawEllipse(RoundPx(btnX[2]), RoundPx(btnY[2]) + 16, 3, 3, 0.0f, lineCol, kFillModeSolid);
         }
         if ((padUse & kKeyRelease) != 0) {             // A
             DrawSpr(labelTex[1][3], sideLabelCx, releaseLabelCy, kBoardLabelW, kBoardLabelH, 0.95f, 0.95f, 0xFFFFFF00u | padLabelA);
-            Novice::DrawLine(RoundPx(btnX[3]) + 12, RoundPx(btnY[3]), RoundPx(sideLabelCx) - 95, RoundPx(releaseLabelCy), lineCol);
-            Novice::DrawEllipse(RoundPx(btnX[3]) + 12, RoundPx(btnY[3]), 3, 3, 0.0f, lineCol, kFillModeSolid);
+            GameViewport::DrawLine(RoundPx(btnX[3]) + 12, RoundPx(btnY[3]), RoundPx(sideLabelCx) - 95, RoundPx(releaseLabelCy), lineCol);
+            GameViewport::DrawEllipse(RoundPx(btnX[3]) + 12, RoundPx(btnY[3]), 3, 3, 0.0f, lineCol, kFillModeSolid);
         }
         if ((padUse & kKeyJump) != 0) {                // X
             DrawSpr(labelTex[1][2], sideLabelCx, jumpLabelCy, kBoardLabelW, kBoardLabelH, 0.95f, 0.95f, 0xFFFFFF00u | padLabelA);
-            Novice::DrawLine(RoundPx(btnX[4]) + 12, RoundPx(btnY[4]), RoundPx(sideLabelCx) - 95, RoundPx(jumpLabelCy), lineCol);
-            Novice::DrawEllipse(RoundPx(btnX[4]) + 12, RoundPx(btnY[4]), 3, 3, 0.0f, lineCol, kFillModeSolid);
+            GameViewport::DrawLine(RoundPx(btnX[4]) + 12, RoundPx(btnY[4]), RoundPx(sideLabelCx) - 95, RoundPx(jumpLabelCy), lineCol);
+            GameViewport::DrawEllipse(RoundPx(btnX[4]) + 12, RoundPx(btnY[4]), 3, 3, 0.0f, lineCol, kFillModeSolid);
         }
         const float padWave = 0.5f + 0.5f * std::sin(frameCount * 0.25f);
         for (int i = 0; i < 5; ++i) {                  // 押すボタンを光らせる(手本=水色、自分=黄色)
@@ -1301,14 +1302,14 @@ namespace {
             else youOn = Novice::IsPressButton(0, static_cast<PadButton>(pl.pad)) != 0;
             const int ringR = static_cast<int>(kCpR[i] * cpScale);
             if (!ghostOn && !youOn) {
-                Novice::DrawEllipse(RoundPx(btnX[i]), RoundPx(btnY[i]), ringR, ringR, 0.0f, 0x4F334480, kFillModeWireFrame);
+                GameViewport::DrawEllipse(RoundPx(btnX[i]), RoundPx(btnY[i]), ringR, ringR, 0.0f, 0x4F334480, kFillModeWireFrame);
                 continue;
             }
             const unsigned int onCol = youOn ? 0xFFE040u : 0x40D0FFu;
             const int glowR = ringR + 2 + static_cast<int>(3.0f * padWave);
-            Novice::DrawEllipse(RoundPx(btnX[i]), RoundPx(btnY[i]), glowR, glowR, 0.0f, (onCol << 8) | 0x70u, kFillModeSolid);
-            Novice::DrawEllipse(RoundPx(btnX[i]), RoundPx(btnY[i]), glowR, glowR, 0.0f, (onCol << 8) | 0xFFu, kFillModeWireFrame);
-            if (pl.pad < 0) Novice::DrawEllipse(RoundPx(btnX[i] + tiltX), RoundPx(btnY[i] + tiltY), 5, 5, 0.0f, (onCol << 8) | 0xFFu, kFillModeSolid);
+            GameViewport::DrawEllipse(RoundPx(btnX[i]), RoundPx(btnY[i]), glowR, glowR, 0.0f, (onCol << 8) | 0x70u, kFillModeSolid);
+            GameViewport::DrawEllipse(RoundPx(btnX[i]), RoundPx(btnY[i]), glowR, glowR, 0.0f, (onCol << 8) | 0xFFu, kFillModeWireFrame);
+            if (pl.pad < 0) GameViewport::DrawEllipse(RoundPx(btnX[i] + tiltX), RoundPx(btnY[i] + tiltY), 5, 5, 0.0f, (onCol << 8) | 0xFFu, kFillModeSolid);
         }
     }
 
@@ -1481,9 +1482,9 @@ namespace Tutorial {
         if (inConfirm) { DrawConfirm(); return; }
 
         // ---- 舞台(画面座標) ----
-        Novice::DrawSprite(0, 0, texWall, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
-        Novice::DrawSprite(0, 0, texCurtainBg, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
-        Novice::DrawSprite(0, 656, texFloor, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+        GameViewport::DrawSprite(0, 0, texWall, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+        GameViewport::DrawSprite(0, 0, texCurtainBg, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+        GameViewport::DrawSprite(0, 656, texFloor, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
         DrawEffectAsBG();
 
         // ---- 練習用ネジ(背景の杭は ExactPlayerBattle::Draw が描く) ----
@@ -1518,7 +1519,7 @@ namespace Tutorial {
         const char* gripLesson = GripLessonText(step);
         // ステップ見出し
         if (phase == kTalk && gripLesson) {
-            Novice::ScreenPrintf(520, 650, "%s", step == 3 ? "Release a GP" : "Reel and launch");
+            GameViewport::ScreenPrintf(520, 650, "%s", step == 3 ? "Release a GP" : "Reel and launch");
         }
         else if (phase == kTalk && step < kStepNum) {
             float pop = EaseOutElastic(Clamp01(timer / 24.0f));
@@ -1527,7 +1528,7 @@ namespace Tutorial {
         }
         // 目標
         if (phase == kPractice && practiceT >= 8) {
-            if (gripLesson) Novice::ScreenPrintf(420, 128, "%s", gripLesson);
+            if (gripLesson) GameViewport::ScreenPrintf(420, 128, "%s", gripLesson);
             else DrawSpr(goalTex[step], 760.0f, 128.0f, 640, 52, 1.0f, 1.0f, goalDone ? 0xFFFFA0FFu : 0xFFFFFFFFu);
         }
 
@@ -1547,16 +1548,16 @@ namespace Tutorial {
                 if (reveal > kLineW * rows) reveal = kLineW * rows;
 
                 const int boxY = kMsgBoxY + static_cast<int>(slide);
-                Novice::DrawQuad(kMsgBoxX, boxY, kMsgBoxX + kMsgBoxW, boxY, kMsgBoxX, boxY + kMsgBoxH,
+                GameViewport::DrawQuad(kMsgBoxX, boxY, kMsgBoxX + kMsgBoxW, boxY, kMsgBoxX, boxY + kMsgBoxH,
                     kMsgBoxX + kMsgBoxW, boxY + kMsgBoxH, 0, 0, kMsgBoxW, kMsgBoxH, texMsgBox, 0xFFFFFFFF);
                 const int lineY = kLineY + static_cast<int>(slide);
-                if (gripLesson && phase != kEnd) Novice::ScreenPrintf(kLineX, lineY, "%s", gripLesson);
+                if (gripLesson && phase != kEnd) GameViewport::ScreenPrintf(kLineX, lineY, "%s", gripLesson);
                 for (int r = 0; r < rows && now.tex >= 0 && (!gripLesson || phase == kEnd); ++r) {
                     int w = reveal - r * kLineW;
                     if (w > kLineW) w = kLineW;
                     if (w <= 0) break;
                     const int y = lineY + r * kLineRowH;
-                    Novice::DrawQuad(kLineX, y, kLineX + w, y, kLineX, y + kLineRowH, kLineX + w, y + kLineRowH,
+                    GameViewport::DrawQuad(kLineX, y, kLineX + w, y, kLineX, y + kLineRowH, kLineX + w, y + kLineRowH,
                         0, r * kLineRowH, w, kLineRowH, now.tex, 0xFFFFFFFF);
                 }
                 if (talking && reveal >= kLineW * rows && std::fabs(slide) < 1.0f) {       // 次へ進む合図
@@ -1589,9 +1590,9 @@ namespace Tutorial {
                     const int gaugeW = 360, gaugeH = 14;
                     const int gaugeX = 1000 - gaugeW / 2, gaugeY = 632;
                     const bool gaugeBlink = (autoRate > 0.8f && (frameCount / 4) % 2 == 0);
-                    Novice::DrawBox(gaugeX - 4, gaugeY - 4, gaugeW + 8, gaugeH + 8, 0.0f, 0x4F3344FF, kFillModeSolid);   // 縁
-                    Novice::DrawBox(gaugeX, gaugeY, gaugeW, gaugeH, 0.0f, 0xFFF6E0FF, kFillModeSolid);                 // 背景
-                    Novice::DrawBox(gaugeX, gaugeY, int(gaugeW * autoRate), gaugeH, 0.0f, gaugeBlink ? 0xFF8060FF : 0xFFC040FF, kFillModeSolid);   // 中身
+                    GameViewport::DrawBox(gaugeX - 4, gaugeY - 4, gaugeW + 8, gaugeH + 8, 0.0f, 0x4F3344FF, kFillModeSolid);   // 縁
+                    GameViewport::DrawBox(gaugeX, gaugeY, gaugeW, gaugeH, 0.0f, 0xFFF6E0FF, kFillModeSolid);                 // 背景
+                    GameViewport::DrawBox(gaugeX, gaugeY, int(gaugeW * autoRate), gaugeH, 0.0f, gaugeBlink ? 0xFF8060FF : 0xFFC040FF, kFillModeSolid);   // 中身
                 }
             }
             else if (step != kStepHit) {

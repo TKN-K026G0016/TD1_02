@@ -1,4 +1,5 @@
 #pragma once
+#include "GameViewport.h"
 #include "RenderCamera.h"
 // 第3段階：GP・接触判定・簡易敵・Prefabをシーン編集へ追加。
 #if defined(_MSC_VER)
@@ -592,7 +593,7 @@ namespace MiniUnityEditor {
             if (o.texturePath[0]) {
                 LoadedTexture* texture = FindTexture(o.texturePath);
                 if (texture && texture->handle >= 0 && texture->width > 0 && texture->height > 0) {
-                    Novice::DrawQuad((int)p[0].x, (int)p[0].y, (int)p[1].x, (int)p[1].y,
+                    GameViewport::DrawQuad((int)p[0].x, (int)p[0].y, (int)p[1].x, (int)p[1].y,
                         (int)p[2].x, (int)p[2].y, (int)p[3].x, (int)p[3].y,
                         0, 0, texture->width, texture->height, texture->handle, WHITE);
                     continue;
@@ -603,16 +604,16 @@ namespace MiniUnityEditor {
                 const AssetEditor::Data& a = AssetEditor::assets[slot];
                 if (a.handle >= 0 && a.width > 0 && a.height > 0) {
                     const AssetEditor::FrameSource f = AssetEditor::GetFrame(slot, a.frame);
-                    Novice::DrawQuad((int)p[0].x, (int)p[0].y, (int)p[1].x, (int)p[1].y,
+                    GameViewport::DrawQuad((int)p[0].x, (int)p[0].y, (int)p[1].x, (int)p[1].y,
                         (int)p[2].x, (int)p[2].y, (int)p[3].x, (int)p[3].y,
                         f.x, f.y, f.w, f.h, a.handle, WHITE);
                     // 読み込み済みPNGの当たり判定も確認できるようにする。
                     if (showColliders && (o.collider || o.collisionType != 0)) {
                         const unsigned int line = 0xFFCA43FF;
-                        Novice::DrawLine(int(p[0].x), int(p[0].y), int(p[1].x), int(p[1].y), line);
-                        Novice::DrawLine(int(p[1].x), int(p[1].y), int(p[3].x), int(p[3].y), line);
-                        Novice::DrawLine(int(p[3].x), int(p[3].y), int(p[2].x), int(p[2].y), line);
-                        Novice::DrawLine(int(p[2].x), int(p[2].y), int(p[0].x), int(p[0].y), line);
+                        GameViewport::DrawLine(int(p[0].x), int(p[0].y), int(p[1].x), int(p[1].y), line);
+                        GameViewport::DrawLine(int(p[1].x), int(p[1].y), int(p[3].x), int(p[3].y), line);
+                        GameViewport::DrawLine(int(p[3].x), int(p[3].y), int(p[2].x), int(p[2].y), line);
+                        GameViewport::DrawLine(int(p[2].x), int(p[2].y), int(p[0].x), int(p[0].y), line);
                     }
                     continue;
                 }
@@ -620,17 +621,17 @@ namespace MiniUnityEditor {
             // 画像がない場合もカメラを通した四隅を使う（座標ずれ防止）。
             {
                 const unsigned int color = Color(o);
-                Novice::DrawLine((int)p[0].x, (int)p[0].y, (int)p[1].x, (int)p[1].y, color);
-                Novice::DrawLine((int)p[1].x, (int)p[1].y, (int)p[3].x, (int)p[3].y, color);
-                Novice::DrawLine((int)p[3].x, (int)p[3].y, (int)p[2].x, (int)p[2].y, color);
-                Novice::DrawLine((int)p[2].x, (int)p[2].y, (int)p[0].x, (int)p[0].y, color);
+                GameViewport::DrawLine((int)p[0].x, (int)p[0].y, (int)p[1].x, (int)p[1].y, color);
+                GameViewport::DrawLine((int)p[1].x, (int)p[1].y, (int)p[3].x, (int)p[3].y, color);
+                GameViewport::DrawLine((int)p[3].x, (int)p[3].y, (int)p[2].x, (int)p[2].y, color);
+                GameViewport::DrawLine((int)p[2].x, (int)p[2].y, (int)p[0].x, (int)p[0].y, color);
             }
             if (showColliders && (o.collider || o.collisionType != 0) && o.kind != Kind::GripPoint) {
                 const unsigned int outline = 0xFFCA43FF;
-                Novice::DrawLine(int(p[0].x), int(p[0].y), int(p[1].x), int(p[1].y), outline);
-                Novice::DrawLine(int(p[1].x), int(p[1].y), int(p[3].x), int(p[3].y), outline);
-                Novice::DrawLine(int(p[3].x), int(p[3].y), int(p[2].x), int(p[2].y), outline);
-                Novice::DrawLine(int(p[2].x), int(p[2].y), int(p[0].x), int(p[0].y), outline);
+                GameViewport::DrawLine(int(p[0].x), int(p[0].y), int(p[1].x), int(p[1].y), outline);
+                GameViewport::DrawLine(int(p[1].x), int(p[1].y), int(p[3].x), int(p[3].y), outline);
+                GameViewport::DrawLine(int(p[3].x), int(p[3].y), int(p[2].x), int(p[2].y), outline);
+                GameViewport::DrawLine(int(p[2].x), int(p[2].y), int(p[0].x), int(p[0].y), outline);
             }
         }
     }
@@ -820,7 +821,6 @@ namespace MiniUnityEditor {
         // Screen boundary is visible even after panning / zooming away.
         d->AddRect(pos(0, 0), pos(float(kCanvasW), float(kCanvasH)), IM_COL32(155, 184, 211, 210));
         // マップチップの配置プレビュー。描画はEditor座標、物理はワールド座標。
-        TileMapEditor::DrawEditorOverlay(stage, pos, d);
         // Player and boss are reference markers only; never editable here.
         const ImVec2 pr = pos(player.x, kCanvasH - player.y);
         const ImVec2 brp = pos(boss.x, kCanvasH - boss.y);
@@ -883,19 +883,10 @@ namespace MiniUnityEditor {
         // ブラシはワールド座標に変換してからセル配置。
         // ドラッグ開始の1回だけUndo履歴に積み、ドラッグ中は同じストロークとして扱う。
         if (paintTool != PaintTool::Select && hovered && ImGui::IsMouseDown(0)) {
-            const bool tileBrush = paintTool == PaintTool::Tile || paintTool == PaintTool::TileErase;
-            if (tileBrush) {
-                if (!TileMapEditor::strokeActive) TileMapEditor::BeginStroke(stage);
-                const int tx = int(std::floor(worldMouse.x / float(TileMapEditor::kTileSize)));
-                const int ty = int(std::floor(worldMouse.y / float(TileMapEditor::kTileSize)));
-                TileMapEditor::Paint(stage, tx, ty, paintTool == PaintTool::TileErase);
-            }
-            else {
-                if (!paintStrokeActive) { Remember(); paintStrokeActive = true; paintLastCellX = -999999; paintLastCellY = -999999; }
-                PaintAt(stage, worldMouse);
-            }
+            if (!paintStrokeActive) { Remember(); paintStrokeActive = true; paintLastCellX = -999999; paintLastCellY = -999999; }
+            PaintAt(stage, worldMouse);
         }
-        if (!ImGui::IsMouseDown(0)) { paintStrokeActive = false; TileMapEditor::EndStroke(); }
+        if (!ImGui::IsMouseDown(0)) paintStrokeActive = false;
         if (paintTool == PaintTool::Select && hovered && ImGui::IsMouseClicked(0)) {
             dragging = false;
             dragMode = DragMode::None;
@@ -949,14 +940,9 @@ namespace MiniUnityEditor {
         ImGui::PopItemWidth();
         if (stageToEdit > 0) stage = stageToEdit;
         ImGui::SameLine();
-        if (ImGui::Button("マップチップを編集")) {
-            paintTool = PaintTool::Tile;
-            marioShowPalette = true;
-        }
+        if (ImGui::Button("保存")) { Save(); }
         ImGui::SameLine();
-        if (ImGui::Button("保存")) { Save(); TileMapEditor::Save(); }
-        ImGui::SameLine();
-        if (ImGui::Button("読込")) { Load(); TileMapEditor::Load(); }
+        if (ImGui::Button("読込")) { Load(); }
         ImGui::SameLine();
         if (ImGui::Button("戻す")) Undo();
         ImGui::SameLine();
@@ -986,12 +972,6 @@ namespace MiniUnityEditor {
             toolButton("壁を描く", PaintTool::Wall);
             toolButton("足場を描く", PaintTool::Platform);
             toolButton("消しゴム", PaintTool::Erase);
-            ImGui::Separator();
-            toolButton("マップチップ配置", PaintTool::Tile);
-            toolButton("マップチップ消去", PaintTool::TileErase);
-            if (paintTool == PaintTool::Tile || paintTool == PaintTool::TileErase) {
-                TileMapEditor::DrawPalette(stage);
-            }
             ImGui::Separator();
             ImGui::TextUnformatted("自由配置");
             static char newObjectName[64] = "NewObject";

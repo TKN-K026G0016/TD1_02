@@ -1,4 +1,5 @@
 #pragma once
+#include "GameViewport.h"
 #include "RenderCamera.h"
 // マリオメーカー風・簡易マップチップエディター
 // ワールド座標はY上向き。編集キャンバスのみY下向き。
@@ -111,10 +112,10 @@ namespace TileMapEditor {
             const Vector2i br = PortalDraw::ToScreen({ float((x + 1) * kTileSize),float(720 - (y + 1) * kTileSize) });
             if (a.handle >= 0 && index < cols * rows) {
                 const int srcX = (index % cols) * kTileSize, srcY = (index / cols) * kTileSize;
-                Novice::DrawQuad(tl.x, tl.y, br.x, tl.y, tl.x, br.y, br.x, br.y, srcX, srcY, kTileSize, kTileSize, a.handle, WHITE);
+                GameViewport::DrawQuad(tl.x, tl.y, br.x, tl.y, tl.x, br.y, br.x, br.y, srcX, srcY, kTileSize, kTileSize, a.handle, WHITE);
             }
             else {
-                Novice::DrawBox(tl.x, tl.y, br.x - tl.x, br.y - tl.y, 0, cell.collision == 1 ? 0x70936AFF : 0x8E9EADFF, kFillModeSolid);
+                GameViewport::DrawBox(tl.x, tl.y, br.x - tl.x, br.y - tl.y, 0, cell.collision == 1 ? 0x70936AFF : 0x8E9EADFF, kFillModeSolid);
             }
         }
     }

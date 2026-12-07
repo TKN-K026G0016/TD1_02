@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "RenderCamera.h"
 #include "TextureLoad.h"
 #include "AssetEditor.h"
@@ -232,7 +233,7 @@ void DrawTextureAsObj(Texture texture, Vector2 pos, Vector2 size, float rotateTh
 
 	//通常
 	if (!reverseSwitch) {
-		Novice::DrawQuad(
+		GameViewport::DrawQuad(
 			vertexS[0].x, vertexS[0].y,
 			vertexS[1].x, vertexS[1].y,
 			vertexS[2].x, vertexS[2].y,
@@ -243,7 +244,7 @@ void DrawTextureAsObj(Texture texture, Vector2 pos, Vector2 size, float rotateTh
 	}
 	//逆転
 	else {
-		Novice::DrawQuad(
+		GameViewport::DrawQuad(
 			vertexS[0].x, vertexS[0].y,
 			vertexS[1].x, vertexS[1].y,
 			vertexS[2].x, vertexS[2].y,
@@ -280,7 +281,7 @@ void DrawTextureAsUI(Texture texture, Vector2 pos, Vector2 size, float rotateThe
 		vertexS[i] = ConvertPosWToSUI(vertexW[i]);
 	}
 
-	Novice::DrawQuad(
+	GameViewport::DrawQuad(
 		vertexS[0].x, vertexS[0].y,
 		vertexS[1].x, vertexS[1].y,
 		vertexS[2].x, vertexS[2].y,
@@ -327,7 +328,7 @@ void DrawGaugeAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate
 		vertexS[i] = ConvertVector2(vertexW[i]);
 	}
 
-	Novice::DrawQuad(
+	GameViewport::DrawQuad(
 		vertexS[0].x, vertexS[0].y,
 		vertexS[1].x, vertexS[1].y,
 		vertexS[2].x, vertexS[2].y,
@@ -376,7 +377,7 @@ void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rat
 		vertexS[i] = ConvertVector2(vertexW[i]);
 	}
 
-	Novice::DrawQuad(
+	GameViewport::DrawQuad(
 		vertexS[2].x, vertexS[2].y,
 		vertexS[3].x, vertexS[3].y,
 		vertexS[0].x, vertexS[0].y,
@@ -422,7 +423,7 @@ void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate)
 		vertexS[i] = ConvertPosWToSUI(vertexW[i]);
 	}
 
-	Novice::DrawQuad(
+	GameViewport::DrawQuad(
 		vertexS[0].x, vertexS[0].y,
 		vertexS[1].x, vertexS[1].y,
 		vertexS[2].x, vertexS[2].y,
@@ -461,7 +462,7 @@ void DrawGaugeYAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate
 		vertexS[i] = ConvertPosWToSUI(vertexW[i]);
 	}
 
-	Novice::DrawQuad(
+	GameViewport::DrawQuad(
 		vertexS[2].x, vertexS[2].y,
 		vertexS[3].x, vertexS[3].y,
 		vertexS[0].x, vertexS[0].y,
@@ -484,7 +485,8 @@ void UpdateAnimation(Texture& texture) {
 
 		if (texture.animNum < texture.animLimit) {
 			texture.animNum++;
-		} else {
+		}
+		else {
 			texture.animNum = 0;
 		}
 

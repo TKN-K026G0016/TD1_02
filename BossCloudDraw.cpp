@@ -4,6 +4,7 @@
 #include "Play_Ui.h"
 #include "RenderCameraDraw.h"
 #include "CameraBackgroundTuning.h"
+#include "AssetEditor.h"
 #include "BossCloud.h"
 #include <cmath>
 #include <cstdio>
@@ -17,7 +18,10 @@ namespace CloudRuntime {
 		//// 背景
 		//DrawSpriteC(sprBg, 640.0f, 360.0f, 1280.0f, 720.0f, 255.0f);
 
-		for (int i = 0; i < kBgLimit; i++) {
+		const auto& background = CameraBackgroundTuning::Current();
+		const bool editedBackground = AssetEditor::DrawScrollingImage(AssetEditor::Background3,
+			background.parallax ? CameraBackgroundTuning::backgroundTime * background.autoSpeed[0] : 0.0f);
+		for (int i = 0; !editedBackground && i < kBgLimit; i++) {
 			DrawTextureAsUI(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] }, { 1280.0f, 720.0f }, 0.0f);
 			// 2枚目（1枚目の真上に繋げる分：上から降りてくる）
 			DrawTextureAsUI(bgTexture[i], { 640.0f, 360.0f + bgScrollY[i] + 720.0f }, { 1280.0f, 720.0f }, 0.0f);

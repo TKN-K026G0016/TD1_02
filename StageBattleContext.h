@@ -47,6 +47,7 @@ namespace StageBattleInternal {
 }
 
 namespace StageBattleEditor {
+    bool UsesLiveViewport();
     void Draw();
     bool CanAdvanceBattle();
 }

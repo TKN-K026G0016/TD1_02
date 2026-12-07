@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "pause.h"
 #include "input.h"
 #include "scene_manager.h"
@@ -56,7 +57,7 @@ namespace {
 			x[i] = cx + px[i] * c - py[i] * s;
 			y[i] = cy + px[i] * s + py[i] * c;
 		}
-		Novice::DrawQuad(static_cast<int>(x[0]), static_cast<int>(y[0]), static_cast<int>(x[1]), static_cast<int>(y[1]),
+		GameViewport::DrawQuad(static_cast<int>(x[0]), static_cast<int>(y[0]), static_cast<int>(x[1]), static_cast<int>(y[1]),
 			static_cast<int>(x[2]), static_cast<int>(y[2]), static_cast<int>(x[3]), static_cast<int>(y[3]),
 			0, 0, w, h, tex, color);
 	}
@@ -249,16 +250,16 @@ void DrawPause(void) {
 
 	// 画像が足りない時の代わりの表示(文字だけのメニュー)
 	if (!imagesOk) {
-		Novice::DrawBox(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, 0x000000AA, kFillModeSolid);
-		Novice::DrawBox(480, 220, 320, 220, 0.0f, 0x202030DD, kFillModeSolid);
-		Novice::ScreenPrintf(600, 240, "PAUSE");
+		GameViewport::DrawBox(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, 0x000000AA, kFillModeSolid);
+		GameViewport::DrawBox(480, 220, 320, 220, 0.0f, 0x202030DD, kFillModeSolid);
+		GameViewport::ScreenPrintf(600, 240, "PAUSE");
 		const char* fallbackText[3] = { "RESUME", "RESTART", "TITLE" };
 		for (int i = 0; i < 3; i++) {
 			const char* marker = " ";
 			if (selected == i) {
 				marker = ">";
 			}
-			Novice::ScreenPrintf(570, 300 + i * 40, "%s %s", marker, fallbackText[i]);
+			GameViewport::ScreenPrintf(570, 300 + i * 40, "%s %s", marker, fallbackText[i]);
 		}
 		return;
 	}
@@ -269,7 +270,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	col = 0x00000000 | static_cast<unsigned int>(t * 150.0f);
-	Novice::DrawBox(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, col, kFillModeSolid);
+	GameViewport::DrawBox(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, col, kFillModeSolid);
 
 	// 右のパネル: ピンク → 白 → 黒
 	t = (openT - 0.00f) / 0.18f;
@@ -277,7 +278,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	p = EaseOutBack(t);
-	Novice::DrawSprite(560 + static_cast<int>((1.0f - p) * 760) + static_cast<int>((sinf(pauseAnimationTime * 1.3f) - 1.0f) * 6.0f), 0, texPanelRed, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+	GameViewport::DrawSprite(560 + static_cast<int>((1.0f - p) * 760) + static_cast<int>((sinf(pauseAnimationTime * 1.3f) - 1.0f) * 6.0f), 0, texPanelRed, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
 	// 白
 	t = (openT - 0.04f) / 0.18f;
@@ -285,7 +286,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	p = EaseOutBack(t);
-	Novice::DrawSprite(560 + static_cast<int>((1.0f - p) * 760) + static_cast<int>((sinf(pauseAnimationTime * 1.3f - 0.6f) - 1.0f) * 3.0f), 0, texPanelWhite, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+	GameViewport::DrawSprite(560 + static_cast<int>((1.0f - p) * 760) + static_cast<int>((sinf(pauseAnimationTime * 1.3f - 0.6f) - 1.0f) * 3.0f), 0, texPanelWhite, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
 	// 黒
 	t = (openT - 0.08f) / 0.20f;
@@ -293,7 +294,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	p = EaseOutBack(t);
-	Novice::DrawSprite(560 + static_cast<int>((1.0f - p) * 760), 0, texPanelBlack, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+	GameViewport::DrawSprite(560 + static_cast<int>((1.0f - p) * 760), 0, texPanelBlack, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
 	// タイトルの赤い破片(ふわふわ揺れる)
 	t = (openT - 0.04f) / 0.20f;
@@ -301,7 +302,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	p = EaseOutBack(t);
-	Novice::DrawSprite(20 - static_cast<int>((1.0f - p) * 700) + static_cast<int>(sinf(pauseAnimationTime * 1.5f) * 6.0f), 50 + static_cast<int>(sinf(pauseAnimationTime * 2.0f) * 3.0f), texTitleBack, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+	GameViewport::DrawSprite(20 - static_cast<int>((1.0f - p) * 700) + static_cast<int>(sinf(pauseAnimationTime * 1.5f) * 6.0f), 50 + static_cast<int>(sinf(pauseAnimationTime * 2.0f) * 3.0f), texTitleBack, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
 	// 1文字ずつ位置と角度がゆらゆら動く
 	x = 70.0f; // 文字の左端(回転前)
@@ -344,22 +345,22 @@ void DrawPause(void) {
 		// 黒い帯(薄くなる)
 		a = 1.0f - selAnim[i];
 		col = 0xFFFFFF00 | static_cast<unsigned int>(a * 255.0f);
-		Novice::DrawSprite(static_cast<int>(x), static_cast<int>(menuY[i]), texItemBg, 1.0f, 1.0f, 0.0f, col);
+		GameViewport::DrawSprite(static_cast<int>(x), static_cast<int>(menuY[i]), texItemBg, 1.0f, 1.0f, 0.0f, col);
 
 		// 白い帯(濃くなる)
 		a = selAnim[i];
 		col = 0xFFFFFF00 | static_cast<unsigned int>(a * 255.0f);
-		Novice::DrawSprite(static_cast<int>(x - 30.0f * selAnim[i]), static_cast<int>(menuY[i] - 4.0f + y), texItemSel, 1.0f, 1.0f, 0.0f, col);
+		GameViewport::DrawSprite(static_cast<int>(x - 30.0f * selAnim[i]), static_cast<int>(menuY[i] - 4.0f + y), texItemSel, 1.0f, 1.0f, 0.0f, col);
 
 		// 文字: 非選択は白、選択は黒
 		float tx = x + 66.0f - 30.0f * selAnim[i];
 		float ty = menuY[i] + (76.0f - textH[i]) * 0.5f + y;
 		a = 1.0f - selAnim[i];
 		col = 0xFFFFFF00 | static_cast<unsigned int>(a * 255.0f);
-		Novice::DrawSprite(static_cast<int>(tx), static_cast<int>(ty), texTextW[i], 1.0f, 1.0f, 0.0f, col);
+		GameViewport::DrawSprite(static_cast<int>(tx), static_cast<int>(ty), texTextW[i], 1.0f, 1.0f, 0.0f, col);
 		a = selAnim[i];
 		col = 0xFFFFFF00 | static_cast<unsigned int>(a * 255.0f);
-		Novice::DrawSprite(static_cast<int>(tx), static_cast<int>(ty), texTextB[i], 1.0f, 1.0f, 0.0f, col);
+		GameViewport::DrawSprite(static_cast<int>(tx), static_cast<int>(ty), texTextB[i], 1.0f, 1.0f, 0.0f, col);
 	}
 
 	// ESCヒント(左下からスライドイン)
@@ -368,7 +369,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	p = EaseOutBack(t);
-	Novice::DrawSprite(30 - static_cast<int>((1.0f - p) * 300), 650 + static_cast<int>(sinf(pauseAnimationTime * 3.0f) * 3.0f), texHint, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+	GameViewport::DrawSprite(30 - static_cast<int>((1.0f - p) * 300), 650 + static_cast<int>(sinf(pauseAnimationTime * 3.0f) * 3.0f), texHint, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
 	// カーソル: 画像の矢印を2つ並べて、波打つように動かす
 	t = (openT - 0.30f) / 0.15f;
@@ -380,6 +381,6 @@ void DrawPause(void) {
 	for (int k = 0; k < 2; k++) {
 		x = cursorX + (1.0f - p) * 640.0f + k * 24.0f + sinf(pauseAnimationTime * 9.0f - k * 1.2f) * 5.0f;
 		y = cursorY;
-		Novice::DrawSprite(static_cast<int>(x - 32.0f), static_cast<int>(y - 32.0f), texCursorArrow, 1.0f, 1.0f, 0.0f, col);
+		GameViewport::DrawSprite(static_cast<int>(x - 32.0f), static_cast<int>(y - 32.0f), texCursorArrow, 1.0f, 1.0f, 0.0f, col);
 	}
 }

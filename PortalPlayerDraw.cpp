@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "PortalPlayer.h"
 #include "PortalDraw.h"
 #include "PortalMath.h"
@@ -23,7 +24,7 @@ void PortalPlayer::Draw() const {
         const int left = center.x - half, right = center.x + half;
         const int x0 = facing_ > 0 ? left : right;
         const int x1 = facing_ > 0 ? right : left;
-        Novice::DrawQuad(x0, center.y - half, x1, center.y - half,
+        GameViewport::DrawQuad(x0, center.y - half, x1, center.y - half,
             x0, center.y + half, x1, center.y + half,
             frame * 64, 0, 64, 64, playerTexture, 0xFFFFFFFFu);
     }
@@ -81,7 +82,7 @@ void PortalPlayer::Draw() const {
             const Vector2i p = PortalDraw::ToScreen(world);
             const int half = PortalDraw::Scale(12.0f);
             const unsigned int tint = side == 0 ? 0xFF78BCFFu : 0x62E07AFFu;
-            Novice::DrawQuad(p.x - half, p.y - half, p.x + half, p.y - half, p.x - half, p.y + half, p.x + half, p.y + half,
+            GameViewport::DrawQuad(p.x - half, p.y - half, p.x + half, p.y - half, p.x - half, p.y + half, p.x + half, p.y + half,
                 side * 32, 0, 32, 32, lrTexture, tint);
         }
     }

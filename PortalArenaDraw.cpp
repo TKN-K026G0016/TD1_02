@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "RenderCameraDraw.h"
 #include "GameHudEditor.h"
 #include "AssetEditor.h"
@@ -37,16 +38,26 @@ using namespace PortalMath;
 namespace {
     // 背景のみスクロール。ワールド座標/当たり判定へは干渉しない。
     // 描画済み画像ハンドルを再利用するので、フレーム中に画像をロードしない。
-    bool DrawParallax(AssetEditor::Slot background) {
+    bool DrawParallax(AssetEditor::Slot background, const Texture* fallback = nullptr) {
         using namespace CameraBackgroundTuning;
         const Settings& cfg = Current();
-        if (!cfg.parallax) return AssetEditor::DrawBackground(background);
+        if (!cfg.parallax) {
+            if (AssetEditor::DrawBackground(background)) return true;
+            if (!fallback || !CanDrawTexture(*fallback)) return false;
+            DrawTextureAsObj(*fallback, { 640, 360 }, { 1280, 720 }, 0.0f, false);
+            return true;
+        }
         const AssetEditor::Slot slots[3] = { background,AssetEditor::Custom1,AssetEditor::Custom2 };
         bool drew = false;
         for (int i = 0;i < 3;++i) {
             const auto& a = AssetEditor::assets[slots[i]];
-            if (a.handle < 0 || a.width <= 0 || a.height <= 0) continue;
-            const float scale = AssetEditor::Scale(slots[i]);
+            const bool registered = a.handle >= 0 && a.width > 0 && a.height > 0;
+            const bool useFallback = !registered && i == 0 && fallback && CanDrawTexture(*fallback);
+            if (!registered && !useFallback) continue;
+            const int handle = useFallback ? fallback->tHandle : a.handle;
+            const int sourceW = useFallback ? fallback->refSize.x : a.width;
+            const int sourceH = useFallback ? fallback->refSize.y : a.height;
+            const float scale = useFallback ? 1.0f : AssetEditor::Scale(slots[i]);
             const int w = (std::max)(1, int(1280.0f * scale));
             const int h = (std::max)(1, int(720.0f * scale));
             if (w > 8192 || h > 8192) continue;
@@ -57,7 +68,7 @@ namespace {
             // 必要な枚数だけを描画。無制限の繰り返しを避ける。
             for (int x = -int(shift) - w;x < 1280;x += w) {
                 RenderCameraDraw::Quad(x, y, x + w, y, x, y + h, x + w, y + h,
-                    0, 0, a.width, a.height, a.handle, WHITE);
+                    0, 0, sourceW, sourceH, handle, WHITE);
             }
             drew = true;
         }
@@ -128,6 +139,7 @@ void PortalArena::DrawWorld() const {
     if (coasterStage_) {
         DrawCoaster(frame_);
         camera.Set(RenderCamera::Floor);
+        AssetEditor::DrawImageRect(AssetEditor::Floor2, 0, 656, 1280, 64);
         if (stage2_.IsSplit()) {
             //PortalDraw::Box({ 640.0f,44.0f }, 180.0f, 52.0f, 0x19364CFF);
             //PortalDraw::Box({ 535.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
@@ -139,10 +151,11 @@ void PortalArena::DrawWorld() const {
         }
     }
     else {
-        if (!DrawParallax(AssetEditor::Background1))
+        if (!DrawParallax(AssetEditor::Background1, &bgForm1Texture))
             PortalDraw::Box({ 640.0f,360.0f }, 1500.0f, 800.0f, 0xAECBD7FF);
         camera.Set(RenderCamera::Floor);
-        PortalDraw::Box({ 640.0f,26.0f }, 1270.0f, 76.0f, 0x31364EFF);
+        if (!AssetEditor::DrawImageRect(AssetEditor::Floor1, 0, 656, 1280, 64))
+            PortalDraw::Box({ 640.0f,26.0f }, 1270.0f, 76.0f, 0x31364EFF);
 
         PortalDraw::Box({ 640.0f,64.0f }, 1270.0f, 5.0f, 0xA2A8C4FF);
 
@@ -151,8 +164,6 @@ void PortalArena::DrawWorld() const {
         //DrawTextureAsObj(bg2Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
         //DrawTextureAsObj(bg3Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
 
-        camera.Set(RenderCamera::Background);
-        DrawTextureAsObj(bgForm1Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
 
     }
 
@@ -220,7 +231,7 @@ void PortalArena::DrawCustomScrews() const {
         const float loosen = GetPartLoosen(id);
         if (RenderCamera::Visible()) {
             const Vector2i label = PortalDraw::ToScreen({ p.x,p.y + 31 });
-            Novice::ScreenPrintf(label.x - 12, label.y - 8, "%d%%", static_cast<int>(loosen * 100.0f));
+            GameViewport::ScreenPrintf(label.x - 12, label.y - 8, "%d%%", static_cast<int>(loosen * 100.0f));
         }
     }
 }

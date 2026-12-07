@@ -13,6 +13,8 @@ namespace Stage4 {
     int GetBossHp();
     int GetBossMaxHp();
     int& PlayerMaxHpSetting();
+    float CutterSpeed();
+    int NapalmFlameDamage();
 #ifdef USE_IMGUI
     void DrawMovementPanel();
     void DrawAttackPanel();

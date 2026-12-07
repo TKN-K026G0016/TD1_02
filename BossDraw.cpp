@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "RenderCamera.h"
 #include "BossBase.h"
 #include "BossPartsEditor.h"
@@ -61,7 +62,7 @@ namespace {
 		const Vector2i screen = PortalDraw::ToScreen(center);
 		const float scale = GetCameraZoom(); // 1.0倍が基準。256px/128pxのまま描画。
 		const int size = static_cast<int>(pixelSize * scale);
-		Novice::DrawSprite(screen.x - size / 2, screen.y - size / 2,
+		GameViewport::DrawSprite(screen.x - size / 2, screen.y - size / 2,
 			handle, scale, scale, -angle, 0xFFFFFFFF);
 	}
 	void DrawSpinningTop(Vector2 center, int frame) {
@@ -78,7 +79,7 @@ namespace {
 		//const Vector2i screen = PortalDraw::ToScreen(center);
 		//const int width = static_cast<int>(kSize * scaleX);
 		//const int height = static_cast<int>(kSize * scale);
-		//Novice::DrawSprite(screen.x - width / 2, screen.y - height / 2,
+		//GameViewport::DrawSprite(screen.x - width / 2, screen.y - height / 2,
 		//    handle, scaleX, scale, 0.0f, 0xFFFFFFFF);
 
 		UpdateAnimation(jyroTexture);
@@ -108,7 +109,8 @@ void BlinkingWarningArea(void) {
 			dataWarningArea.easingT = 1.0f;
 			dataWarningArea.isLightUp = false;
 		}
-	} else {
+	}
+	else {
 		dataWarningArea.easingT -= dataWarningArea.easingSpeed;
 		if (dataWarningArea.easingT <= 0.0f) {
 			dataWarningArea.easingT = 0.0f;
@@ -151,7 +153,7 @@ void Boss::DrawBoltGauges(const PortalArena& arena) const {
 			PortalDraw::Box({ barCenter.x - barWidth * 0.5f + fillWidth * 0.5f, barCenter.y },
 				fillWidth, 5.0f, barColor);
 		}
-	};
+		};
 
 	for (int i = 0; i < kAccessoryGripCount; ++i) {
 		if (!IsAccessoryGripEnabled(i)) continue;
@@ -385,7 +387,7 @@ void Boss::Draw(const PortalArena& arena) const {
 				if (link >= 10 && link <= 15) return IsAccessoryGripEnabled(link - 10);
 				return true;
 			}, angle);
-	} 
+	}
 
 	else if (coasterStage_ && AssetEditor::Handle(AssetEditor::BossForm2) >= 0) {
 		DrawCoasterArt(bodyLean);

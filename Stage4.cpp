@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "Effect.h"
 #include "ScrewManagementEditor.h"
 #include "RenderCameraDraw.h"
@@ -337,9 +338,9 @@ namespace {
 	int sx(float x) { return PortalDraw::ToScreen({ x,0.0f }).x; }
 	int sy(float y) { return PortalDraw::ToScreen({ 0.0f,y }).y; }
 	int sc(float x) { return PortalDraw::Scale(x); }
-	void line(Vector2 a, Vector2 b, unsigned int c) { if (!RenderCamera::Visible())return; Novice::DrawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), c); }
-	void circle(Vector2 p, float r, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; Novice::DrawEllipse(sx(p.x), sy(p.y), sc(r), sc(r), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
-	void box(Vector2 p, float w, float h, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; Novice::DrawBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
+	void line(Vector2 a, Vector2 b, unsigned int c) { if (!RenderCamera::Visible())return; GameViewport::DrawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), c); }
+	void circle(Vector2 p, float r, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; GameViewport::DrawEllipse(sx(p.x), sy(p.y), sc(r), sc(r), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
+	void box(Vector2 p, float w, float h, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; GameViewport::DrawBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
 	bool damage(int n, Vector2 source) {
 		if (!GameHudEditor::UsesHp()) return false;
 		return arena.GetPlayer().TakeDamage(n, source);
@@ -735,8 +736,11 @@ PortalPlayer& Stage4::GetPlayer() { return arena.GetPlayer(); }
 int Stage4::GetBossHp() { return s.bossHp; }
 int Stage4::GetBossMaxHp() { return kBossMaxHp; }
 int& Stage4::PlayerMaxHpSetting() { return tuning.playerMaxHp; }
+float Stage4::CutterSpeed() { return tuning.cutterSpeed; }
+int Stage4::NapalmFlameDamage() { return tuning.flameDamage; }
 
 void Stage4::Update() {
+	CameraBackgroundTuning::Tick();
 	for (Fx& f : fx) if (f.on && ++f.t >= f.life) f.on = false;   // エフェクトを更新する
 	// 撃破後イベント
 	if (s.cleared) {
@@ -1311,10 +1315,15 @@ void Stage4::Update() {
 }
 void Stage4::Draw() {
 	RenderCamera::Scope camera(RenderCamera::Background);
-	Novice::DrawBox(0, 0, 1280, 720, 0, 0x182333FF, kFillModeSolid);
+	GameViewport::DrawBox(0, 0, 1280, 720, 0, 0x182333FF, kFillModeSolid);
 	// 撃破後はカメラがステージ外も映すので、背景と地面は左右・下へ広く伸ばしておく
 	box({ W / 2,(H - 1500.0f) * 0.5f }, W + 12000.0f, H + 4500.0f, 0x26384AFF);
+	const auto& background = CameraBackgroundTuning::Current();
+	AssetEditor::DrawScrollingImage(AssetEditor::Background4,
+		background.parallax ? CameraBackgroundTuning::backgroundTime * background.autoSpeed[0] : 0.0f);
 	camera.Set(RenderCamera::Floor); box({ W / 2,(Floor - 3000.0f) * 0.5f }, W + 12000.0f, Floor + 3000.0f, 0x566879FF);
+	const int floor = (std::max)(0, sy(Floor));
+	if (floor < 720) AssetEditor::DrawImageRect(AssetEditor::Floor4, 0, floor, 1280, 720 - floor);
 
 	camera.Set(RenderCamera::Grip);
 	DrawPlayUiAsBackground();
@@ -1358,7 +1367,7 @@ void Stage4::Draw() {
 
 		//circle(partPos[i], 48, s.isBaseScrewAlive[i] ? 0xE5B65CFF : 0x444444FF, false);
 		//if (s.isBaseScrewAlive[i] && RenderCamera::Visible())
-		//    Novice::ScreenPrintf(sx(partPos[i].x) - 12, sy(partPos[i].y) - 8, "%d: %d%%", i + 1, static_cast<int>(arena.GetPartLoosen(i + 1) * 100.0f));
+		//    GameViewport::ScreenPrintf(sx(partPos[i].x) - 12, sy(partPos[i].y) - 8, "%d: %d%%", i + 1, static_cast<int>(arena.GetPartLoosen(i + 1) * 100.0f));
 	}
 
 #pragma endregion
@@ -1504,7 +1513,7 @@ void Stage4::Draw() {
 		if (s.end == 4) {
 			float dim = static_cast<float>(s.endT) / 8.0f;
 			if (dim > 1.0f) dim = 1.0f;
-			Novice::DrawBox(0, 0, 1280, 720, 0.0f, (kKoBackColor & 0xFFFFFF00u) | static_cast<unsigned int>(255.0f * dim), kFillModeSolid);
+			GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, (kKoBackColor & 0xFFFFFF00u) | static_cast<unsigned int>(255.0f * dim), kFillModeSolid);
 			if (fxRaysTex >= 0) {
 				Novice::SetBlendMode(kBlendModeAdd);
 				Cutscene::DrawTex(fxRaysTex, { 640.0f, 300.0f }, 1700.0f, 1700.0f, static_cast<float>(s.endT) * 0.006f, 0, 0, 1024, 1024,
@@ -1544,7 +1553,7 @@ void Stage4::Draw() {
 					0, 0, koW, koH, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * ka), false, 0);
 			}
 			else {
-				Novice::ScreenPrintf(560, 300, "[fx/ko.png missing]");
+				GameViewport::ScreenPrintf(560, 300, "[fx/ko.png missing]");
 			}
 		}
 
@@ -1576,12 +1585,12 @@ void Stage4::Draw() {
 		// 上下の黒帯・会話・閃光・白フェード
 		const int bh = static_cast<int>(kBarH * s.bars);
 		if (bh > 0) {
-			Novice::DrawBox(0, 0, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
-			Novice::DrawBox(0, 720 - bh, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
+			GameViewport::DrawBox(0, 0, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
+			GameViewport::DrawBox(0, 720 - bh, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
 		}
 		if (s.end >= 3 && s.end <= 5) Cutscene::DrawEventHint();   // 長押し:早送り / Tab:スキップ(常時)
 		Cutscene::BubbleDraw();
-		if (s.white > 0.0f) Novice::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * s.white), kFillModeSolid);
+		if (s.white > 0.0f) GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * s.white), kFillModeSolid);
 	}
 	// ゲームオーバー幕はUIの上に描画する
 }
@@ -1595,20 +1604,21 @@ void Stage4::DrawMovementPanel() {
 }
 
 void Stage4::DrawAttackPanel() {
-	static const char* const names[4] = { "ナパーム", "連射弾", "反射カッター", "GP引き抜き" };
-	ImGui::TextWrapped("攻撃の有効状態・予兆・ダメージ・弾速は戦闘中に反映されます。");
+	ImGui::TextWrapped("攻撃のON/OFFは、次にボスが攻撃を選ぶときに反映されます。");
 	ImGui::SliderInt("攻撃後の休憩(F)", &tuning.restFrames, 0, 300);
-	for (int i = 0; i < 4; ++i) {
-		ImGui::PushID(i);
-		ImGui::Checkbox(names[i], &tuning.enabled[i]);
-		ImGui::SameLine();
-		ImGui::SliderInt("予兆(F)", &tuning.warning[i], 1, 180);
-		if (i < 3) ImGui::SliderInt("ダメージ", &tuning.damage[i], 0, 100);
-		ImGui::PopID();
-	}
-	ImGui::SliderFloat("連射弾速度", &tuning.bulletSpeed, 1.0f, 60.0f, "%.1f");
-	ImGui::SliderFloat("反射カッター速度", &tuning.cutterSpeed, 1.0f, 50.0f, "%.1f");
+	ImGui::Checkbox("ナパーム弾", &tuning.enabled[5]);
 	ImGui::SliderInt("ナパーム炎ダメージ", &tuning.flameDamage, 0, 100);
+	ImGui::Separator();
+	ImGui::Checkbox("連射弾", &tuning.enabled[1]);
+	ImGui::SliderInt("連射弾の予兆(F)", &tuning.warning[1], 1, 180);
+	ImGui::SliderInt("連射弾のダメージ", &tuning.damage[1], 0, 100);
+	ImGui::SliderFloat("連射弾速度", &tuning.bulletSpeed, 1.0f, 60.0f, "%.1f");
+	ImGui::Separator();
+	ImGui::Checkbox("反射カッター", &tuning.enabled[2]);
+	ImGui::SliderInt("反射カッターの予兆(F)", &tuning.warning[2], 1, 180);
+	ImGui::SliderFloat("反射カッター速度", &tuning.cutterSpeed, 1.0f, 50.0f, "%.1f");
+	ImGui::Separator();
+	ImGui::Checkbox("連射炸裂弾", &tuning.enabled[4]);
 	ImGui::Text("ボスHP: %d / %d", s.bossHp, kBossMaxHp);
 }
 

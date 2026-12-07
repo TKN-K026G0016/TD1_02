@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 // このボス専用のAI・移動・攻撃処理。
 #include "PeelEditorSettings.h"
 #include "BossBase.h"
@@ -151,14 +152,17 @@ void Boss::ChooseAttackStage2() {
 	}
 	if (randomNum == 0) {
 		nextAttack_ = BossAttack::TackleHorizonForm2;
-	} else if (randomNum == 1) {
+	}
+	else if (randomNum == 1) {
 		nextAttack_ = BossAttack::TackleVerticalForm2;
-	} else if (randomNum == 2) {
+	}
+	else if (randomNum == 2) {
 		ChangeState(BossState::BounceCutter);
 
 		//stage2SpecialMode_ = 2;
 		//ChangeState(BossState::Stage2Special);
-	} else {
+	}
+	else {
 		stage2SpecialMode_ = 1;
 		ChangeState(BossState::Stage2Special);
 	}
@@ -207,7 +211,8 @@ void Boss::UpdatePressStage2() {
 			1280.0f + Stage2VisualHalfWidth() + Stage2Tuning::values.flybyOutsideMargin + 20.0f;
 		if (Abs(position_.x - sideX) > 1.0f) {
 			position_.x = Approach(position_.x, sideX, 21.0f);
-		} else {
+		}
+		else {
 			position_.y = Approach(position_.y, Stage2Tuning::values.verticalReturnHeight, 17.0f);
 			if (Abs(position_.y - Stage2Tuning::values.verticalReturnHeight) < 1.0f) {
 				flightDestination_ = { 640.0f, Stage2Tuning::values.verticalReturnHeight };
@@ -449,7 +454,7 @@ void Boss::BreakCoaster(void) {
 void Boss::UpdateBounceCutter(void) {
 	if (stateFrame_ == dataBounceCutter.shootTime) {
 		Vector2 shootVec = dataBounceCutter.shootVec;
-		if(dataHovering.hoveringSide != HoveringSide::Right){
+		if (dataHovering.hoveringSide != HoveringSide::Right) {
 			shootVec.x *= -1;
 		}
 
@@ -584,7 +589,7 @@ void Boss::DrawCoasterArt(float bodyLean) const {
 	const Vector2i rt = vertex(halfW, -halfH);
 	const Vector2i lb = vertex(-halfW, halfH);
 	const Vector2i rb = vertex(halfW, halfH);
-	Novice::DrawQuad(lt.x, lt.y, rt.x, rt.y, lb.x, lb.y, rb.x, rb.y,
+	GameViewport::DrawQuad(lt.x, lt.y, rt.x, rt.y, lb.x, lb.y, rb.x, rb.y,
 		0, 0, a.width, a.height, a.handle, 0xFFFFFFFF);
 }
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "GameViewport.h"
 #include "PortalMath.h"
 #include "RenderCamera.h"
 #include "Camera.h"
@@ -20,21 +21,21 @@ namespace PortalDraw {
     inline void Circle(Vector2 p, float r, unsigned int c, bool fill = true) {
         if (!RenderCamera::Visible())return;
         Vector2i s = ToScreen(p);
-        Novice::DrawEllipse(s.x, s.y, Scale(r), Scale(r), 0.0f, c,
+        GameViewport::DrawEllipse(s.x, s.y, Scale(r), Scale(r), 0.0f, c,
             fill ? kFillModeSolid : kFillModeWireFrame);
     }
     inline void Line(Vector2 a, Vector2 b, unsigned int c) {
         if (!RenderCamera::Visible())return;
         Vector2i p = ToScreen(a);
         Vector2i q = ToScreen(b);
-        Novice::DrawLine(p.x, p.y, q.x, q.y, c);
+        GameViewport::DrawLine(p.x, p.y, q.x, q.y, c);
     }
     inline void Box(Vector2 center, float w, float h, unsigned int c) {
         if (!RenderCamera::Visible())return;
         Vector2i s = ToScreen(center);
         int width = Scale(w);
         int height = Scale(h);
-        Novice::DrawBox(s.x - width / 2, s.y - height / 2,
+        GameViewport::DrawBox(s.x - width / 2, s.y - height / 2,
             width, height, 0.0f, c, kFillModeSolid);
     }
     // 【空中回転攻撃の描画】BOXのみ回転させる。物理判定は回転させない。
@@ -44,7 +45,7 @@ namespace PortalDraw {
         Vector2i s = ToScreen(center);
         const int width = Scale(w);
         const int height = Scale(h);
-        Novice::DrawBox(s.x - width / 2, s.y - height / 2, width, height,
+        GameViewport::DrawBox(s.x - width / 2, s.y - height / 2, width, height,
             -worldAngle, c, kFillModeSolid);
     }
 }

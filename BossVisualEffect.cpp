@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "RenderCameraDraw.h"
 #include "BossVisualEffect.h"
 #include "PortalDraw.h"
@@ -92,7 +93,7 @@ void BossVisualEffect::DrawBody(Vector2 pos, float bodyLean) const {
         const int side = PortalDraw::Scale(256.0f);
         const unsigned int tint = mode_ == BossVfxMode::Warning && (modeFrame_ / 5) % 2 ?
             0xFFB0B0FF : 0xFFFFFFFF;
-        Novice::DrawSprite(center.x - side / 2, center.y - side / 2,
+        GameViewport::DrawSprite(center.x - side / 2, center.y - side / 2,
             bodyHandle, zoom, zoom, -bodyLean, tint);
     }
     else {

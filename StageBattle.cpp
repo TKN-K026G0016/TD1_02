@@ -103,7 +103,6 @@ void StageBattle::LoadSettings() {
     BossCombatEditor::Load(BossCombatFilePath().c_str());
     PlayerTuning::Load(PlayerTuningFilePath().c_str());
     MiniUnityEditor::Load();
-    TileMapEditor::Load();
     CameraBackgroundTuning::Load(CameraBGFilePath().c_str());
     GameHudEditor::Load(GameHudFilePath().c_str());
     battleContext.creatorRuntime.Reload();
@@ -190,9 +189,6 @@ void StageBattle::Update(const char* liveKeys) {
     {
         StageCollision::Rect worldColliders[StageCollision::kMaxRects]{};
         int used = MiniUnityEditor::CollectSolidColliders(int(GetStageId()), worldColliders, StageCollision::kMaxRects);
-        if (used < StageCollision::kMaxRects) {
-            used += TileMapEditor::CollectColliders(int(GetStageId()), worldColliders + used, StageCollision::kMaxRects - used);
-        }
         // ボスパーツ側も同じ物理判定を共有する（外れた部位は判定も消す）。
         const int bossForm = GetStageId() == StageId::Copter ? 0 : 1;
         const int rest = StageCollision::kMaxRects - used;

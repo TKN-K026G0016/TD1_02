@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "PortalTentacle.h"
 #include "PortalMath.h"
 #include "PortalDraw.h"
@@ -153,7 +154,7 @@ void PortalTentacle::Draw(Vector2 playerPosition, int slot) const {
                 const float wobbleB = std::sin(b * 6.28318f + motionTime_ * 0.11f) * std::sin(b * 3.14159f) * 9.0f;
                 const float ax = p0.x + dx * a + nx * wobbleA, ay = p0.y + dy * a + ny * wobbleA;
                 const float bx = p0.x + dx * b + nx * wobbleB, by = p0.y + dy * b + ny * wobbleB;
-                Novice::DrawQuad(
+                GameViewport::DrawQuad(
                     static_cast<int>(ax - nx * width), static_cast<int>(ay - ny * width),
                     static_cast<int>(ax + nx * width), static_cast<int>(ay + ny * width),
                     static_cast<int>(bx - nx * width), static_cast<int>(by - ny * width),
@@ -169,7 +170,7 @@ void PortalTentacle::Draw(Vector2 playerPosition, int slot) const {
         const Vector2 n = { -dir.y, dir.x };
         const float ax = dir.x * gateWidth, ay = -dir.y * gateWidth;
         const float bx = n.x * gateHeight, by = -n.y * gateHeight;
-        Novice::DrawQuad(
+        GameViewport::DrawQuad(
             static_cast<int>(g.x - ax - bx), static_cast<int>(g.y - ay - by),
             static_cast<int>(g.x + ax - bx), static_cast<int>(g.y + ay - by),
             static_cast<int>(g.x - ax + bx), static_cast<int>(g.y - ay + by),
