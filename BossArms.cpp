@@ -321,6 +321,25 @@ void InitBossArms(void) {
 	InitBounceCutterForm4();
 }
 
+void ClearForm4Projectiles(Form4Weapon weapon) {
+	switch (weapon) {
+	case Form4Weapon::Napalm:
+		napalmBullets.clear();
+		napalmFlames.clear();
+		break;
+	case Form4Weapon::RapidCannon:
+		// 通常の連射弾は Stage4.cpp 側で管理する。
+		break;
+	case Form4Weapon::Cutter:
+		bounceCutterForm4s.clear();
+		break;
+	case Form4Weapon::ExplosionArm:
+		explosionBullets.clear();
+		explosionBulletSight.Trigger(false, {});
+		break;
+	}
+}
+
 void UpdateBossArms(void) {
 	UpdateBounceCutter();
 	UpdateExplosionBullet();

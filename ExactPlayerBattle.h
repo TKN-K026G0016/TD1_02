@@ -41,6 +41,8 @@ namespace ExactPlayerBattle {
     void RequestReleaseBossGrips();
     int BossAnchorStart();
     void Reset();
+    // 初回の描画に使う杭を配置する。入力や物理を進めない。
+    void InitializeGrips(const Vector2* anchors, int count);
     void SetStartX(float x);
     float GetStartX();
     void SetLargeArena(bool enabled);
