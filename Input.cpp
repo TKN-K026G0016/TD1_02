@@ -134,7 +134,6 @@ static void CheckConnectGamePad(void) {
 		isConnectGamePad = true;
 
 		//接続サウンド
-		/*PlaySe(SeType::MoveCursorVoice);*/
 
 	}
 	//外された状態時
@@ -213,7 +212,8 @@ static void UpdateReleaseButton(void) {
 		isPressLT = Novice::IsPressButton(0, kGamePadLTButton);
 		isPressRB = Novice::IsPressButton(0, kGamePadRBButton);
 		isPressRT = Novice::IsPressButton(0, kGamePadRTButton);
-	} else {
+	}
+	else {
 		isPressLB = prePressLB = false;
 		isPressLT = prePressLT = false;
 		isPressRB = prePressRB = false;
@@ -244,7 +244,8 @@ void UpdateInput(void) {
 	if (!isConnectGamePad) {
 		vibrationFrames = 0;
 		vibrationIsOn = false;
-	} else if (vibrationFrames > 0 || vibrationIsOn) {
+	}
+	else if (vibrationFrames > 0 || vibrationIsOn) {
 		XINPUT_VIBRATION vibration = {};
 		if (vibrationFrames > 0) {
 			float rate = static_cast<float>(vibrationFrames) / static_cast<float>(vibrationTotal);
@@ -252,7 +253,8 @@ void UpdateInput(void) {
 			vibration.wRightMotorSpeed = static_cast<WORD>(65535.0f * vibrationPower * rate * 0.7f);
 			vibrationFrames--;
 			vibrationIsOn = true;
-		} else {
+		}
+		else {
 			vibrationIsOn = false;
 		}
 		XInputSetState(0, &vibration);
@@ -274,7 +276,8 @@ bool CheckInputAction(InputAction action) {
 
 			if (keys[DIK_A] && !preKeys[DIK_A]) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 
@@ -284,7 +287,8 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadLeftButton) ||
 				(IsStickPassedDeadZone(stickInputL, StickDirection::Left) && !IsStickPassedDeadZone(preStickInputL, StickDirection::Left))) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -298,7 +302,8 @@ bool CheckInputAction(InputAction action) {
 
 			if (keys[DIK_D] && !preKeys[DIK_D]) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 
@@ -308,7 +313,8 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadRightButton) ||
 				(IsStickPassedDeadZone(stickInputL, StickDirection::Right) && !IsStickPassedDeadZone(preStickInputL, StickDirection::Right))) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -322,7 +328,8 @@ bool CheckInputAction(InputAction action) {
 
 			if (keys[DIK_W] && !preKeys[DIK_W]) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 
@@ -332,7 +339,8 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadUpButton) ||
 				(IsStickPassedDeadZone(stickInputL, StickDirection::Up) && !IsStickPassedDeadZone(preStickInputL, StickDirection::Up))) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -346,7 +354,8 @@ bool CheckInputAction(InputAction action) {
 
 			if (keys[DIK_S] && !preKeys[DIK_S]) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 
@@ -356,7 +365,8 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadDownButton) ||
 				(IsStickPassedDeadZone(stickInputL, StickDirection::Down) && !IsStickPassedDeadZone(preStickInputL, StickDirection::Down))) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -372,7 +382,8 @@ bool CheckInputAction(InputAction action) {
 				|| (keys[DIK_SPACE] && !preKeys[DIK_SPACE])
 				|| (keys[DIK_J] && !preKeys[DIK_J])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -380,7 +391,8 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsTriggerButton(0, kGamePadAButton) || Novice::IsTriggerButton(0, kGamePadStartButton)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -394,7 +406,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if (keys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -402,7 +415,8 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsTriggerButton(0, kGamePadBButton) || Novice::IsTriggerButton(0, kGamePadBButton)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -416,7 +430,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if (keys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -424,7 +439,8 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsTriggerButton(0, kGamePadStartButton) || Novice::IsTriggerButton(0, kGamePadStartButton)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -437,7 +453,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if ((keys[DIK_A])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -446,7 +463,8 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadLeftButton) ||
 				IsStickPassedDeadZone(stickInputL, StickDirection::Left)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -459,7 +477,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if ((keys[DIK_D])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -468,7 +487,8 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadRightButton) ||
 				IsStickPassedDeadZone(stickInputL, StickDirection::Right)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -481,7 +501,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if ((keys[DIK_W])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -490,7 +511,8 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadUpButton) ||
 				IsStickPassedDeadZone(stickInputL, StickDirection::Up)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -503,7 +525,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if ((keys[DIK_S])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -512,7 +535,8 @@ bool CheckInputAction(InputAction action) {
 			if (Novice::IsTriggerButton(0, kGamePadDownButton) ||
 				IsStickPassedDeadZone(stickInputL, StickDirection::Down)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -526,7 +550,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if ((keys[DIK_SPACE] && !preKeys[DIK_SPACE])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -534,7 +559,8 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsTriggerButton(0, kGamePadAButton)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -547,7 +573,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if ((keys[DIK_J])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -555,7 +582,8 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (isPressLB || isPressLT) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -568,7 +596,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if (!keys[DIK_J] && preKeys[DIK_J]) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -577,7 +606,8 @@ bool CheckInputAction(InputAction action) {
 			if ((prePressLB && isPressLB)
 				|| (prePressLT && isPressLT)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -590,7 +620,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if ((keys[DIK_K])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -598,7 +629,8 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (isPressRB || isPressRT) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -611,7 +643,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if (!keys[DIK_K] && preKeys[DIK_K]) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -620,7 +653,8 @@ bool CheckInputAction(InputAction action) {
 			if ((prePressRB && !isPressRB)
 				|| (prePressRT && isPressRT)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -634,7 +668,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if (keys[DIK_I] && !preKeys[DIK_I]) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -642,7 +677,8 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsTriggerButton(0, kGamePadXButton)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -656,7 +692,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if ((keys[DIK_SPACE])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -664,7 +701,8 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsPressButton(0, kGamePadAButton)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -678,7 +716,8 @@ bool CheckInputAction(InputAction action) {
 		if (!isConnectGamePad) {
 			if ((keys[DIK_I])) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -686,7 +725,8 @@ bool CheckInputAction(InputAction action) {
 		else {
 			if (Novice::IsPressButton(0, kGamePadXButton)) {
 				return true;
-			} else {
+			}
+			else {
 				return false;
 			}
 		}
@@ -712,8 +752,6 @@ bool GetIsConnectGamePad(void) {
 ///// </summary>
 ///// <returns>stickInputL</returns>
 //Vector2i GetStickInputL(void) {
-//	return stickInputL;
-//}
 
 /// <summary>
 /// コントローラを振動させる

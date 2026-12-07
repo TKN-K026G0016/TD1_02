@@ -254,9 +254,10 @@ namespace CloudRuntime {
 		// ヒットストップ中は戦闘を止める
 		if (GetIsHitStop()) return;
 
-		// キー入力を受け取る
+#ifndef PORTAL_RELEASE
 		memcpy(preKeys, keys, 256);
 		Novice::GetHitKeyStateAll(keys);
+#endif
 
 		// 主人公の操作・触手・ジャンプは、ラウンド1・2と同じ共通プレイヤー(ExactPlayerBattle)が受け持つ。
 		// ここでは入力を読まない。
@@ -267,6 +268,7 @@ namespace CloudRuntime {
 
 		frame++;
 
+#ifndef PORTAL_RELEASE
 		// Fキーでボスの動きを最初からやり直す
 		if (keys[DIK_F] != 0 && preKeys[DIK_F] == 0) {
 			angle = kPi;
@@ -322,6 +324,7 @@ namespace CloudRuntime {
 			cloudRegripLock = 0;
 			gatherT = 0;
 		}
+#endif
 
 		// 目玉が逃げ始めたら、プレイヤーの真上(画面の上のほう)に杭が出て、プレイヤーは自動で触手を撃って杭に引っ張られ、そのまま画面の上へ飛んでいく(その間は操作できない)
 		// 触手の動きそのものは共通プレイヤーが行う。ここでは杭を出して「左触手を押す/離す」だけを指示する。
@@ -672,7 +675,7 @@ namespace CloudRuntime {
 			if (timer == 0) {
 				stretchT = 0; // 太陽を出す
 				stretchDir = 1.0f;
-					sunBroken = false;
+				sunBroken = false;
 			}
 			if (sunBroken == true) {
 				// 掴まれて壊された・引きはがされた:縮んで消える(攻撃はキャンセル)

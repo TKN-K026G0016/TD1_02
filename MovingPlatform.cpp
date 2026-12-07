@@ -71,14 +71,10 @@ void MovingPlatform::Draw() const {
 		);
 
 	// 足場を四角形で描画する
-	GameViewport::DrawBox(
+	GameViewport::FillRect(
 		drawX,
 		drawY,
 		width,
-		height,
-		0.0f,
-		0x69C8EFFF,
-		kFillModeSolid
-	);
+		height, 0x69C8EFFF);
 }
 

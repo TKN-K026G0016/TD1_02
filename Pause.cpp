@@ -1,4 +1,5 @@
 #include "GameViewport.h"
+#include "GameHudEditor.h"
 #include "pause.h"
 #include "input.h"
 #include "scene_manager.h"
@@ -250,16 +251,14 @@ void DrawPause(void) {
 
 	// 画像が足りない時の代わりの表示(文字だけのメニュー)
 	if (!imagesOk) {
-		GameViewport::DrawBox(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, 0x000000AA, kFillModeSolid);
-		GameViewport::DrawBox(480, 220, 320, 220, 0.0f, 0x202030DD, kFillModeSolid);
-		GameViewport::ScreenPrintf(600, 240, "PAUSE");
+		GameViewport::FillRect(0, 0, kWindowSize.x, kWindowSize.y, 0x000000AA);
+		GameViewport::FillRect(480, 220, 320, 220, 0x202030DD);
+		GameHudEditor::DrawScaledText(600, 240, "PAUSE", 1.5f);
 		const char* fallbackText[3] = { "RESUME", "RESTART", "TITLE" };
 		for (int i = 0; i < 3; i++) {
-			const char* marker = " ";
-			if (selected == i) {
-				marker = ">";
-			}
-			GameViewport::ScreenPrintf(570, 300 + i * 40, "%s %s", marker, fallbackText[i]);
+			const int rowY = 300 + i * 40;
+			if (selected == i) GameViewport::FillRect(548, rowY, 8, 20, 0xFFCB65FF);
+			GameHudEditor::DrawScaledText(570, rowY, fallbackText[i], 1.5f);
 		}
 		return;
 	}
@@ -270,7 +269,7 @@ void DrawPause(void) {
 		t = eClose;
 	}
 	col = 0x00000000 | static_cast<unsigned int>(t * 150.0f);
-	GameViewport::DrawBox(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, col, kFillModeSolid);
+	GameViewport::FillRect(0, 0, kWindowSize.x, kWindowSize.y, col);
 
 	// 右のパネル: ピンク → 白 → 黒
 	t = (openT - 0.00f) / 0.18f;

@@ -27,9 +27,15 @@ namespace RenderCameraDraw {
         if (!RenderCamera::Visible()) return;
         auto p = Point(x, y);GameViewport::DrawBox(p.x, p.y, Size(w), Size(h), a, c, f);
     }
-    inline void Line(int x, int y, int x2, int y2, unsigned int c) {
+    inline void FillRect(int x, int y, int w, int h, unsigned int color) {
         if (!RenderCamera::Visible()) return;
-        auto p = Point(x, y), q = Point(x2, y2);GameViewport::DrawLine(p.x, p.y, q.x, q.y, c);
+        const auto point = Point(x, y);
+        GameViewport::FillRect(point.x, point.y, Size(w), Size(h), color);
+    }
+    inline void DrawStrip(int x, int y, int x2, int y2, unsigned int color) {
+        if (!RenderCamera::Visible()) return;
+        const auto start = Point(x, y), end = Point(x2, y2);
+        GameViewport::DrawStrip(start.x, start.y, end.x, end.y, color);
     }
     template<class F> inline void Triangle(int x, int y, int x2, int y2, int x3, int y3, unsigned int c, F f) {
         if (!RenderCamera::Visible()) return;

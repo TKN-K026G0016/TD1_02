@@ -220,10 +220,7 @@ bool Boss::IsArmorAttached(int plate) const {
 		return false;
 	}
 
-	//if (plate == 0) {
 	//    // 本体は剥がせないが、プロペラ3本がなくなったら移動用グリップとして使える。
-	//    return armorPlates_ == 0;
-	//}
 	return armorAttached_[plate];
 }
 
@@ -251,8 +248,6 @@ Vector2 Boss::GetArmorGripPoint(int plate) const {
 	return { position_.x + battleSettings_.partGrips[plate].x,
 		position_.y + battleSettings_.partGrips[plate].y };
 
-	//if (plate < 0 || plate >= BossStage1::kArmorPlates) return position_;
-	//if (plate > 0) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[plate - 1]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
 	//return { position_.x + battleSettings_.partGrips[plate].x,
 	//	position_.y + battleSettings_.partGrips[plate].y };
 }
@@ -275,8 +270,6 @@ Vector2 Boss::GetAccessoryGripPoint(int index) const {
 	return { position_.x + battleSettings_.accessoryGrips[index].x,
 		position_.y + battleSettings_.accessoryGrips[index].y };
 
-	//if (index < 0 || index >= kAccessoryGripCount) return position_;
-	//if (index < kAccessoryGripCount - 1) { const auto& s = PeelEditor::runtime[coasterStage_ ? 1 : 0].screws[index + 3]; if (s.customPosition) return { position_.x + s.x,position_.y + s.y }; }
 	//return { position_.x + battleSettings_.accessoryGrips[index].x,
 	//	position_.y + battleSettings_.accessoryGrips[index].y };
 }
@@ -287,12 +280,8 @@ bool Boss::AllAccessoriesRemoved() const {
 }
 
 bool Boss::IsAccessoryGripEnabled(int index) const {
-	//if (index < 0 || index >= kAccessoryGripCount || IsDefeated()) return false;
 	//// 最終段階：全ての外装が外れたら目だけをグリップ可能にする。
-	//if (index == kAccessoryGripCount - 1)
-	//    return armorPlates_ == 0 && AllAccessoriesRemoved();
 	//// 最初の段階：ジェット4個とパイプは最初から剥がせる。
-	//return accessoryAttached_[index];
 
 	if (index < 0 || index >= kAccessoryGripCount || IsDefeated()) {
 		return false;
@@ -416,18 +405,8 @@ void Boss::BeginArmorRebuild() {
 // 接近判定をなくしているのは、カメラ演出中の攻撃が届かない事故を防ぐため。
 // スタン中のスティック弾き直し等を1回の連打として数え、コアHPを減らす。
 bool Boss::RegisterMashHit() {
-	//if (state_ != BossState::ArmorStun || IsDefeated()) return false;
 	//++mashCount_;
-	//const int bonus = (mashCount_ / BossStage1::kMashBonusEvery);
-	//hp_ -= battleSettings_.mashDamage + bonus;
 	//hitstop_ = 0; // 連打の受付を止めない。ボスの外見・画面揺れだけでヒット感を表す。
-	//ShakeCamera(2.0f + static_cast<float>(mashCount_ > 12 ? 12 : mashCount_) * 0.16f,
-	//    BossStage1::kMashHitShakeFrames);
-	//if (hp_ <= 0) { hp_ = 0; ChangeState(BossState::Defeated); }
-	//else if (!coasterStage_ && IsEnraged() && !armorRebuilt_) {
-	//    rebuildOnWake_ = true;
-	//    ChangeState(BossState::WakeBlast);
-	//}
 	return true;
 }
 // プレス攻撃の内部段階（接近・溜め・落下など）を切り替える。
@@ -450,11 +429,9 @@ void Boss::ChangePressPhase(PressPhase next) {
 	}
 }
 
-//bool Boss::IsWeakPointOpen() const {
 //    return IsCoreExposed() &&
 //        (state_ == BossState::ArmorStun || state_ == BossState::Dizzy ||
 //            (state_ == BossState::Press && pressPhase_ == PressPhase::Stun));
-//}
 
 
 // 突進中にワイヤーが使われたか記録し、空振り後の失速判断に使う。
@@ -510,15 +487,9 @@ bool Boss::TakeDamage(int amount, bool isGrappleHit, bool isSpinHit, bool fromWi
 		applyCounter();
 		return true;
 	}
-	//if (IsWeakPointOpen()) amount = static_cast<int>(amount * BossStage1::kCoreBonusDamage);
 	hp_ -= amount;
 	visual_.OnMuzzleFlash(position_);
 	if (hp_ <= 0) { hp_ = 0; ChangeState(BossState::Defeated); }
-	//else if (!coasterStage_ && IsEnraged() && !armorRebuilt_) {
-	//    rebuildOnWake_ = true;
-	//    ChangeState(BossState::WakeBlast);
-	//    return true;
-	//}
 	else if (amount >= 14) { hitstop_ = 2; ShakeCamera(2.0f, 4); }
 	applyCounter();
 	return true;
@@ -1208,8 +1179,6 @@ void Boss::ChangeState(BossState next) {
 					armTargetOffset_.x = -armTargetOffset_.x;
 				}
 			}
-			//toyAimY_ = Clamp(targetPos.y,
-			//    BossStage1::kFloorY + 75.0f, PortalConfig::kWorldCeiling - 60.0f);
 
 			// 最初はアームと同じ位置に玩具を置く
 			toyPosition_ = armPosition_;
@@ -1250,7 +1219,6 @@ void Boss::ChangeState(BossState next) {
 	case BossState::ArmorImpact:
 		// 【激突】機体が一瞬潰れる。追加パーティクルなしで画面揺れを強める。
 		visual_.OnImpact(position_);
-		//ShakeCamera(11.0f, 14);
 
 		PlaySe(SeType::BossDown);
 		ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);

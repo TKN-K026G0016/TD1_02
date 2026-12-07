@@ -266,8 +266,8 @@ namespace Cutscene {
 
         const float cx = (l + r) * 0.5f, cy = (t + bt) * 0.5f;
         const float hw = bw * 0.5f * open, hh = bh * 0.5f * open;
-        GameViewport::DrawBox((int)(cx - hw - 3), (int)(cy - hh - 3), (int)(hw * 2 + 6), (int)(hh * 2 + 6), 0.0f, Col(st.border, 0xFF), kFillModeSolid);
-        GameViewport::DrawBox((int)(cx - hw), (int)(cy - hh), (int)(hw * 2), (int)(hh * 2), 0.0f, Col(st.fill, 0xF0), kFillModeSolid);
+        GameViewport::FillRect((int)(cx - hw - 3), (int)(cy - hh - 3), (int)(hw * 2 + 6), (int)(hh * 2 + 6), Col(st.border, 0xFF));
+        GameViewport::FillRect((int)(cx - hw), (int)(cy - hh), (int)(hw * 2), (int)(hh * 2), Col(st.fill, 0xF0));
 
         if (b.st != BState::Showing) return;
         const int rw = (int)b.reveal;
@@ -333,8 +333,8 @@ namespace Cutscene {
             DrawTex(texCurtainR, { 1280.0f - off + 320.0f, 360.0f }, 640, 720, 0, 0, 0, 640, 720, 0xFFFFFFFF, false, 0);
         }
         else {   // 素材がない場合
-            GameViewport::DrawBox((int)(off - 640.0f), 0, 640, 720, 0.0f, 0x9A1A2EFF, kFillModeSolid);
-            GameViewport::DrawBox((int)(1280.0f - off), 0, 640, 720, 0.0f, 0x9A1A2EFF, kFillModeSolid);
+            GameViewport::FillRect((int)(off - 640.0f), 0, 640, 720, 0x9A1A2EFF);
+            GameViewport::FillRect((int)(1280.0f - off), 0, 640, 720, 0x9A1A2EFF);
         }
     }
 
@@ -366,8 +366,8 @@ namespace Cutscene {
                 const float p = Clamp01(amount * 1.7f - i * 0.045f);
                 const int h = (int)(720.0f * p);
                 if (h <= 0) continue;
-                if (i % 2 == 0) GameViewport::DrawBox(i * 80, 0, 81, h, 0.0f, 0x000000FF, kFillModeSolid);
-                else GameViewport::DrawBox(i * 80, 720 - h, 81, h, 0.0f, 0x000000FF, kFillModeSolid);
+                if (i % 2 == 0) GameViewport::FillRect(i * 80, 0, 81, h, 0x000000FF);
+                else GameViewport::FillRect(i * 80, 720 - h, 81, h, 0x000000FF);
             }
             return;
         }
@@ -410,18 +410,18 @@ namespace Cutscene {
     void DrawFade(unsigned int rgb, float alpha) {
         alpha = Clamp01(alpha);
         if (alpha <= 0.002f) return;
-        GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, Col(rgb, (unsigned int)(255.0f * alpha)), kFillModeSolid);
+        GameViewport::FillRect(0, 0, 1280, 720, Col(rgb, (unsigned int)(255.0f * alpha)));
     }
 
     void DrawTentacle(Vector2 a, Vector2 bb, unsigned int tint, float time, float widthRate, bool coil) {
         const float dx = bb.x - a.x, dy = bb.y - a.y;
         const float len = std::sqrt(dx * dx + dy * dy);
-        if (len < 2.0f) return;
+        if (!std::isfinite(len) || len < 2.0f) return;
         const float ux = dx / len, uy = dy / len;
         const float nx = -uy, ny = ux;
         if (texTentacle < 0) {
             for (int k = -2; k <= 2; ++k)
-                GameViewport::DrawLine((int)(a.x + nx * k), (int)(a.y + ny * k), (int)(bb.x + nx * k), (int)(bb.y + ny * k), tint);
+                GameViewport::DrawStrip((int)(a.x + nx * k), (int)(a.y + ny * k), (int)(bb.x + nx * k), (int)(bb.y + ny * k), tint);
             return;
         }
 
@@ -444,9 +444,9 @@ namespace Cutscene {
         }
         const float lineDx = endX - a.x, lineDy = endY - a.y;
         const float lineLen = std::sqrt(lineDx * lineDx + lineDy * lineDy);
+        if (!std::isfinite(lineLen) || lineLen <= 0.0f) return;
         const float lnx = -lineDy / lineLen, lny = lineDx / lineLen;
-        int lineCount = (int)(lineLen / 8.0f) + 1;
-        if (lineCount > 240) lineCount = 240;
+        const int lineCount = static_cast<int>((std::min)(lineLen / 8.0f, 239.0f)) + 1;
         for (int i = 0; i <= lineCount; ++i) {
             const float s = i / (float)lineCount;
             const float wave = std::sin(s * 6.28318f + time * 0.11f) * std::sin(s * 3.14159f) * 9.0f;
@@ -468,6 +468,8 @@ namespace Cutscene {
             }
         }
 
+        // 点が足りない場合は、末尾を参照する前に描画を中止する。
+        if (count < 2 || count > static_cast<int>(sizeof(cum) / sizeof(cum[0]))) return;
         cum[0] = 0.0f;
         for (int i = 1; i < count; ++i) {
             const float sx = px[i] - px[i - 1], sy = py[i] - py[i - 1];

@@ -35,7 +35,6 @@ void InitTexture(void) {
 
 		//サンプル
 		//テクスチャデータ, 参照サイズ, animChangeTimer(time, count), animLimit, animNum, color
-		//{Novice::LoadTexture("./resources/player/player_body.png"), { 128, 128 }, {0, 0}, 0, 0, WHITE },
 
 		//===============
 		//Title

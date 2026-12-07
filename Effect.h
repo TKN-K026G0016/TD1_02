@@ -27,7 +27,6 @@ public:
 	void Move();
 	void Easing();
 
-	//void Create(Vector2 pos, float moveSpeed, float moveTheta, float easingSpeed, TypeDrawEffect typeDraw);
 	bool GetIsShoot() const;
 
 private:

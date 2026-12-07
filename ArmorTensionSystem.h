@@ -324,7 +324,6 @@ private:
 
 							//Effect
 
-							//for (int i = 0; i < 2; i++) {
 							CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
 							//}
 

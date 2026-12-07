@@ -15,6 +15,9 @@ namespace Stage4 {
     int& PlayerMaxHpSetting();
     float CutterSpeed();
     int NapalmFlameDamage();
+    int NapalmBulletDamage();
+    int ExplosionBulletDamage();
+    int CutterDamage();
 #ifdef USE_IMGUI
     void DrawMovementPanel();
     void DrawAttackPanel();

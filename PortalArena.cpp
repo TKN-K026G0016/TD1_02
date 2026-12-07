@@ -33,6 +33,7 @@ void PortalArena::Initialize() {
     player_.Initialize({ 420.0f,128.0f });
     ExactPlayerBattle::Reset();
     coasterStage_ = false;
+    bossOutsideScreen_ = false;
     form4_ = false;
     armorTension_.SetForm(0);
     for (bool& removed : removedForm4_) removed = false;
@@ -108,7 +109,7 @@ bool PortalArena::Update() {
     const PortalCommands commands = input_.Read();
     connected_ = commands.connected;
     mashPulse_ = commands.mashTap;
-    if (commands.reset) { Initialize();return true; }
+    if (commands.reset) return true;
     // 【ターゲット一覧】設定された移動用杭＋ボス外装の四隅ネジ4点。
     // 取り外した外装は巨大な距離へ追い出して選択できなくする。
     // 【注目】【目標配列】前半＝移動杭、後半＝ボスのネジ。固定杭の個数を境界としてPlayerに渡す。

@@ -26,19 +26,19 @@ float GetCameraZoom(void);                // Camera.cpp(Camera.hにあれば重�
 
 namespace {
 
-// ---- イベント用SE(差し替えやすいようここにまとめる)
-constexpr SeType kSeGate     = SeType::PassForm2;             // ゲート(ワープ)が開く
-constexpr SeType kSeJump     = SeType::Jump;                  // 主人公のジャンプ
-constexpr SeType kSeThud     = SeType::BreakPartsByPeelOff2;  // 着地・ドン
-constexpr SeType kSeTentacle = SeType::ShootTenacle;          // 触手を振りかぶる
-constexpr SeType kSeSlam     = SeType::BreakPartsByPeelOff1;  // 触手で叩きつけて背景がはがれる
-constexpr SeType kSeSmoke    = SeType::Thunder;               // 不穏な煙
-constexpr SeType kSeFusion   = SeType::FusionBossToObj;       // 黒丸の顕現・吸収
-constexpr SeType kSeSurprise = SeType::SearchAlarm;           // 「!」
-constexpr SeType kSeBoom     = SeType::Explosion;             // 爆発・大きな衝撃
-constexpr SeType kSeWarning  = SeType::WarningEventJingle;    // 古代兵器の出現
-constexpr SeType kSeWhoosh   = SeType::FlyCutter;             // 黒丸・飛行機などが飛んでいく
-constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震え
+    // ---- イベント用SE(差し替えやすいようここにまとめる)
+    constexpr SeType kSeGate = SeType::PassForm2;             // ゲート(ワープ)が開く
+    constexpr SeType kSeJump = SeType::Jump;                  // 主人公のジャンプ
+    constexpr SeType kSeThud = SeType::BreakPartsByPeelOff2;  // 着地・ドン
+    constexpr SeType kSeTentacle = SeType::ShootTenacle;          // 触手を振りかぶる
+    constexpr SeType kSeSlam = SeType::BreakPartsByPeelOff1;  // 触手で叩きつけて背景がはがれる
+    constexpr SeType kSeSmoke = SeType::Thunder;               // 不穏な煙
+    constexpr SeType kSeFusion = SeType::FusionBossToObj;       // 黒丸の顕現・吸収
+    constexpr SeType kSeSurprise = SeType::SearchAlarm;           // 「!」
+    constexpr SeType kSeBoom = SeType::Explosion;             // 爆発・大きな衝撃
+    constexpr SeType kSeWarning = SeType::WarningEventJingle;    // 古代兵器の出現
+    constexpr SeType kSeWhoosh = SeType::FlyCutter;             // 黒丸・飛行機などが飛んでいく
+    constexpr SeType kSeRumble = SeType::WingScrew;             // 地鳴り・震え
 
     // ---------------------------------------------------------------- 定数
     const char kDir[] = "./resources/texture/cutscene/";
@@ -574,7 +574,7 @@ constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震
         // 背景(宇宙)
         if (!peel) {
             if (tex.space >= 0) GameViewport::DrawQuad(0, 0, 1280, 0, 0, 720, 1280, 720, 0, 0, 1280, 720, tex.space, 0xFFFFFFFF);
-            else GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0x0A0A24FF, kFillModeSolid);
+            else GameViewport::FillRect(0, 0, 1280, 720, 0x0A0A24FF);
         }
         else {
             for (int b = 0; b < kBands; ++b) {
@@ -659,8 +659,8 @@ constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震
     void DrawRoom() {
         if (tex.room >= 0) DrawTex(tex.room, { kRoomL + kRoomW * 0.5f, kRoomT + kRoomH * 0.5f }, kRoomW, kRoomH, 0, 0, 0, 961, 285, 0xFFFFFFFF, false, 0);
         else {
-            GameViewport::DrawBox((int)kRoomL, (int)kRoomT, (int)kRoomW, 203, 0.0f, 0xEFC29BFF, kFillModeSolid);
-            GameViewport::DrawBox((int)kRoomL, 399, (int)kRoomW, 82, 0.0f, 0xBFFFC6FF, kFillModeSolid);
+            GameViewport::FillRect((int)kRoomL, (int)kRoomT, (int)kRoomW, 203, 0xEFC29BFF);
+            GameViewport::FillRect((int)kRoomL, 399, (int)kRoomW, 82, 0xBFFFC6FF);
         }
         DrawTex(tex.kotatsu, kKotatsu, 140, 60, 0, 0, 0, 140, 60, 0xFFFFFFFF, false, 0xA83030FF);
         DrawSmoke();   // 煙は箱より奥
@@ -690,9 +690,9 @@ constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震
         const Texture t = GetTexture(TextureType::BackgroundForm1);
         if (t.tHandle >= 0)
             GameViewport::DrawQuad(0, 0, 1280, 0, 0, 720, 1280, 720, 0, 0, t.refSize.x > 0 ? t.refSize.x : 1280, t.refSize.y > 0 ? t.refSize.y : 720, t.tHandle, 0xFFFFFFFF);
-        else GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0xAECBD7FF, kFillModeSolid);
-        GameViewport::DrawBox(0, 656, 1280, 64, 0.0f, 0x31364EFF, kFillModeSolid);   // 戦闘画面と同じ床
-        GameViewport::DrawBox(0, 654, 1280, 5, 0.0f, 0xA2A8C4FF, kFillModeSolid);
+        else GameViewport::FillRect(0, 0, 1280, 720, 0xAECBD7FF);
+        GameViewport::FillRect(0, 656, 1280, 64, 0x31364EFF);   // 戦闘画面と同じ床
+        GameViewport::FillRect(0, 654, 1280, 5, 0xA2A8C4FF);
         DrawGate(w.gateA, w.gateAOpen, w.gateAColor, w.gateARot);
         DrawPlayerSprite();
     }
@@ -1231,7 +1231,7 @@ void InitStory(void) {
 void UpdateStory(void) { StepOnce(); }
 
 void DrawStory(void) {
-    GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0x000000FF, kFillModeSolid);
+    GameViewport::FillRect(0, 0, 1280, 720, 0x000000FF);
     switch (w.bg) {
     case Bg::Room: DrawRoom(); break;
     case Bg::Falling: DrawFalling(); break;
@@ -1301,6 +1301,20 @@ namespace Story {
         seqPost.LoadTextures();
         seqPost.Start();
         cur = &seqPost;
+    }
+
+    void CancelBattleOverlay() {
+        cur = nullptr;
+        w = World{};
+        overlay = holdPlayer = actorsNeedProjection = false;
+        lingerWhite = lingerBlinds = lingerBlack = false;
+        pendingPre = pendingPre2 = pendingPre3 = false;
+        afterFade = nullptr;
+        afterBlinds = nullptr;
+        skipOut = false;
+        skipFade = 0.0f;
+        BubbleReset();
+        ResetInput();
     }
 
     bool UpdateOverlay() {

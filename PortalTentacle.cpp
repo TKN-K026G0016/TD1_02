@@ -212,10 +212,9 @@ void PortalTentacle::Draw(Vector2 playerPosition, int slot) const {
             const float gripFactor = hasAnchor_ ? 0.44f : 1.0f;
             const float bend = (travelWave * 21.0f + slowWave * 10.0f) * envelope * gripFactor * active;
             Vector2 now = Add(Lerp(origin_, tip, t), Mul(normal, bend));
-            // Outlines and inner reflection, all just lines (no sprites or polygons).
             // 黒い輪郭線は省略（触手が複数本あると描画数上限に近づくため）
-            PortalDraw::Line(last, now, 0x66208DFF);
-            PortalDraw::Line(Add(last, Mul(normal, 1.7f)), Add(now, Mul(normal, 1.7f)), 0xC96DFFFF);
+            PortalDraw::DrawStrip(last, now, 0x66208DFF);
+            PortalDraw::DrawStrip(Add(last, Mul(normal, 1.7f)), Add(now, Mul(normal, 1.7f)), 0xC96DFFFF);
             last = now;
         }
         // Animated curled tip; short, low-cost segments give the whip a living silhouette.
@@ -226,7 +225,7 @@ void PortalTentacle::Draw(Vector2 playerPosition, int slot) const {
             for (int i = 0; i < 2; ++i) {
                 curlDir = Rotate(curlDir, 0.27f * (branch % 2 ? 1.0f : -1.0f));
                 Vector2 next = Add(curl, Mul(curlDir, (8.0f - i * 2.0f) * active));
-                PortalDraw::Line(curl, next, 0xC96DFFFF);
+                PortalDraw::DrawStrip(curl, next, 0xC96DFFFF);
                 curl = next;
             }
         }
@@ -248,7 +247,7 @@ void PortalTentacle::Draw(Vector2 playerPosition, int slot) const {
             const float width = (41.0f + ring * 5.0f) * open * breathing;
             const float depth = (13.0f + ring * 2.0f) * open;
             Vector2 now = Add(origin_, Add(Mul(portalNormal, std::cos(angle) * width), Mul(direction_, std::sin(angle) * depth)));
-            if (i > 0) PortalDraw::Line(last, now, ring == 0 ? 0xAB38EAFF : 0xEDD0FFFF);
+            if (i > 0) PortalDraw::DrawStrip(last, now, ring == 0 ? 0xAB38EAFF : 0xEDD0FFFF);
             last = now;
         }
     }
@@ -256,7 +255,7 @@ void PortalTentacle::Draw(Vector2 playerPosition, int slot) const {
         const float angle = i * kTau / 4.0f + phase * 0.65f;
         const Vector2 start = Add(origin_, Add(Mul(portalNormal, std::cos(angle) * 25.0f * open), Mul(direction_, std::sin(angle) * 7.0f * open)));
         const Vector2 finish = Add(origin_, Add(Mul(portalNormal, std::cos(angle) * 35.0f * open), Mul(direction_, std::sin(angle) * 10.0f * open)));
-        PortalDraw::Line(start, finish, 0xE5AAFFFF);
+        PortalDraw::DrawStrip(start, finish, 0xE5AAFFFF);
     }
 
     // A short flowing bridge from the player's back to the floating gate.
@@ -269,7 +268,7 @@ void PortalTentacle::Draw(Vector2 playerPosition, int slot) const {
             const float t = i / 3.0f;
             Vector2 now = Add(Lerp(playerPosition, origin_, t),
                 Mul(bridgeNormal, std::sin(t * kPi) * std::sin(phase * 2.2f - t * 2.0f) * Clamp(distance * 0.07f, 0.0f, 7.0f)));
-            PortalDraw::Line(last, now, 0xA957DEFF);
+            PortalDraw::DrawStrip(last, now, 0xA957DEFF);
             last = now;
         }
     }

@@ -47,9 +47,11 @@ namespace {
             DrawTextureAsObj(*fallback, { 640, 360 }, { 1280, 720 }, 0.0f, false);
             return true;
         }
-        const AssetEditor::Slot slots[3] = { background,AssetEditor::Custom1,AssetEditor::Custom2 };
+        // 追加PNG 1・2はステージ2の中景・近景として描画する。
+        const AssetEditor::Slot slots[] = { background, AssetEditor::Custom1, AssetEditor::Custom2 };
+        const int layerCount = BackgroundLayerCount(background == AssetEditor::Background2);
         bool drew = false;
-        for (int i = 0;i < 3;++i) {
+        for (int i = 0; i < layerCount; ++i) {
             const auto& a = AssetEditor::assets[slots[i]];
             const bool registered = a.handle >= 0 && a.width > 0 && a.height > 0;
             const bool useFallback = !registered && i == 0 && fallback && CanDrawTexture(*fallback);
@@ -78,7 +80,7 @@ namespace {
         //背景
         RenderCamera::Scope camera(RenderCamera::Background);
         if (!DrawParallax(AssetEditor::Background2))
-            PortalDraw::Box({ 640, 360 }, 1500, 800, 0x19364CFF);
+            PortalDraw::FillRect({ 640, 360 }, 1500, 800, 0x19364CFF);
         const int farShift = (frame % 240) * 3;
         for (int i = -1; i < 10; ++i) {
             const float x = static_cast<float>(i * 240 - farShift);
@@ -97,7 +99,7 @@ namespace {
             PortalDraw::Line({ x, 15 }, { x - 38.0f, -7 }, 0x43667DFF);
         }
 
-        PortalDraw::Box({ 640, 44 }, 1270, 34, 0x2B3555FF);
+        PortalDraw::FillRect({ 640, 44 }, 1270, 34, 0x2B3555FF);
         PortalDraw::Box({ 640, 62 }, 1270, 5, 0xFFBB62FF);
 
         //コースターの描画
@@ -113,16 +115,6 @@ namespace {
             Vector2 pos = { dataCoaster.startPos.x + dataCoaster.intervalX * i, dataCoaster.startPos.y };
             DrawTextureAsObj(dataCoaster.texture, pos, dataCoaster.size, 0.0f, false);
         }
-
-        //コースターの描画
-        //for (int i = 0; i < 8; ++i) {
-        //    const float x = 80.0f + 160.0f * i;
-        //    PortalDraw::Box({ x, 44 }, 110, 16, 0x52658AFF);
-        //    PortalDraw::Circle({ x, 21 }, 12.0f, 0x141C30FF);
-        //}
-
-        //上空のガイドライン
-        //PortalDraw::Line({ 55, 515 }, { 1225, 515 }, 0x648DA4FF);
     }
 }
 
@@ -140,31 +132,15 @@ void PortalArena::DrawWorld() const {
         DrawCoaster(frame_);
         camera.Set(RenderCamera::Floor);
         AssetEditor::DrawImageRect(AssetEditor::Floor2, 0, 656, 1280, 64);
-        if (stage2_.IsSplit()) {
-            //PortalDraw::Box({ 640.0f,44.0f }, 180.0f, 52.0f, 0x19364CFF);
-            //PortalDraw::Box({ 535.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
-            //PortalDraw::Box({ 745.0f,44.0f }, 14.0f, 60.0f, 0xEB687AFF);
-
-            //DrawTextureAsObj(bg1Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
-            //DrawTextureAsObj(bg2Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
-            //DrawTextureAsObj(bg3Form2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
-        }
     }
     else {
         if (!DrawParallax(AssetEditor::Background1, &bgForm1Texture))
-            PortalDraw::Box({ 640.0f,360.0f }, 1500.0f, 800.0f, 0xAECBD7FF);
+            PortalDraw::FillRect({ 640.0f,360.0f }, 1500.0f, 800.0f, 0xAECBD7FF);
         camera.Set(RenderCamera::Floor);
         if (!AssetEditor::DrawImageRect(AssetEditor::Floor1, 0, 656, 1280, 64))
-            PortalDraw::Box({ 640.0f,26.0f }, 1270.0f, 76.0f, 0x31364EFF);
+            PortalDraw::FillRect({ 640.0f,26.0f }, 1270.0f, 76.0f, 0x31364EFF);
 
         PortalDraw::Box({ 640.0f,64.0f }, 1270.0f, 5.0f, 0xA2A8C4FF);
-
-
-        //DrawTextureAsObj(bg1Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
-        //DrawTextureAsObj(bg2Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
-        //DrawTextureAsObj(bg3Stage2Texture, { 640, 360 }, { 1280, 720 }, 0.0f, false);
-
-
     }
 
     DrawPlayUiAsBackground();
@@ -227,7 +203,7 @@ void PortalArena::DrawCustomScrews() const {
         auto p = GetScrewWorldPosition(id);
         PortalDraw::Circle(p, 22, 0xE5B65CFF);
         PortalDraw::Circle(p, 15, 0x384053FF);
-        PortalDraw::Line({ p.x - 10,p.y }, { p.x + 10,p.y }, 0xFFFFFFFF);
+        PortalDraw::DrawStrip({ p.x - 10,p.y }, { p.x + 10,p.y }, 0xFFFFFFFF);
         const float loosen = GetPartLoosen(id);
         if (RenderCamera::Visible()) {
             const Vector2i label = PortalDraw::ToScreen({ p.x,p.y + 31 });

@@ -263,7 +263,9 @@ namespace GameHudEditor {
         return base * ((attached || RenderCamera::IsOverride()) ? GetCameraZoom() : 1.0f);
     }
     inline void DrawScaledText(int x, int y, const char* value, float scale) {
+#ifndef PORTAL_RELEASE
         if (std::fabs(scale - 1.0f) < 0.015f) { GameViewport::ScreenPrintf(x, y, "%s", value); return; }
+#endif
         // 描画負荷を抑えるためサイズは1～6pxの整数単位に丸める。
         const int pixel = Clamp(int(scale * 2.0f + 0.5f), 1, 12);
         const int pitch = 6 * pixel;
@@ -275,7 +277,7 @@ namespace GameHudEditor {
                 const uint8_t bits = GlyphRow(char(c), r);
                 for (int j = 0; j < 5; ++j)
                     if (bits & (1 << (4 - j)))
-                        GameViewport::DrawBox(ox + j * pixel, y + r * pixel, pixel, pixel, 0, 0xFFFFFFFF, kFillModeSolid);
+                        GameViewport::FillRect(ox + j * pixel, y + r * pixel, pixel, pixel, 0xFFFFFFFF);
             }
             ox += pitch;
         }
@@ -285,8 +287,8 @@ namespace GameHudEditor {
         const int drawnWidth = (std::max)(2, int(width * scale));
         const int drawnHeight = (std::max)(2, int(15.0f * scale));
         const int filled = Clamp(current, 0, safeMax) * (drawnWidth - 2) / safeMax;
-        GameViewport::DrawBox(x, y, drawnWidth, drawnHeight, 0, 0x222735FF, kFillModeSolid);
-        GameViewport::DrawBox(x + 1, y + 1, filled, (std::max)(1, drawnHeight - 2), 0, color, kFillModeSolid);
+        GameViewport::FillRect(x, y, drawnWidth, drawnHeight, 0x222735FF);
+        GameViewport::FillRect(x + 1, y + 1, filled, (std::max)(1, drawnHeight - 2), color);
     }
     inline void Draw(int playerHp, int maxPlayerHp, int bossHp, int maxBossHp,
         int armor, int maxArmor, bool enraged) {
@@ -303,23 +305,33 @@ namespace GameHudEditor {
         char caption[160]{};
         if (s.showPlayerHp && UsesHp()) {
             DrawBar(px, py, s.barWidth, playerHp, maxPlayerHp, 0x46DBADFF, ps);
+#ifndef PORTAL_RELEASE
             std::snprintf(caption, sizeof(caption), "PLAYER HP %d/%d", playerHp, maxPlayerHp);
             DrawScaledText(px, py + int(22 * ps), caption, ps);
+#endif
         }
         if (s.showBossHp) {
             DrawBar(bx, by, s.barWidth, bossHp, maxBossHp, enraged ? 0xFF9A54FF : 0xD65B67FF, bs);
+#ifndef PORTAL_RELEASE
             std::snprintf(caption, sizeof(caption), "BOSS HP %d/%d", bossHp, maxBossHp);
             DrawScaledText(bx, by + int(22 * bs), caption, bs);
+#endif
         }
+#ifndef PORTAL_RELEASE
         if (s.showArmor) {
             std::snprintf(caption, sizeof(caption), "ARMOR %d/%d", armor, maxArmor);
             DrawScaledText(bx, by + int((s.showBossHp ? 42 : 0) * bs), caption, bs);
         }
+#else
+        (void)armor;
+        (void)maxArmor;
+#endif
         if (s.showTimer && (UsesTime() || preview)) {
             const int secs = SecondsLeft();
             std::snprintf(caption, sizeof(caption), "TIME %02d:%02d", secs / 60, secs % 60);
             DrawScaledText(tx, ty, caption, ts);
         }
+#ifndef PORTAL_RELEASE
         for (const TextItem& label : s.labels) {
             if (label.enabled && label.text[0]) {
                 int x = 0, y = 0;
@@ -327,6 +339,7 @@ namespace GameHudEditor {
                 DrawScaledText(x, y, label.text, EffectiveScale(label.baseScale, label.worldAttached));
             }
         }
+#endif
     }
 #ifdef USE_IMGUI
     inline void DrawPanel() {

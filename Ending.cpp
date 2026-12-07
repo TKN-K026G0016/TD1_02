@@ -106,7 +106,7 @@ void UpdateEnding(void) {
 }
 
 void DrawEnding(void) {
-    GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0x000000FF, kFillModeSolid);
+    GameViewport::FillRect(0, 0, 1280, 720, 0x000000FF);
 
     // ===== 見上げる量: 主人公が走り抜けて背景が止まったあと、画面全体が下へずれて上の空が見えてくる =====
     float skRaw = static_cast<float>(t - kSkyStart) / static_cast<float>(kSkyLen);
@@ -123,7 +123,7 @@ void DrawEnding(void) {
                 const float g = static_cast<float>(y) / 720.0f;
                 const unsigned int r = static_cast<unsigned int>(110.0f + 100.0f * g);
                 const unsigned int gr = static_cast<unsigned int>(180.0f + 55.0f * g);
-                GameViewport::DrawBox(0, y + panY - 720, 1280, 21, 0.0f, (r << 24) | (gr << 16) | (0xF0u << 8) | 0xFFu, kFillModeSolid);
+                GameViewport::FillRect(0, y + panY - 720, 1280, 21, (r << 24) | (gr << 16) | (0xF0u << 8) | 0xFFu);
             }
         }
     }
@@ -133,7 +133,7 @@ void DrawEnding(void) {
     {
         const int sc = 0;
         const unsigned int a = 255u;
-        GameViewport::DrawBox(0, panY, 1280, kSceneH, 0.0f, (kSceneBase[sc] & 0xFFFFFF00u) | a, kFillModeSolid);
+        GameViewport::FillRect(0, panY, 1280, kSceneH, (kSceneBase[sc] & 0xFFFFFF00u) | a);
         for (int j = 0; j < layerCount[sc]; ++j) {
             const Layer& ly = layers[sc][j];
             if (ly.handle < 0) continue;
@@ -161,7 +161,7 @@ void DrawEnding(void) {
 
     // ===== 下の黒帯とスタッフロール =====
     const int bandY = kSceneH + static_cast<int>(static_cast<float>(kBandH) * sk);
-    GameViewport::DrawBox(0, bandY, 1280, kBandH, 0.0f, 0x000000FF, kFillModeSolid);
+    GameViewport::FillRect(0, bandY, 1280, kBandH, 0x000000FF);
     // スタッフロールは左から右へ流れる(1枚ずつ、左の画面外から入って右の画面外へ出る)
     for (int ci = 0; ci < kCreditCount; ++ci) {
         const int cl = t - (kCreditStart + ci * kCreditLen);
@@ -179,6 +179,6 @@ void DrawEnding(void) {
     }
 
     // ===== 最初は黒からフェードイン =====
-    if (t < 40) GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0x00000000u | static_cast<unsigned int>(255.0f * (1.0f - static_cast<float>(t) / 40.0f)), kFillModeSolid);
+    if (t < 40) GameViewport::FillRect(0, 0, 1280, 720, 0x00000000u | static_cast<unsigned int>(255.0f * (1.0f - static_cast<float>(t) / 40.0f)));
     Cutscene::DrawEventHint();   // 長押し:早送り / Tab:スキップ(常時)
 }

@@ -88,7 +88,11 @@ namespace AssetEditor {
         const size_t slash = exeDir.find_last_of("\\/");
         if (slash != std::string::npos) exeDir.resize(slash);
 
+#ifdef PORTAL_RELEASE
+        const std::string starts[2] = { exeDir, current };
+#else
         const std::string starts[2] = { current, exeDir };
+#endif
         for (const std::string& start : starts) {
             std::string parent = start;
             for (int depth = 0; depth <= 5; ++depth) {
@@ -431,6 +435,8 @@ namespace AssetEditor {
         ImGui::TextWrapped("状態: %s", status);
         ImGui::TextWrapped("保存先: %s", settingsFile.c_str());
         ImGui::TextWrapped("倍率を直接反映できるのはプレイヤー・背景・第1ボス本体です。触手物理・当たり判定は変更しません。");
+#else
+        (void)stage;
 #endif
     }
 }

@@ -220,14 +220,17 @@ namespace ExactPlayerMotion {
 		Novice::DrawQuad(a.x, a.y, b.x, b.y, d.x, d.y, e.x, e.y, u, v, w, h, tex, c);
 	}
 	template<class F> static void WorldEllipse(int x, int y, int w, int h, float angle, unsigned int c, F fill) { if (!RenderCamera::Visible())return; auto p = Screen(x, y);Novice::DrawEllipse(p.x, p.y, RenderCameraDraw::Size(w, ExactPlayerBattle::largeArena && ExactPlayerBattle::worldDraw), RenderCameraDraw::Size(h, ExactPlayerBattle::largeArena && ExactPlayerBattle::worldDraw), angle, c, fill); }
-	static void WorldLine(int x, int y, int x2, int y2, unsigned int c) { if (!RenderCamera::Visible())return; auto p = Screen(x, y), q = Screen(x2, y2);Novice::DrawLine(p.x, p.y, q.x, q.y, c); }
-	template<class F>
-	static void WorldBox(int x, int y, int w, int h, float rotationRadians, unsigned int color, F fill) {
+	static void DrawWorldStrip(int x, int y, int x2, int y2, unsigned int color) {
+		if (!RenderCamera::Visible()) return;
+		const auto start = Screen(x, y), end = Screen(x2, y2);
+		GameViewport::DrawStrip(start.x, start.y, end.x, end.y, color);
+	}
+	static void WorldFillRect(int x, int y, int w, int h, unsigned int color) {
 		if (!RenderCamera::Visible()) return;
 		const auto p = Screen(x, y);
 		const bool legacyWorld = ExactPlayerBattle::largeArena && ExactPlayerBattle::worldDraw;
-		Novice::DrawBox(p.x, p.y, RenderCameraDraw::Size(w, legacyWorld),
-			RenderCameraDraw::Size(h, legacyWorld), rotationRadians, color, fill);
+		GameViewport::FillRect(p.x, p.y, RenderCameraDraw::Size(w, legacyWorld),
+			RenderCameraDraw::Size(h, legacyWorld), color);
 	}
 
 	const int kPixelScale = 2;                       // 絵の拡大率
@@ -263,7 +266,7 @@ namespace ExactPlayerMotion {
 		ExactPlayerBattle::DrawBodyOutline(animation, [&](int outlineHandle, unsigned int color) {
 			WorldQuad(x0, y0, x1, y0, x0, y1, x1, y1,
 				frame.x, frame.y, frame.w, frame.h, outlineHandle, color);
-		});
+			});
 		WorldQuad(x0, y0, x1, y0, x0, y1, x1, y1,
 			frame.x, frame.y, frame.w, frame.h, texture, ExactPlayerBattle::BodyTint());
 		ExactPlayerBattle::lastBodyTex = RenderCamera::Visible() ? texture : -1;
@@ -372,15 +375,9 @@ namespace ExactPlayerMotion {
 	const float kAimArrowFollow = 0.35f;             // 矢印が入力方向へ追従する割合(1フレームで残りのどれだけ進むか)
 
 	// 左下・右下のL/R表示
-	const int kLRSpriteSize = 32;                    // ui_lr.png 1コマのサイズ
-	const int kCycleSpriteSize = 64;                 // ui_cycle.png のサイズ
 	const float kLRUiOffsetX = 58.0f;                // プレイヤー中心からL/Rまでの横距離
 	const float kLRUiOffsetY = 40.0f;                // プレイヤー中心からL/Rまでの縦距離(下)
 	const float kLRUiSize = 64.0f;                   // L/Rのサイズ
-	const float kLRRingSize = 72.0f;                 // 回る矢印のサイズ
-	const float kLRRingSpeed = 0.12f;                // 矢印の回転速度
-	const float kLRRingPullSpeed = 0.28f;            // 引っ張り中の回転速度
-	const float kLRRingFade = 0.25f;                 // 矢印の出現・消滅の速さ
 	const float kLRMarkSize = 26.0f;
 	// 数字スプライト
 	const int kNumSpriteW = 7;                       // 1コマの幅
@@ -578,7 +575,6 @@ namespace ExactPlayerMotion {
 		int playerFallTex = AssetEditor::Handle(AssetEditor::PlayerFall);
 		int tentacleTex = AssetEditor::Handle(AssetEditor::Tentacle);
 		int gateTex = AssetEditor::Handle(AssetEditor::Gate);
-		static int blockTex = Novice::LoadTexture("./resources/texture/player/video_sample/chip_block.png");
 
 		// 自動照準のマーク(無ければ -1 のまま。仮の丸で描く)
 		// 1フレームごとにLoadTextureするとテクスチャ管理が溢れるため、初回のみ読み込む。
@@ -596,28 +592,6 @@ namespace ExactPlayerMotion {
 		static const int aimArrowTex = []() -> int
 			{
 				const char* path = "./resources/texture/player/video_sample/aim_arrow.png";
-				FILE* fp = nullptr;
-				if (fopen_s(&fp, path, "rb") != 0 || !fp) return -1;
-				fclose(fp);
-				return Novice::LoadTexture(path);
-			}();
-
-		// L/R表示(無ければ -1。仮の丸で描く)
-		// 1フレームごとにLoadTextureするとテクスチャ管理が溢れるため、初回のみ読み込む。
-		static const int lrTex = []() -> int
-			{
-				const char* path = "./resources/texture/player/video_sample/ui_lr.png";
-				FILE* fp = nullptr;
-				if (fopen_s(&fp, path, "rb") != 0 || !fp) return -1;
-				fclose(fp);
-				return Novice::LoadTexture(path);
-			}();
-
-		// L/Rの周りを回る半円矢印2本(無ければ -1。仮の丸枠で描く)
-		// 1フレームごとにLoadTextureするとテクスチャ管理が溢れるため、初回のみ読み込む。
-		static const int cycleTex = []() -> int
-			{
-				const char* path = "./resources/texture/player/video_sample/ui_cycle.png";
 				FILE* fp = nullptr;
 				if (fopen_s(&fp, path, "rb") != 0 || !fp) return -1;
 				fclose(fp);
@@ -696,7 +670,6 @@ namespace ExactPlayerMotion {
 		static bool preTentHold[2] = { false, false };
 		static bool preJumpHold = false;
 		static bool preReleaseHold = false;
-		static bool isPadDebug = false;              // F1でコントローラーのボタン番号を表示
 
 		// ひっかけポイント
 		static int gripMarkSet = -1;                 // 狙いマークを出してる触手(0:L 1:R -1:なし)
@@ -713,10 +686,6 @@ namespace ExactPlayerMotion {
 		// 入力方向の矢印
 		static float aimArrowAng = 0.0f;             // 矢印の現在の角度(プレイヤー中心から)
 		static float aimArrowAlpha = 0.0f;           // 矢印の濃さ(0〜1)。入力が無いと消える
-
-		// L/R表示:杭に着いてる間まわりを回る矢印
-		static float lrRingAng[2] = { 0.0f, 0.0f };  // 回転角
-		static float lrRingFade[2] = { 0.0f, 0.0f }; // 出てる度合い(0〜1)
 
 		// 画面の左右の端にぶつかるまで横へ動く(ぶつかったら true)
 		static auto MoveX = [&](float amount) -> bool
@@ -802,6 +771,15 @@ namespace ExactPlayerMotion {
 			tugFrames = 0;
 			tugStrainHand = -1;
 			tugStrain = 0.0f;
+			launchPower = 0.0f;
+			stakePeelNext = 0;
+			aimArrowAng = aimArrowAlpha = 0.0f;
+			gripMarkSet = -1;
+			gripCandCount = 0;
+			isGripLock = false;
+			gripLockIdx = -1;
+			isDownBossLock = false;
+			downBossScreenPos = {};
 			ResetStakes();
 			initialized = true;
 		}
@@ -962,9 +940,6 @@ namespace ExactPlayerMotion {
 					releaseHold = false;
 					inX = 0.0f;
 					inY = 0.0f;
-				}
-				if (keys[DIK_F1] != 0 && preKeys[DIK_F1] == 0) {
-					isPadDebug = !isPadDebug;
 				}
 				// 押した瞬間
 				bool tentPress[2];
@@ -1223,25 +1198,6 @@ namespace ExactPlayerMotion {
 				else {
 					aimArrowAlpha -= 0.2f;
 					if (aimArrowAlpha < 0.0f) { aimArrowAlpha = 0.0f; }
-				}
-
-				// L/Rの矢印:杭に着いてる間(ロープ・引っ張り中)だけ出て回る
-				for (int h = 0; h < 2; h++) {
-					bool isHooked = (sets[h].isActive == true && sets[h].state == kSetOut
-						&& (sets[h].gripPhase == kGripHold || sets[h].gripPhase == kGripPull));
-					if (isHooked == true) {
-						lrRingAng[h] += (sets[h].gripPhase == kGripPull) ? kLRRingPullSpeed : kLRRingSpeed;
-						if (lrRingAng[h] > 2.0f * kPi) { lrRingAng[h] -= 2.0f * kPi; }
-						lrRingFade[h] += kLRRingFade;
-						if (lrRingFade[h] > 1.0f) { lrRingFade[h] = 1.0f; }
-					}
-					else {
-						lrRingFade[h] -= kLRRingFade;
-						if (lrRingFade[h] <= 0.0f) {
-							lrRingFade[h] = 0.0f;
-							lrRingAng[h] = 0.0f;
-						}
-					}
 				}
 
 				bool launchedFromReel = false;
@@ -2017,18 +1973,6 @@ namespace ExactPlayerMotion {
 						}
 					};
 
-				// L/Rの周りを回る半円矢印2本(ang:回転角)。絵が無ければ丸枠
-				auto DrawCycleRing = [&](float cx, float cy, float size, float ang, unsigned int col)
-					{
-						if (cycleTex >= 0) {
-							DrawRotSprite(cycleTex, cx, cy, size, ang, 0, 0, kCycleSpriteSize, kCycleSpriteSize, col);
-						}
-						else {
-							float rad = size * 0.5f;
-							WorldEllipse(RoundPx(cx), RoundPx(cy), static_cast<int>(rad), static_cast<int>(rad), 0.0f, col, kFillModeWireFrame);
-						}
-					};
-
 				// 点線の輪(外れた杭の跡)
 				auto DrawDashRing = [&](float cx, float cy, float r, float rot, unsigned int col)
 					{
@@ -2038,7 +1982,7 @@ namespace ExactPlayerMotion {
 							float a1 = a0 + (2.0f * kPi / dashN) * 0.55f;
 							for (int th = 0; th < 2; th++) {
 								float rr = r + th;
-								WorldLine(RoundPx(cx + cosf(a0) * rr), RoundPx(cy + sinf(a0) * rr),
+								DrawWorldStrip(RoundPx(cx + cosf(a0) * rr), RoundPx(cy + sinf(a0) * rr),
 									RoundPx(cx + cosf(a1) * rr), RoundPx(cy + sinf(a1) * rr), col);
 							}
 						}
@@ -2099,7 +2043,7 @@ namespace ExactPlayerMotion {
 						}
 						else {
 							const auto point = Screen(RoundPx(mcx) - 8, RoundPx(mcy) - 8);
-							if (RenderCamera::Visible())Novice::ScreenPrintf(point.x, point.y, "%d", goneSec);
+							if (RenderCamera::Visible()) GameViewport::ScreenPrintf(point.x, point.y, "%d", goneSec);
 						}
 						continue;
 					}
@@ -2161,8 +2105,8 @@ namespace ExactPlayerMotion {
 							int cx2 = RoundPx(mcx + kCrack[c][4]);
 							int cy2 = RoundPx(mcy + kCrack[c][5]);
 							for (int th = 0; th < 2; th++) {
-								WorldLine(cx0 + th, cy0, cx1 + th, cy1, 0x200800FFu);
-								WorldLine(cx1 + th, cy1, cx2 + th, cy2, 0x200800FFu);
+								DrawWorldStrip(cx0 + th, cy0, cx1 + th, cy1, 0x200800FFu);
+								DrawWorldStrip(cx1 + th, cy1, cx2 + th, cy2, 0x200800FFu);
 							}
 						}
 
@@ -2386,17 +2330,12 @@ namespace ExactPlayerMotion {
 					const int py = RoundPx(stk.pos.y) - kTileSize / 2;
 					const int barW = kTileSize - 8;
 					const unsigned int barCol = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
-					WorldBox(px + 3, py + 1, barW + 2, 7, 0.0f, 0x000000C0u, kFillModeSolid);
-					WorldBox(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, 0.0f, barCol, kFillModeSolid);
+					WorldFillRect(px + 3, py + 1, barW + 2, 7, 0x000000C0u);
+					WorldFillRect(px + 4, py + 2, static_cast<int>(barW * hpRate), 5, barCol);
 				}
 
 #pragma region 穴
 
-				//if (ExactPlayerBattle::dataFallInPit.centerPitEnabled) {
-				//	Vector2 vertex[kVertexNum] = {};
-				//	SetVertex({ ExactPlayerBattle::dataFallInPit.centerPitPos, 30 }, { ExactPlayerBattle::dataFallInPit.centerPitHalfWidth * 2 ,30 }, 0.0f, vertex);
-				//	DrawHitBox(vertex, RED);
-				//}
 
 #pragma endregion
 
@@ -2412,12 +2351,6 @@ namespace ExactPlayerMotion {
 					float sideSign = (s == 0) ? -1.0f : 1.0f;
 					float lrX = player.pos.x + sideSign * kLRUiOffsetX;
 					float lrY = player.pos.y + kLRUiOffsetY;
-					if (lrRingFade[s] > 0.0f) {
-						//float ringScale = 0.6f + 0.4f * lrRingFade[s];   // 出る時に大きくなる
-						//unsigned int ringAlpha = static_cast<unsigned int>(255.0f * lrRingFade[s]);
-						//unsigned int ringCol = (drawCol[s] & 0xFFFFFF00u) | ringAlpha;
-						//DrawCycleRing(lrX, lrY, kLRRingSize * ringScale, lrRingAng[s], ringCol);
-					}
 
 					DrawLRBadge(s, lrX, lrY, kLRUiSize, drawCol[s]);
 				}
@@ -2536,30 +2469,13 @@ namespace ExactPlayerMotion {
 				}
 
 				camera.Set(RenderCamera::Hud);
-				// 触手の状態(左下):L/Rのバッジ + 状態の文字(ScreenPrintf)
-				for (int h = 0; h < 2; h++) {
-					ExactPlayerBattle::worldDraw = false;
-					float hudY = static_cast<float>(720 - 58 + h * 30);
-					DrawLRBadge(h, 22.0f, hudY + 12.0f, 24.0f, kTentColor[h]);
-					int stateFrame = 0;   // READY
-					if (sets[h].isActive == true) {
-						if (sets[h].gripPhase == kGripReach) {
-							stateFrame = 1;   // SHOOT
-						}
-						else if (sets[h].gripPhase == kGripHold) {
-							stateFrame = 2;   // HOOKED
-						}
-						else if (sets[h].gripPhase == kGripPull) {
-							stateFrame = 3;   // PULL
-						}
-						else {
-							stateFrame = 4;   // RETURN
-						}
-					}
-					static const char* stateText[5] = { "READY", "SHOOT", "HOOKED", "PULL", "RETURN" };
-					RenderCameraDraw::Print(44, RoundPx(hudY) + 4, "%s", stateText[stateFrame]);
-					ExactPlayerBattle::worldDraw = true;
+				// 左下に触手の操作ボタンを表示する。
+				ExactPlayerBattle::worldDraw = false;
+				for (int hand = 0; hand < 2; ++hand) {
+					const float hudY = static_cast<float>(720 - 58 + hand * 30);
+					DrawLRBadge(hand, 22.0f, hudY + 12.0f, 24.0f, kTentColor[hand]);
 				}
+				ExactPlayerBattle::worldDraw = true;
 
 
 				///
@@ -2755,7 +2671,6 @@ namespace ExactPlayerBattle {
 		releaseBossGripsRequested = false;
 		releaseAllGripsRequested = false;
 		//// 既存ボスのダメージ処理へ接続（5Fごとの暫定ラッシュ）。
-		//if (finishRush && rushBoss && rushBoss->GetState() == BossState::BeHittedFinsihRush && ++rushFrame % 5 == 0) rushBoss->DamageByFinishRash();
 		pendingReset = false;
 	}
 	void Draw() {
@@ -2764,7 +2679,9 @@ namespace ExactPlayerBattle {
 		lookBlend += (battleLook ? 1.0f : -1.0f) / kLookFadeFrames;
 		if (lookBlend < 0.0f) lookBlend = 0.0f;
 		if (lookBlend > 1.0f) lookBlend = 1.0f;
-		ExactPlayerMotion::Frame(false, true, false, nullptr, 0, current);
+		// ROUND演出中に先に描画されても、前の戦闘の座標や触手を表示しない。
+		ExactPlayerMotion::Frame(false, true, pendingReset, nullptr, 0, current);
+		pendingReset = false;
 
 	}
 	Snapshot GetSnapshot() { return current; }

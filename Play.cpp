@@ -22,10 +22,7 @@ static bool Pause(void) {
 void InitPlay(void) {
     InitCamera();
     InitStage();
-    InitBossArms();
     UpdateCamera();
-
-    InitPlayUi();
 }
 
 void UpdatePlay(void) {
@@ -35,7 +32,6 @@ void UpdatePlay(void) {
     UpdateStage();
     UpdateBossArms();
     if (!projectActors) UpdateCamera();
-    //if (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster || GetStageId() == StageId::Cloud) UpdatePlayUi();
     UpdatePlayUi();
 }
 
@@ -47,7 +43,7 @@ void DrawPlay(void) {
 
     // 第1〜3ボスは共通のHPゲージ。最終ボスは各ステージのHP表示を使う。
     // 雲ボスは倒した後(HP0)はゲージを消す。
-    if (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster || GetStageId() == StageId::Form4 ) DrawPlayUi();
+    if (GetStageId() == StageId::Copter || GetStageId() == StageId::Coaster || GetStageId() == StageId::Form4) DrawPlayUi();
     if (GetStageId() == StageId::Cloud && CloudBossHp() > 0) DrawPlayUi();
 
     // ゲームオーバーの赤い幕: ステージ・スコア・HPゲージなど、すべてのUIより手前(演出のROUND表示より奥)

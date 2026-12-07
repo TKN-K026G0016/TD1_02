@@ -841,7 +841,7 @@ namespace {
 	void DrawOptionScreen();                                     // 下で定義
 	void DrawBackdrop() {
 		if (chosen == kChoiceOption) { DrawOptionScreen(); return; }   // OPTIONを選んだ時は、外れた奥に設定画面がある
-		GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, BLACK, kFillModeSolid);
+		GameViewport::FillRect(0, 0, 1280, 720, BLACK);
 	}
 
 	// 画面の背景
@@ -944,12 +944,12 @@ namespace {
 	// 衝撃の閃光と、最初の暗転(どの画面にも一番上にかぶせる)
 	void DrawOverlays() {
 		if (flash > 0.02f) {
-			GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, Alpha(kWhite, flash * 0.6f), kFillModeSolid);
+			GameViewport::FillRect(0, 0, 1280, 720, Alpha(kWhite, flash * 0.6f));
 		}
 		if (fadeInT < kFadeInHold + kFadeInLen) {
 			const float t = Clamp01(static_cast<float>(fadeInT - kFadeInHold) / kFadeInLen);
 			const float a = 1.0f - t * t * (3.0f - 2.0f * t);   // なめらかに明るくなる
-			GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, Alpha(0x000000FF, a), kFillModeSolid);
+			GameViewport::FillRect(0, 0, 1280, 720, Alpha(0x000000FF, a));
 		}
 	}
 

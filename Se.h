@@ -9,11 +9,9 @@
 /// 2. se.cppのSeInit内に例に沿って中身を記述(Se同士の順番に気を付けて)
 /// 
 /// 3. PlaySe()で再生(用途によって関数を使い分ける)
-///		PlaySe(SeType:: sample);
+///		PlaySe(SeType::Confirm);
 
 enum class SeType {
-	Sample,
-
 	//Menu
 	Confirm,
 	Cancel,

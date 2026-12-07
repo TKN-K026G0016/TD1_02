@@ -29,8 +29,6 @@ namespace {
     int rankScore[kRankCount] = {};
     int newRank = -1;
 
-    // スコア確定の「デーン!」のSE。専用のSEを登録したら、ここを差し替える
-    constexpr SeType kScoreDonSe = SeType::Sample;
     bool finalBgmStarted = false;   // スコア確定後のBGMを始めたか
 
     bool decided = false;
@@ -96,12 +94,11 @@ namespace {
             break;
         }
     }
-    // スコア確定: デーン!のSE → 確定後のBGM
+    // スコア確定後のBGMを始める。
     void StartFinalBgm() {
         if (finalBgmStarted) return;
         finalBgmStarted = true;
-        PlaySe(kScoreDonSe);
-        PlayBgmFade(BgmType::ResultFinal, 0.06f);   // デーンの余韻に重ねて素早く切り替え
+        PlayBgmFade(BgmType::ResultFinal, 0.06f);
     }
     int NextBonus(int from) {
         while (from < ScoreSystem::kBonusCount && data.bonusGet[from] == 0) ++from;
@@ -145,12 +142,12 @@ void UpdateResult(void) {
     // 決定: 途中なら結果までスキップ、結果まで行っていればタイトルへ
     if (canInput && openT >= 1.0f && CheckInputAction(InputAction::Confirm)) {
         if (phase == 5) {
-            PlaySe(SeType::Sample);
+            PlaySe(SeType::Confirm);
             toEnding = true;
         }
         else if (phase >= 1) {
             if (phase < 4) RegisterRanking();   // 4以降は登録済み
-            StartFinalBgm();                    // スキップでもスコア確定のSEとBGM
+            StartFinalBgm();                    // スキップ時もスコア確定後のBGMに切り替える
             displayScore = data.finalScore;
             phase = 5; timer = 0;
         }
@@ -238,14 +235,14 @@ void DrawResult(void) {
     const unsigned int fadeOpen = 0xFFFFFF00u + static_cast<unsigned int>(255.0f * open);
 
     // 後ろを暗くする
-    GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, static_cast<unsigned int>(150.0f * openT), kFillModeSolid);
+    GameViewport::FillRect(0, 0, 1280, 720, static_cast<unsigned int>(150.0f * openT));
 
     // 窓(中央から広がる)
     const float k = EaseOutBack(openT);
     const float ox = 640.0f - 512.0f * k;
     const float oy = 360.0f - 288.0f * k;
-    GameViewport::DrawBox(static_cast<int>(ox) - 8, static_cast<int>(oy) - 8,
-        static_cast<int>(1024.0f * k) + 16, static_cast<int>(576.0f * k) + 16, 0.0f, 0xFFFFFFFF, kFillModeSolid);
+    GameViewport::FillRect(static_cast<int>(ox) - 8, static_cast<int>(oy) - 8,
+        static_cast<int>(1024.0f * k) + 16, static_cast<int>(576.0f * k) + 16, 0xFFFFFFFF);
     Sprite(ox, oy, k, 0, 0, 0, 0, 1024, 576, texBg, 1024, 576, k, k, 0xFFFFFFFF);
 
     // 帯(縦に開く)

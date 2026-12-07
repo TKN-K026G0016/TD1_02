@@ -50,21 +50,6 @@ static DataWarningArea dataWarningArea;
 #pragma endregion
 
 namespace {
-	// コマ・ヨーヨーは既存の専用PNGを原寸表示する。
-	// 画像はキャッシュし、毎フレームLoadTextureを呼ばない。
-	void DrawToySprite(const char* path, Vector2 center, int pixelSize, float angle, int& handle) {
-		if (handle == -2) handle = Novice::LoadTexture(path);
-		if (handle < 0) {
-			PortalDraw::RotatedBox(center, static_cast<float>(pixelSize) * 0.5f,
-				static_cast<float>(pixelSize) * 0.5f, angle, 0xC9C4DAFF);
-			return;
-		}
-		const Vector2i screen = PortalDraw::ToScreen(center);
-		const float scale = GetCameraZoom(); // 1.0倍が基準。256px/128pxのまま描画。
-		const int size = static_cast<int>(pixelSize * scale);
-		GameViewport::DrawSprite(screen.x - size / 2, screen.y - size / 2,
-			handle, scale, scale, -angle, 0xFFFFFFFF);
-	}
 	void DrawSpinningTop(Vector2 center, int frame) {
 		constexpr int kSize = 256;
 		static const int handle = Novice::LoadTexture("./resources/texture/boss/form1/gyro.png");
@@ -74,13 +59,7 @@ namespace {
 			PortalDraw::Box(center, kSize * widthFactor * 0.5f, kSize * 0.5f, 0xC9C4DAFF);
 			return;
 		}
-		//const float scale = GetCameraZoom();
-		//const float scaleX = scale * widthFactor;
 		//const Vector2i screen = PortalDraw::ToScreen(center);
-		//const int width = static_cast<int>(kSize * scaleX);
-		//const int height = static_cast<int>(kSize * scale);
-		//GameViewport::DrawSprite(screen.x - width / 2, screen.y - height / 2,
-		//    handle, scaleX, scale, 0.0f, 0xFFFFFFFF);
 
 		UpdateAnimation(jyroTexture);
 		DrawTextureAsObj(jyroTexture, center, { kSize, kSize }, 0.0f, false);
@@ -147,10 +126,10 @@ void Boss::DrawBoltGauges(const PortalArena& arena) const {
 		const Vector2 barCenter{ position.x, position.y + 22.0f };
 		const float hpRate = 1.0f - looseRate;
 		const unsigned int barColor = (hpRate > 0.6f) ? 0x60E060FFu : ((hpRate > 0.3f) ? 0xF0C030FFu : 0xE04040FFu);
-		PortalDraw::Box(barCenter, barWidth + 2.0f, 7.0f, 0x000000C0u);
+		PortalDraw::FillRect(barCenter, barWidth + 2.0f, 7.0f, 0x000000C0u);
 		if (hpRate > 0.0f) {
 			const float fillWidth = barWidth * hpRate;
-			PortalDraw::Box({ barCenter.x - barWidth * 0.5f + fillWidth * 0.5f, barCenter.y },
+			PortalDraw::FillRect({ barCenter.x - barWidth * 0.5f + fillWidth * 0.5f, barCenter.y },
 				fillWidth, 5.0f, barColor);
 		}
 		};
@@ -193,7 +172,7 @@ void Boss::Draw(const PortalArena& arena) const {
 		const unsigned int blink = (stateFrame_ / 6) % 2 ? 0xFF6A6ADA : 0xFF6A6A66;
 		if (stage2SpecialMode_ == 1) {
 			const Vector2 t = targetPosition_ ? *targetPosition_ : Vector2{ 640.0f, 350.0f };
-			PortalDraw::Line(position_, t, blink);
+			PortalDraw::DrawStrip(position_, t, blink);
 		}
 		else if (stage2SpecialMode_ == 2) {
 			// カッターは線で全軌道を描かず、発射前の短い点滅だけ示す。
@@ -223,12 +202,12 @@ void Boss::Draw(const PortalArena& arena) const {
 					if (flybyStyle_ == 2) y += arc * t;
 					if (flybyStyle_ == 3) y += arc * std::sin(t * pi * 2.0f);
 					const Vector2 point = { rushDirection_ > 0 ? 1280.0f * t : 1280.0f * (1.0f - t), y };
-					if (i > 0) PortalDraw::Line(prev, point, color);
+					if (i > 0) PortalDraw::DrawStrip(prev, point, color);
 					prev = point;
 				}
 			}
 			else {
-				PortalDraw::Box({ (BossStage1::kArenaLeft + BossStage1::kArenaRight) * 0.5f, rushTargetY_ },
+				PortalDraw::WarningBox({ (BossStage1::kArenaLeft + BossStage1::kArenaRight) * 0.5f, rushTargetY_ },
 					BossStage1::kArenaRight - BossStage1::kArenaLeft, 7.0f, color);
 			}
 			break;
@@ -238,30 +217,29 @@ void Boss::Draw(const PortalArena& arena) const {
 			if (coasterStage_) {
 				// 縦突進: 実際に固定したX座標を画面全体へ予告する。
 				// 攻撃の中心線と当たり判定幅を別々に示す。
-				PortalDraw::Box({ pressTargetX_, 360.0f }, BossStage1::kBossWidth + 35.0f, 720.0f, 0xF15D5828);
-				PortalDraw::Line({ pressTargetX_, 0.0f }, { pressTargetX_, 720.0f }, color);
+				PortalDraw::WarningBox({ pressTargetX_, 360.0f }, BossStage1::kBossWidth + 35.0f, 720.0f, 0xF15D5828);
+				PortalDraw::DrawStrip({ pressTargetX_, 0.0f }, { pressTargetX_, 720.0f }, color);
 			}
 			else {
-				PortalDraw::Box({ pressTargetX_,BossStage1::kFloorY + 5 }, BossStage1::kBossWidth + 35.0f, 7.0f, color);
+				PortalDraw::WarningBox({ pressTargetX_,BossStage1::kFloorY + 5 }, BossStage1::kBossWidth + 35.0f, 7.0f, color);
 			}
 			break;
 			//「ショット」
 		case BossAttack::Shot:
 			// 射線を1本だけ示す。発射後の弾の位置は固定される。
-			PortalDraw::Line(position_, target, color);
+			PortalDraw::DrawStrip(position_, target, color);
 			break;
 
 			//「コマ」
 		case BossAttack::Top:
 			// 地面を走るコマ：床が危険になることを線で示す。
-			PortalDraw::Box({ 640.0f,BossStage1::kFloorY + 24.0f }, 1080.0f, 3.0f, color);
+			PortalDraw::WarningBox({ 640.0f,BossStage1::kFloorY + 24.0f }, 1080.0f, 3.0f, color);
 			break;
 
 			//「ヨーヨー」
 		case BossAttack::YoYo:
 			// プレイヤーの高度で往復するヨーヨー。
-			PortalDraw::Line(position_, { target.x,target.y }, color);
-			PortalDraw::Box(target, 28.0f, 3.0f, color);
+			PortalDraw::WarningBox(target, 28.0f, 3.0f, color);
 			break;
 		case BossAttack::TackleHorizonForm2: {
 			BlinkingWarningArea();
@@ -272,7 +250,7 @@ void Boss::Draw(const PortalArena& arena) const {
 			float hitBoxHeight = kHitRadius;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
-			PortalDraw::Box({ 640, tacklePosY }, 1400, hitBoxHeight, viewColor);
+			PortalDraw::WarningBox({ 640, tacklePosY }, 1400, hitBoxHeight, viewColor);
 
 			break;
 		}
@@ -284,7 +262,7 @@ void Boss::Draw(const PortalArena& arena) const {
 			float hitBoxWidth = kHitRadius;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
-			PortalDraw::Box({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
+			PortalDraw::WarningBox({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
 
 			break;
 		}
@@ -296,7 +274,7 @@ void Boss::Draw(const PortalArena& arena) const {
 			float hitBoxWidth = kHitRadius;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
-			PortalDraw::Box({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
+			PortalDraw::WarningBox({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
 
 			break;
 		}
@@ -320,7 +298,6 @@ void Boss::Draw(const PortalArena& arena) const {
 	//アームの描画
 	if (armIsAlive_) {
 		// アームの描画（角度やサイズはarmTextureの画像に合わせて調整）
-		//const float armAngle = std::atan2(armPosition_.y - position_.y, armPosition_.x - position_.x);
 
 
 		armTexture.animChangeTimer.CountUp();
@@ -422,37 +399,11 @@ void Boss::Draw(const PortalArena& arena) const {
 	}
 
 
-#pragma region 廃棄予定
-	//// プロペラ3本が破壊対象。本体はグリップ可能でも剥がれない。
-	//// 各板の上に小さな黄色の十字を描き、そこへ触手を当てて引き剥がす。
-	//// 表示1枚あたりBOX3個。板が減れば描画も減る。
-	//for (int i = 0;i < BossStage1::kArmorPlates;++i) {
-	//    if (IsArmorAttached(i)) {
-	//        const Vector2 p = GetArmorGripPoint(i);
-	//        // 本体のポイントは移動用。プロペラだけが外れる。
-	//        const float tension = i == armorStrainPlate_ ? armorStrain_ : 0.0f;
-	//        PortalDraw::RotatedBox({ p.x,p.y - 6.0f + tension * 4.0f },
-	//            34.0f + tension * 12.0f, 16.0f - tension * 4.0f,
-	//            tension * (i == 0 ? -0.24f : 0.24f), tension > 0.55f ? 0xFFF0B0FF : 0xA7B1C1FF);
-	//        PortalDraw::Box(p, 13.0f, 3.0f, 0xFFE16AFF);
-	//        PortalDraw::Box(p, 3.0f, 13.0f, 0xFFE16AFF);
-
-	//        DrawTextureAsObj(boltTexture, p, { 32, 32 }, 0.0f, false);
-	//    }
-
-	//}
-
-#pragma endregion
 
 	if (state_ == BossState::Dizzy || state_ == BossState::ArmorStun || state_ == BossState::ArmorImpact) {
 		// 回避成功の合図：本体の上に黄色BOXを1枚。新規パーティクル不要。
 		PortalDraw::Box({ position_.x,position_.y + 53.0f }, 49.0f, 7.0f, 0xFFEA73FF);
 	}
-	//if (IsCoreExposed() && !IsDefeated() && state_ != BossState::ArmorCurl) {
-	//    const float pulse = 1.0f + 0.17f * std::sin(stateFrame_ * 0.21f);
-	//    PortalDraw::Box(GetCoreHitPoint(), 20.0f * pulse, 22.0f * pulse,
-	//        IsWeakPointOpen() ? 0xFF3030FF : 0xC73A48FF);
-	//}
 	// コマ256px・ヨーヨー128pxの画像を使い、攻撃の差が一目で分かるようにする。
 	camera.Set(RenderCamera::Attack);
 	if (state_ == BossState::WakeBlast && stateFrame_ < 12) {
@@ -460,7 +411,6 @@ void Boss::Draw(const PortalArena& arena) const {
 		PortalDraw::Box(position_, 300.0f + stateFrame_ * 17.0f, 8.0f, 0xFFE9BCCC);
 	}
 	if (state_ == BossState::Toy) {
-		//static int yoyoHandle = -2;
 
 		//コマ攻撃
 		if (nextAttack_ == BossAttack::Top) {
@@ -468,9 +418,6 @@ void Boss::Draw(const PortalArena& arena) const {
 		}
 		//ヨーヨー
 		else {
-			PortalDraw::Line(AddVector2(position_, toyLaunchOffset_), toyPosition_, 0xF0D3FFFF);
-			//DrawToySprite("./resources/texture/boss/form1/yo-yo.png",
-			//    toyPosition_, 128, stateFrame_ * 0.17f, yoyoHandle);
 
 			DrawTextureAsObj(yoyoTexture, toyPosition_, { 128, 128 }, stateFrame_ * 0.17f, false);
 

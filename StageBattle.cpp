@@ -66,6 +66,7 @@ void StageBattle::Reset(StageId stage) {
     battleContext.tutorialFrame = 0;
     MiniUnityEditor::ResetRuntime();
     battleContext.clearDelayFrames = 0;
+    battleContext.previousScrewGrip[0] = battleContext.previousScrewGrip[1] = -1;
     SetBossMashCamera(false, 640.0f, 360.0f);
     SetCameraFollowY(360.0f);
     InitGameOver();
@@ -139,14 +140,13 @@ static void SyncBossGripTargets(bool bossOffscreen) {
 }
 
 void StageBattle::Update(const char* liveKeys) {
-#ifdef USE_IMGUI
-    // ImGui有効時は UpdateShortcuts が入力を処理する。
+#if defined(USE_IMGUI) || defined(PORTAL_RELEASE)
     (void)liveKeys;
 #endif
     if (GetIsHitStop()) return;
 
     BossPartsEditor::TickAnimation();
-#ifndef USE_IMGUI
+#if !defined(USE_IMGUI) && !defined(PORTAL_RELEASE)
     const bool f8Now = liveKeys[DIK_F8] != 0;
     if (f8Now && !battleContext.f8Prev) {
         PeelEditor::Load();
@@ -171,7 +171,7 @@ void StageBattle::Update(const char* liveKeys) {
     // Update前の位置を衝突判定に渡し、ワイヤー移動中の床・壁へのめり込みを防ぐ。
     const Vector2 beforeMove = battleContext.arena.GetPlayer().GetPosition();
     if (battleContext.arena.Update()) {
-        ResetStageBattle(GetStageId());
+        RetryStage();
         return;
     }
 
@@ -254,7 +254,6 @@ void StageBattle::Update(const char* liveKeys) {
     // 【連打】攻撃が届かない距離でもスタン中は右スティック弾き直しでコアを殴れる。
     const bool mashPulse = battleContext.arena.ConsumeMashPulse();
     if (battleContext.boss.IsMashActive() && mashPulse) battleContext.boss.RegisterMashHit();
-    //SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
 
     // 両手を同じフレームに離しても、それぞれのネジを処理する。
     for (int peelRequest = player.ConsumeArmorPeelRequest(); peelRequest >= 0;
@@ -319,7 +318,6 @@ void StageBattle::Update(const char* liveKeys) {
             // same loosen -> two-arm peel progression as stage 1.
         }
         // Update中に墜落→連打へ切り替わるので、カメラ状態を毎フレーム更新。
-        //SetBossMashCamera(battleContext.boss.IsMashActive(), battleContext.boss.GetPosition().x, battleContext.boss.GetPosition().y);
         // 【スタン復帰の吹き飛ばし】1回だけ起きるイベントを消費。
         // プレイヤーは下へ落下。ワイヤーを使えば着地後に即復帰できる。
         if (battleContext.boss.ConsumeWakeBlast()) {
@@ -342,31 +340,6 @@ void StageBattle::Update(const char* liveKeys) {
             }
         }
 
-#pragma endregion
-
-#pragma region 旧当たり判定
-        //// 【攻撃の区別】ボス外装は専用ポイントを狙って引いた時だけ剥がれる。
-        //// 普通の攻撃は外装への衝撃、スピンはカウンター、剥がした後はコアHPへダメージ。
-        //// 装甲剥離前は機体全体、剥離後はエディターで調整した赤いコアの円判定。
-        //const PortalAttackKind attack = battleContext.boss.IsMashActive() ? PortalAttackKind::None : player.HitTestEnemy(
-        //    battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitPoint() : battleContext.boss.GetPosition(),
-        //    battleContext.boss.IsCoreExposed() ? battleContext.boss.GetCoreHitRadius() : Boss::kHitRadius);
-        //int damage = 0;
-        //// 【分岐表】現在の状態/攻撃種類に応じて、実行する処理を分ける。
-        //switch (attack) {
-        //case PortalAttackKind::Normal:damage = battleContext.liveBattleConfig.normalDamage;break;
-        //case PortalAttackKind::Spin:damage = battleContext.liveBattleConfig.spinDamage;break;
-        //case PortalAttackKind::Grapple:damage = battleContext.liveBattleConfig.grappleDamage;break;
-        //case PortalAttackKind::None:break;
-        //}
-        //if (damage > 0 && battleContext.boss.TakeDamage(damage,
-        //    attack == PortalAttackKind::Grapple,
-        //    attack == PortalAttackKind::Spin,
-        //    player.HasWireMomentum())) {
-        //    // 【触手が当たった感触】攻撃成功時だけ反動/色/ポーズを短く変える。
-        //    // ワイヤー移動は止めないので、回避→反撃が1つの動きになる。
-        //    player.OnAttackHit(attack);
-        //}
 #pragma endregion
 
 
@@ -394,7 +367,7 @@ void StageBattle::Update(const char* liveKeys) {
     {
         const auto snap = ExactPlayerBattle::GetSnapshot();
         const int fixedCount = ExactPlayerBattle::BossAnchorStart();
-        static int prevScrewGrip[2] = { -1, -1 };
+        auto& prevScrewGrip = battleContext.previousScrewGrip;
 
         for (int h = 0; h < 2; ++h) {
             int attachedGrip = -1;

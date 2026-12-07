@@ -27,14 +27,18 @@ namespace CameraBackgroundTuning {
     inline float targetX = 640.0f, targetY = 360.0f;
     inline const char* status = "未保存";
     inline Settings& Current() { return stages[stageIndex]; }
+    inline int BackgroundLayerCount(bool isStage2) { return isStage2 ? 3 : 1; }
     inline float Clamp(float n, float a, float b) { return (std::max)(a, (std::min)(b, n)); }
+    inline void ResetRuntime() {
+        cameraX = 640.0f; cameraY = 360.0f;
+        targetX = 640.0f; targetY = 360.0f;
+        backgroundTime = 0.0f;
+    }
     inline void SelectStage(int stage) {
         const int index = (std::max)(0, (std::min)(3, stage - 1));
         if (index != stageIndex) {
             stageIndex = index;
-            cameraX = 640.0f; cameraY = 360.0f;
-            targetX = 640.0f; targetY = 360.0f;
-            backgroundTime = 0.0f;
+            ResetRuntime();
         }
     }
     inline void SetTarget(float x, float y) { targetX = x; targetY = y; }
@@ -124,10 +128,14 @@ namespace CameraBackgroundTuning {
         }
         else if (ImGui::CollapsingHeader("背景スクロール", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::Checkbox("背景スクロールを使用", &s.parallax);
-            ImGui::TextWrapped("遠景 = ステージ背景 / 中景 = 追加PNG 1 / 近景 = 追加PNG 2");
+            const bool isStage2 = stageIndex == 1;
+            if (isStage2) {
+                ImGui::TextWrapped("遠景 = ステージ背景 / 中景 = 追加PNG 1 / 近景 = 追加PNG 2");
+            }
             ImGui::TextWrapped("追従倍率0ならカメラに連動せず、1なら同じ速度で動きます。");
-            const char* label[3] = { "遠景", "中景", "近景" };
-            for (int i = 0; i < 3; ++i) {
+            const char* label[3] = { isStage2 ? "遠景" : "ステージ背景", "中景", "近景" };
+            const int layerCount = BackgroundLayerCount(isStage2);
+            for (int i = 0; i < layerCount; ++i) {
                 ImGui::PushID(i);
                 if (ImGui::TreeNodeEx(label[i], i == 0 ? ImGuiTreeNodeFlags_DefaultOpen : 0)) {
                     ImGui::SliderFloat("カメラ連動倍率", &s.speeds[i], 0.0f, 2.0f, "%.2f");

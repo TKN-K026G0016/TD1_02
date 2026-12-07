@@ -193,7 +193,6 @@ void UpdateGameOver(void) {
 
 			PlaySe(SeType::Confirm);
 
-			PlaySe(SeType::Sample);
 			ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f);   // 選んだらGAME OVERのBGMをフェードアウト
 			ChangeModeFade(ModeFade::FadeOut);
 			if (selected == 0) {
@@ -221,12 +220,12 @@ void DrawGameOver(void) {
 		dim = 1.0f;
 	}
 	if (dim > 0.0f) {
-		GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0x00000000 | static_cast<unsigned int>(kDimAlpha * dim), kFillModeSolid);
+		GameViewport::FillRect(0, 0, 1280, 720, 0x00000000 | static_cast<unsigned int>(kDimAlpha * dim));
 	}
 
 	// 最初の閃光
 	if (flash > 0.02f) {
-		GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00 | static_cast<unsigned int>(255.0f * flash), kFillModeSolid);
+		GameViewport::FillRect(0, 0, 1280, 720, 0xFFFFFF00 | static_cast<unsigned int>(255.0f * flash));
 	}
 
 	// 赤い光の弾(プレイヤーが散ったもの)。
@@ -355,7 +354,7 @@ void DrawGameOver(void) {
 			const int y1 = static_cast<int>(centerY + h * 0.5f + shift);
 			if (handles[line] < 0) {
 				// 画像が無い時は色付きの四角で代わりに描く
-				GameViewport::DrawBox(x0, y0, x1 - x0, y1 - y0, 0.0f, color, kFillModeSolid);
+				GameViewport::FillRect(x0, y0, x1 - x0, y1 - y0, color);
 			}
 			else {
 				// 頂点の順番は 左上・右上・左下・右下
@@ -398,8 +397,8 @@ void PrepareGameOverStagePlayerDraw(void) {
 void DrawGameOverStageOverlay(void) {
 	const GameOverEffect effect = GetGameOverEffect();
 	if (effect.red > 0.0f) {
-		GameViewport::DrawBox(0, 0, 1280, 720, 0.0f,
-			0xC00A1400 | static_cast<unsigned int>(255.0f * effect.red), kFillModeSolid);
+		GameViewport::FillRect(0, 0, 1280, 720,
+			0xC00A1400 | static_cast<unsigned int>(255.0f * effect.red));
 		ExactPlayerBattle::DrawPlayerBodyLast();
 	}
 }

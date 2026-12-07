@@ -338,9 +338,20 @@ namespace {
 	int sx(float x) { return PortalDraw::ToScreen({ x,0.0f }).x; }
 	int sy(float y) { return PortalDraw::ToScreen({ 0.0f,y }).y; }
 	int sc(float x) { return PortalDraw::Scale(x); }
-	void line(Vector2 a, Vector2 b, unsigned int c) { if (!RenderCamera::Visible())return; GameViewport::DrawLine(sx(a.x), sy(a.y), sx(b.x), sy(b.y), c); }
+	void drawAttackStrip(Vector2 a, Vector2 b, unsigned int color) {
+		if (!RenderCamera::Visible()) return;
+		GameViewport::DrawStrip(sx(a.x), sy(a.y), sx(b.x), sy(b.y), color);
+	}
 	void circle(Vector2 p, float r, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; GameViewport::DrawEllipse(sx(p.x), sy(p.y), sc(r), sc(r), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
-	void box(Vector2 p, float w, float h, unsigned int c, bool fill = true) { if (!RenderCamera::Visible())return; GameViewport::DrawBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), 0, c, fill ? kFillModeSolid : kFillModeWireFrame); }
+	void fillRect(Vector2 p, float w, float h, unsigned int color) {
+		if (!RenderCamera::Visible()) return;
+		GameViewport::FillRect(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h), color);
+	}
+	void warningBox(Vector2 p, float w, float h, unsigned int color, bool fill = true) {
+		if (!RenderCamera::Visible()) return;
+		GameViewport::DrawWarningBox(sx(p.x - w / 2), sy(p.y + h / 2), sc(w), sc(h),
+			color, fill ? kFillModeSolid : kFillModeWireFrame);
+	}
 	bool damage(int n, Vector2 source) {
 		if (!GameHudEditor::UsesHp()) return false;
 		return arena.GetPlayer().TakeDamage(n, source);
@@ -535,9 +546,7 @@ static void SyncTargets() {
 		false, s.isBaseScrewAlive[0], s.isBaseScrewAlive[1], s.isBaseScrewAlive[2]
 	};
 
-	//Vector2 extra[PortalArena::kExtraBossPoints] = { partPos[3],{},{},{},{},eyePosition() };
 
-	//bool ex[PortalArena::kExtraBossPoints] = { s.isBaseScrewAlive[3],false,false,false,false,remaining() == 0 };
 
 	// extra の目玉座標と有効フラグを「EyeStun中かつ分離中」の座標にする
 	Vector2 extra[PortalArena::kExtraBossPoints] = {
@@ -1281,18 +1290,6 @@ void Stage4::Update() {
 		break;
 	}
 
-	//if (s.rushing) {
-	//	const Vector2 target = eyePosition();
-	//	SetBossMashCamera(true, (s.p.x + target.x) * 0.5f, (s.p.y + target.y) * 0.5f);
-	//	if (s.bossHp <= 0) {
-	//		stopCoreRush();
-	//		CreateExplosionEffect(target, TypeDrawEffect::Obj);
-	//		s.cleared = true;
-	//		ScoreSystem::OnFinalClear(player.GetHp(), player.GetMaxHp());
-	//	} else {
-	//		return;
-	//	}
-	//}
 	if (s.cleared) {
 		endAttack();
 		for (auto& b : s.shots) b.life = 0;
@@ -1314,25 +1311,17 @@ void Stage4::Update() {
 		ShakeCamera(16.0f, 40);
 		return;
 	}
-	//if (remaining() == 0) {
-	//	const auto snapshot = ExactPlayerBattle::GetSnapshot();
-	//	const bool grippedEye = (snapshot.handGripIndex[0] == CoreGripIndex && snapshot.handAttached[0]) ||
-	//		(snapshot.handGripIndex[1] == CoreGripIndex && snapshot.handAttached[1]);
-	//	if (grippedEye || player.HitTestEnemy(eyePosition(), 65.0f) != PortalAttackKind::None)
-	//		startCoreRush(eyePosition());
-	//	return;
-	//}
 
 }
 void Stage4::Draw() {
 	RenderCamera::Scope camera(RenderCamera::Background);
-	GameViewport::DrawBox(0, 0, 1280, 720, 0, 0x182333FF, kFillModeSolid);
+	GameViewport::FillRect(0, 0, 1280, 720, 0x182333FF);
 	// 撃破後はカメラがステージ外も映すので、背景と地面は左右・下へ広く伸ばしておく
-	box({ W / 2,(H - 1500.0f) * 0.5f }, W + 12000.0f, H + 4500.0f, 0x26384AFF);
+	fillRect({ W / 2,(H - 1500.0f) * 0.5f }, W + 12000.0f, H + 4500.0f, 0x26384AFF);
 	const auto& background = CameraBackgroundTuning::Current();
 	AssetEditor::DrawScrollingImage(AssetEditor::Background4,
 		background.parallax ? CameraBackgroundTuning::backgroundTime * background.autoSpeed[0] : 0.0f);
-	camera.Set(RenderCamera::Floor); box({ W / 2,(Floor - 3000.0f) * 0.5f }, W + 12000.0f, Floor + 3000.0f, 0x566879FF);
+	camera.Set(RenderCamera::Floor); fillRect({ W / 2,(Floor - 3000.0f) * 0.5f }, W + 12000.0f, Floor + 3000.0f, 0x566879FF);
 	const int floor = (std::max)(0, sy(Floor));
 	if (floor < 720) AssetEditor::DrawImageRect(AssetEditor::Floor4, 0, floor, 1280, 720 - floor);
 
@@ -1376,26 +1365,22 @@ void Stage4::Draw() {
 			DrawScrew(target, worldPos);
 		}
 
-		//circle(partPos[i], 48, s.isBaseScrewAlive[i] ? 0xE5B65CFF : 0x444444FF, false);
-		//if (s.isBaseScrewAlive[i] && RenderCamera::Visible())
-		//    GameViewport::ScreenPrintf(sx(partPos[i].x) - 12, sy(partPos[i].y) - 8, "%d: %d%%", i + 1, static_cast<int>(arena.GetPartLoosen(i + 1) * 100.0f));
 	}
 
 #pragma endregion
 
-	//if (!remaining() && !s.cleared)circle(eye, 65, 0xFF7055FF, false);
 	camera.Set(RenderCamera::Attack);
 	// 常時照準は描画しない。攻撃固有の予兆だけを表示する。
 	if (s.attack == 0 && s.age < s.warning) circle(emitter(0), 24.0f + s.age * 0.4f, 0xFA986CFF, false);
 	if (s.attack == 0)for (int i = 0;i < NapalmCount;++i) {
 		const int t = s.age - s.warning - i * NapalmStep; const float x = napalmX(i);
-		if (t < 0) { box({ x,Floor + 5.0f }, NapalmHalfWidth * 2.0f, 10.0f, 0xF4C85AFF);box({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xF4C85A66, false); }
+		if (t < 0) { warningBox({ x,Floor + 5.0f }, NapalmHalfWidth * 2.0f, 10.0f, 0xF4C85AFF);warningBox({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xF4C85A66, false); }
 		else if (t < NapalmBlast) {
-			box({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xFF6335A0);box({ x,(H + Floor) / 2 }, 95.0f, H - Floor, 0xFFE2A5C0);
+			fillRect({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xFF6335A0);fillRect({ x,(H + Floor) / 2 }, 95.0f, H - Floor, 0xFFE2A5C0);
 			const float flashY = H - (H - Floor) * static_cast<float>(t) / NapalmBlast;
 			circle({ x,flashY }, 42.0f, 0xFFF3C8FF);
 		}
-		else if (t < NapalmEnd) { for (int j = 0;j < 7;++j) { float h = 60.0f + 20.0f * std::fabs(std::sin(static_cast<float>(s.frame) * 0.18f + static_cast<float>(j)));box({ x - 105.0f + 35.0f * static_cast<float>(j),Floor + h / 2 }, 30.0f, h, 0xFF8035A0); } }
+		else if (t < NapalmEnd) { for (int j = 0;j < 7;++j) { float h = 60.0f + 20.0f * std::fabs(std::sin(static_cast<float>(s.frame) * 0.18f + static_cast<float>(j)));fillRect({ x - 105.0f + 35.0f * static_cast<float>(j),Floor + h / 2 }, 30.0f, h, 0xFF8035A0); } }
 	}
 	if (s.attack == 1) { const Vector2 p = emitter(1);if (s.age < s.warning)circle(p, 20.0f + static_cast<float>(s.age) * 0.7f, 0xFFCB65FF, false);else if ((s.age - s.warning) % 55 % 6 < 2 && (s.age - s.warning) % 55 < 36) { circle(p, 38.0f, 0xFFB54AFF);circle(p, 18.0f, 0xFFF1B0FF); } }
 	if (s.attack == 2 && s.age < s.warning)circle(emitter(2), 25.0f + static_cast<float>(s.age), 0xD8E5F0FF, false);
@@ -1408,13 +1393,13 @@ void Stage4::Draw() {
 		const float extension = static_cast<float>((std::min)(45, s.warning));
 		const float reach = s.age < s.warning ? clamp(static_cast<float>(s.age) / extension, 0.0f, 1.0f) : clamp(1.0f - static_cast<float>(s.age - s.warning) / 20.0f, 0.0f, 1.0f);
 		const Vector2 tip = { a.x + (target.x - a.x) * reach,a.y + (target.y - a.y) * reach };
-		for (int j = -2;j <= 2;++j) { const float offset = static_cast<float>(j) * 3.0f;line({ a.x + offset,a.y }, { tip.x + offset,tip.y }, 0xDA8EFFFF); }
+		for (int j = -2;j <= 2;++j) { const float offset = static_cast<float>(j) * 3.0f;drawAttackStrip({ a.x + offset,a.y }, { tip.x + offset,tip.y }, 0xDA8EFFFF); }
 		circle(tip, 24.0f, 0xDA8EFFFF, false);if (s.age >= s.warning)circle(tip, 12.0f, 0xE5B65CFF);
 	}
 	for (const auto& b : s.shots)if (b.life) {
 		for (int j = 1;j <= 4;++j) { const float f = static_cast<float>(j) * 1.4f;circle({ b.p.x - b.v.x * f,b.p.y - b.v.y * f }, b.cutter ? 18.0f : 5.0f, b.cutter ? 0xA6C8E040 : 0xFFB54A70); }
 		circle(b.p, b.cutter ? 34.0f : 10.0f, b.cutter ? 0xD8E5F0FF : 0xFFCB65FF);
-		if (b.cutter) { const float a = static_cast<float>(s.frame) * 0.25f;for (int i = 0;i < 8;++i) { const float q = a + static_cast<float>(i) * 0.78539816f;line(b.p, { b.p.x + std::cos(q) * 48.0f,b.p.y + std::sin(q) * 48.0f }, 0xFFFFFFFF); } }
+		if (b.cutter) { const float a = static_cast<float>(s.frame) * 0.25f;for (int i = 0;i < 8;++i) { const float q = a + static_cast<float>(i) * 0.78539816f;drawAttackStrip(b.p, { b.p.x + std::cos(q) * 48.0f,b.p.y + std::sin(q) * 48.0f }, 0xFFFFFFFF); } }
 		else circle(b.p, 4.0f, 0xFFF4C8FF);
 	}
 	camera.Set(RenderCamera::None);
@@ -1508,23 +1493,16 @@ void Stage4::Draw() {
 	arena.DrawPlayer();
 	arena.GetPlayer().DrawDamageHitboxGlow(s.end < 1 && !GetGameOverEffect().playerHidden);
 	DrawEffectAsUI();
-	//if (s.end < 1) GameHudEditor::Draw(arena.GetPlayer().GetHp(), arena.GetPlayer().GetMaxHp(), s.bossHp, kBossMaxHp, remaining(), s.maxParts, s.rushing);
 	//camera.Set(RenderCamera::Text);
-	//if (s.end < 1) RenderCameraDraw::Print(20, 190, "FORM 4 / PARTS %d/%d", remaining(), s.maxParts);
-	//if (s.rushing) RenderCameraDraw::Print(20, 212, "FINISH RUSH!");
 
 	//// 攻撃予告を表示する。
-	//const char* attackNames[] = { "NAPALM", "BURST", "CUTTER", "GRIP BREAK" };
-	//if (s.attack >= 0) RenderCameraDraw::Print(20, 212, "%s", attackNames[s.attack]);
-	//else if (!remaining() && !s.cleared) RenderCameraDraw::Print(20, 212, "CORE OPEN");
-	//else if (!s.cleared) RenderCameraDraw::Print(20, 212, "REST");
 	camera.Set(RenderCamera::None);
 	if (s.end >= 1 && s.end <= 6) {
 		// 撃破後の画面演出
 		if (s.end == 4) {
 			float dim = static_cast<float>(s.endT) / 8.0f;
 			if (dim > 1.0f) dim = 1.0f;
-			GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, (kKoBackColor & 0xFFFFFF00u) | static_cast<unsigned int>(255.0f * dim), kFillModeSolid);
+			GameViewport::FillRect(0, 0, 1280, 720, (kKoBackColor & 0xFFFFFF00u) | static_cast<unsigned int>(255.0f * dim));
 			if (fxRaysTex >= 0) {
 				Novice::SetBlendMode(kBlendModeAdd);
 				Cutscene::DrawTex(fxRaysTex, { 640.0f, 300.0f }, 1700.0f, 1700.0f, static_cast<float>(s.endT) * 0.006f, 0, 0, 1024, 1024,
@@ -1596,12 +1574,12 @@ void Stage4::Draw() {
 		// 上下の黒帯・会話・閃光・白フェード
 		const int bh = static_cast<int>(kBarH * s.bars);
 		if (bh > 0) {
-			GameViewport::DrawBox(0, 0, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
-			GameViewport::DrawBox(0, 720 - bh, 1280, bh, 0.0f, 0x000000FF, kFillModeSolid);
+			GameViewport::FillRect(0, 0, 1280, bh, 0x000000FF);
+			GameViewport::FillRect(0, 720 - bh, 1280, bh, 0x000000FF);
 		}
 		if (s.end >= 3 && s.end <= 5) Cutscene::DrawEventHint();   // 長押し:早送り / Tab:スキップ(常時)
 		Cutscene::BubbleDraw();
-		if (s.white > 0.0f) GameViewport::DrawBox(0, 0, 1280, 720, 0.0f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * s.white), kFillModeSolid);
+		if (s.white > 0.0f) GameViewport::FillRect(0, 0, 1280, 720, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * s.white));
 	}
 	// ゲームオーバー幕はUIの上に描画する
 }
