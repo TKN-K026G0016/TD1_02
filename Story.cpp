@@ -164,8 +164,9 @@ constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震
     };
     World w;
 
-    Sequence seqOpening, seqPre, seqPost, seqPre2, seqPost2, seqPre4;
+    Sequence seqOpening, seqTutorial, seqPre, seqPost, seqPre2, seqPost2, seqPre4;
     Sequence* cur = nullptr;
+    bool openingRequested = true;   // InitStoryで流すもの。true=OP(起動時・タイトルのOPENING) / false=チュートリアル(START)
     bool lingerBlack = false;
     std::function<void()> afterFade;   // 黒フェードが明けてから呼ぶ(ROUND演出の開始)
     std::function<void()> afterBlinds; // 星型ブラインドが開ききってから呼ぶ
@@ -363,6 +364,10 @@ constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震
     bool hintPrevPad = false;
     char hintPrevKeys[256] = {};
     constexpr int kSkipHintFrames = 180;
+    // スキップ時の黒フェード。BeginOverlayでwが作り直されても残るように、Worldの外に置く
+    constexpr float kSkipFadeStep = 1.0f / 20.0f;   // 20フレームで暗転 / 明転
+    bool skipOut = false;       // 暗転中(暗くなりきったら残りを一気に進める)
+    float skipFade = 0.0f;      // 0=透明 1=真っ黒
     bool SkipPressed() {
         char k[256] = {};
         Novice::GetHitKeyStateAll(k);
@@ -395,14 +400,25 @@ constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震
             hintPrevPad = padNow;
         }
         const bool skipEdge = SkipPressed();
-        if (!w.tutorial && skipEdge && cur && cur->IsRunning()) { SetSkipping(true); skipHintT = 0; PlaySe(SeType::Confirm); }
+        if (!skipOut && !w.tutorial && skipEdge && cur && cur->IsRunning()) { skipOut = true; skipFade = 0.0f; PlaySe(SeType::Confirm); }
+        if (skipOut) {
+            skipHintT = 0;
+            skipFade = Clamp01(skipFade + kSkipFadeStep);
+            if (skipFade < 1.0f) { Ambient(); return; }   // 暗くなるまで、イベントは進めずに待つ
+            skipOut = false;
+            SetSkipping(true);
+        }
         if (IsSkipping()) {
             // 最後まで一気に進める(フェードや移動も含めて終わらせてから通常再生へ戻す)
             for (int i = 0; i < 4000 && cur && cur->IsRunning() && !w.tutorial; ++i) {
                 Ambient();
                 cur->Tick();
             }
-            if (!cur || !cur->IsRunning() || w.tutorial) SetSkipping(false);
+            if (!cur || !cur->IsRunning() || w.tutorial) {
+                SetSkipping(false);
+                w.white = 0.0f; lingerWhite = false;      // 黒の直後に白フラッシュを出さない
+                skipFade = overlay ? 1.0f : 0.0f;         // 戦闘画面は黒から明ける。OPは次のタイトルが黒から始まる
+            }
             return;
         }
         const int n = (!w.tutorial && Fast()) ? 4 : 1;   // チュートリアル中は長押しでも演出を高速化しない
@@ -697,24 +713,17 @@ constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震
         Sequence& s = seqOpening;
         s.Clear();
 
-        // タイトルの暗転 → チュートリアル
-        s.Do([] { w.tutorial = true; Tutorial::Init(); });
-        s.WaitFor([] { Tutorial::Update(); return Tutorial::IsFinished(); });
-
-        // カーテンが閉じて、開くと宇宙
-        s.Tween(&w.curtain, 1.0f, 45, Ease::InOut);
+        // 暗転からフェードインすると宇宙
         s.Do([] {
-            w.tutorial = false;
-            BubbleReset();
-            ResetInput();                             // チュートリアルで使ったスペース等を演出入力へ持ち越さない
+            w.black = 1.0f;
             w.bg = Bg::Space;
             w.paper = true;
             w.crawlOn = true;
             w.crawlFront = 0;
-            PlayBgmFade(BgmType::Opening);   // 画像(説明文)が流れ始める: チュートリアルBGMから切り替え
+            PlayBgmFade(BgmType::Opening);   // 画像(説明文)が流れ始める
             });
         s.Wait(25);
-        s.Tween(&w.curtain, 0.0f, 60, Ease::InOut);
+        s.Tween(&w.black, 0.0f, 60, Ease::InOut);
         s.Wait(20);
         s.Tween(&w.note, 1.0f, 30, Ease::Linear);
         s.WaitFor([] { return w.crawlDone; });
@@ -819,12 +828,29 @@ constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震
             w.pRot = k * 16.0f;
             });
 
-        // 暗転して、第一ボスの画面へ。着地はボス前の演出(BuildPre)が、本物のステージの上で見せる
+        // 暗転して、タイトルへ(タイトルは黒からフェードインする)
         s.Do([] { PlaySe(SeType::SceneChange); });
         s.Tween(&w.black, 1.0f, 18, Ease::Linear);
         s.Wait(10);
 
-        // 第一ボス前へ
+        s.OnFinish([] { ChangeScene(Scene::Title); });
+    }
+
+    void BuildTutorial() {
+        Sequence& s = seqTutorial;
+        s.Clear();
+
+        // タイトルの暗転 → チュートリアル
+        s.Do([] { w.tutorial = true; Tutorial::Init(); });
+        s.WaitFor([] { Tutorial::Update(); return Tutorial::IsFinished(); });
+
+        // カーテンが閉じて暗転。w.tutorialは立てたままにして、閉じきるまでチュートリアルの画面を描き続ける
+        s.Do([] { ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.02f); });
+        s.Tween(&w.curtain, 1.0f, 45, Ease::InOut);
+        s.Tween(&w.black, 1.0f, 18, Ease::Linear);
+        s.Wait(10);
+
+        // 第一ボスの画面へ。上のゲートから落ちてくるイベントは BuildPre
         s.OnFinish([] { pendingPre = true; ChangeScene(Scene::Play); });
     }
 
@@ -1176,17 +1202,29 @@ constexpr SeType kSeRumble   = SeType::WingScrew;             // 地鳴り・震
 
 } // namespace
 
-// ============================================================ シーン(OP)
+// ============================================================ シーン(OP / チュートリアル)
+namespace Story {
+    void RequestOpening(bool openingOnly) { openingRequested = openingOnly; }
+}
+
 void InitStory(void) {
     LoadTextures();
     w = World{};
     overlay = false;
+    skipOut = false;
+    skipFade = 0.0f;
     BubbleReset();
-    ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.03f);   // チュートリアル最初の選択は無音(タイトルのBGMが残っていてもフェードで止める)
-    BuildOpening();
-    seqOpening.LoadTextures();   // このシーンで使うセリフ画像をここで読み込む
-    seqOpening.Start();
-    cur = &seqOpening;
+    if (openingRequested) {
+        BuildOpening();
+        cur = &seqOpening;
+    }
+    else {
+        ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.03f);   // チュートリアル最初の選択は無音(タイトルのBGMが残っていてもフェードで止める)
+        BuildTutorial();
+        cur = &seqTutorial;
+    }
+    cur->LoadTextures();   // このシーンで使うセリフ画像をここで読み込む
+    cur->Start();
     ResetInput();
 }
 
@@ -1210,6 +1248,7 @@ void DrawStory(void) {
     if (!w.tutorial) DrawEventHint();   // 早送り・スキップの案内は常時(チュートリアル中はTutorial側)
     DrawFade(0x000000, w.black);
     DrawFade(0xFFFFFF, w.white);
+    DrawFade(0x000000, skipFade);
 }
 
 // ============================================================ オーバーレイ(ボス前後)
@@ -1266,6 +1305,7 @@ namespace Story {
 
     bool UpdateOverlay() {
         if (holdPlayer) ++w.animFrame;   // 待機中も立ち絵のアニメを進める
+        if (!skipOut && !IsSkipping()) skipFade = Clamp01(skipFade - kSkipFadeStep);   // スキップ後の明転
         if (!overlay) return false;
         if (actorsNeedProjection) {
             ProjectActors();
@@ -1303,6 +1343,7 @@ namespace Story {
     void DrawOverlay() {
         if (!overlay) {
             if (holdPlayer) DrawPlayerSprite();   // 演出が終わったあと、戦闘が始まるまでの立ち絵
+            DrawFade(0x000000, skipFade);
             return;
         }
         if (w.bg == Bg::Castle) DrawCastle();
@@ -1312,6 +1353,7 @@ namespace Story {
         if (!w.tutorial) DrawEventHint();   // 早送り・スキップの案内は常時(チュートリアル中はTutorial側)
         DrawFade(0x000000, w.black);
         DrawFade(0xFFFFFF, w.white);
+        DrawFade(0x000000, skipFade);
     }
 
     void StartBoss3Pre(std::function<void()> onFinish) {

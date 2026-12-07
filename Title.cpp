@@ -11,6 +11,8 @@
 #include <cmath>
 #include <string>
 
+namespace Story { void RequestOpening(bool openingOnly); }   // Story.cpp: 次のStoryシーンで流すもの(true=OP / false=チュートリアル)
+
 namespace {
 
 	// 設定
@@ -19,7 +21,8 @@ namespace {
 	const unsigned int kPink = 0xFF78BCFF;                       // 触手L(ピンク)
 	const unsigned int kViolet = 0xB07CFFFF;
 	const unsigned int kMint = 0x62E07AFF;                       // 触手R(緑)
-	const unsigned int kModeColor[2] = { 0x62E07AFF, 0xB07CFFFF };   // START=ミント / OPTION=紫
+	const int kPlateCount = 3;
+	const unsigned int kModeColor[kPlateCount] = { 0x62E07AFF, 0xFF78BCFF, 0xB07CFFFF };   // START=ミント / OPENING=ピンク / OPTION=紫
 	const unsigned int kWhite = 0xFFFFFFFF;
 
 	const float kPi = 3.14159265f;
@@ -53,10 +56,11 @@ namespace {
 	const float kGripTurns = 1.0f;                               // 杭に巻く周数
 
 	// モード選択の板
-	const float kPlateW = 420.0f;
-	const float kPlateH = 92.0f;
+	const float kPlateW = 360.0f;                                //画像を少し縮める
+	const float kPlateH = kPlateW * 92.0f / 420.0f;
 	const float kPlateY = 520.0f;
-	const float kPlateX[2] = { 410.0f, 870.0f };
+	const float kPlateX[kPlateCount] = { 250.0f, 640.0f, 1030.0f };
+	const float kPlateRise = 320.0f;                             // 中央の板が画面の下から上がってくる距離
 	const float kPlateSlide = 900.0f;                            // 板が画面の横から入ってくる距離
 	const float kHangLen = kPlateH * 0.5f + 14.0f;               // GP(ぶら下がる点)から板の中心までの長さ
 
@@ -93,8 +97,9 @@ namespace {
 
 	// モード選択の板(板の番号と中身)
 	const int kChoiceStart = 0;                                  // 左の板: ゲームスタート
-	const int kChoiceOption = 1;                                 // 右の板: オプション
-	const char kPlateFile[2][24] = { "plate_normal.png", "plate_option.png" };   // 板の画像(左がSTART、右がOPTION)
+	const int kChoiceOpening = 1;                                // 中央の板: OPをもう一度見る
+	const int kChoiceOption = 2;                                 // 右の板: オプション
+	const char kPlateFile[kPlateCount][24] = { "plate_normal.png", "plate_movie.png", "plate_option.png" };   // 板の画像(左から順)
 
 	// オプション画面(画像はすべて kTexDir に置く)
 	const int kOptRows = 5;                                      // 0=BGM 1=SE 2=VIBRATION 3=FULLSCREEN 4=BACK
@@ -143,7 +148,7 @@ namespace {
 
 	struct Sprites {
 		bool loaded = false;
-		Spr hintPad, bgTitle, bgNext, logo[5], armor, gp, bead, plate[2], getReady, hint;
+		Spr hintPad, bgTitle, bgNext, logo[5], armor, gp, bead, plate[kPlateCount], getReady, hint;
 		Spr optBg, optDeco, optPanel, optTitle, optRow, optLabel[kOptRows], optHintPad, optTrack, optFill, optKnob, optOff, optOn, optDigits, optHint;   // オプション画面
 		int tentacleTex = -1;            // 本編の触手の画像
 	};
@@ -166,7 +171,7 @@ namespace {
 		}
 		spr.armor = LoadSpr("armor_piece.png", 220.0f, 220.0f);
 		spr.gp = LoadSpr("gp.png", 64.0f, 64.0f);
-		for (int i = 0; i < 2; ++i) { spr.plate[i] = LoadSpr(kPlateFile[i], 420.0f, 92.0f); }
+		for (int i = 0; i < kPlateCount; ++i) { spr.plate[i] = LoadSpr(kPlateFile[i], 420.0f, 92.0f); }
 		// オプション画面の画像(仮絵は resources/texture/title/opt_*.png)
 		spr.hint = LoadSpr("hint.png", 460.0f, 36.0f);
 		spr.hintPad = LoadSpr("hint_pad.png", 460.0f, 36.0f);   // コントローラー接続中のヒント
@@ -443,7 +448,7 @@ namespace {
 	int frame = 0;                       // タイトルに入ってからの経過
 	int introT = 0, menuT = 0, pickT = 0;   // 各場面の経過
 	int fadeInT = 0;                     // 最初の暗転フェードの経過
-	int selected = 0;                    // 今選んでいる板(0=START 1=OPTION)
+	int selected = 0;                    // 今選んでいる板(0=START 1=OPENING 2=OPTION)
 	int chosen = 0;                      // 決定した板
 	float flash = 0.0f;                  // 白い閃光(0〜1。画面が外れる瞬間だけ光る)
 	int optRow = 0;                      // オプション画面で選んでいる行
@@ -451,10 +456,17 @@ namespace {
 	int returnT = 0;                     // 画面が戻ってくる演出の経過
 	float optDisp[2] = { 10.0f, 10.0f }; // スライダーの見た目の値(目標へなめらかに追いかける)
 	float optToggle[2] = { 1.0f, 0.0f }; // スイッチの見た目(0=OFF 1=ON)
-	float swingTheta[2] = { 0.0f, 0.0f };      // 板の揺れの角度(ラジアン。0がまっすぐ)
-	float swingOmega[2] = { 0.0f, 0.0f };      // 板の揺れの速さ
-	float swingPivotX[2] = { 0.0f, 0.0f };     // 1フレーム前のGPのx
-	float swingPivotVel[2] = { 0.0f, 0.0f };   // 1フレーム前のGPの速さ
+	float swingTheta[kPlateCount] = {};        // 板の揺れの角度(ラジアン。0がまっすぐ)
+	float swingOmega[kPlateCount] = {};        // 板の揺れの速さ
+	float swingPivotX[kPlateCount] = {};       // 1フレーム前のGPのx
+	float swingPivotVel[kPlateCount] = {};     // 1フレーム前のGPの速さ
+
+	// 決定した板を引っぱる向き(触手がいる方向)。START=左から / OPENING=上から / OPTION=右から
+	bool PickFromTop() { return chosen == kChoiceOpening; }
+	Vector2 PickVec() {
+		if (PickFromTop()) { return { 0.0f, -1.0f }; }
+		return { (chosen == kChoiceOption) ? 1.0f : -1.0f, 0.0f };
+	}
 
 	void ResetSwing(int t);              // 下で定義(板の揺れを止まった状態に戻す)
 
@@ -525,26 +537,33 @@ namespace {
 
 	// 散る部品の今の位置。画面が外れた瞬間の位置(homeX,homeY)から、勢いよく飛び出して、重みで落ちる
 	Pose ScatterPose(float homeX, float homeY, const Scatter& sc) {
-		const float dir = (chosen == 0) ? -1.0f : 1.0f;
+		const Vector2 pull = PickVec();
 		const float u = (phase == Phase::Done) ? 200.0f : static_cast<float>(pickT - kPickGrab);
 		Pose p;
-		p.x = homeX + dir * 14.0f + sc.vx * u;                   // 14pxは、外れた瞬間の画面のずれ分
-		p.y = homeY + sc.vy * u + 0.5f * kFallGravity * u * u;
+		p.x = homeX + pull.x * 14.0f + sc.vx * u;                // 14pxは、外れた瞬間の画面のずれ分
+		p.y = homeY + pull.y * 14.0f + sc.vy * u + 0.5f * kFallGravity * u * u;
 		p.ang = sc.spin * u;
 		p.alpha = 1.0f;
 		return p;
 	}
 
-	// 板iのGP(ぶら下がる点)のx。NORMALは左から、HARDは右から、行き過ぎてから戻るイージングで入ってくる
+	// 板iのGP(ぶら下がる点)のx。左右の板は横から、行き過ぎてから戻るイージングで入ってくる
 	float PlatePivotX(int i, int t) {
-		const float dir = (i == 0) ? -1.0f : 1.0f;               // 板のいる側(左=-1 右=+1)
-		const float u = Clamp01((t - i * 14) / 44.0f);
+		if (i == kChoiceOpening) { return kPlateX[i]; }          // 中央の板は下から上がるので、横には動かない
+		const float dir = (i == kChoiceStart) ? -1.0f : 1.0f;    // 板のいる側(左=-1 右=+1)
+		const float u = Clamp01((t - (i == kChoiceStart ? 0 : 14)) / 44.0f);
 		return kPlateX[i] + dir * (1.0f - EaseOutBack(u)) * kPlateSlide;
+	}
+
+	// 中央の板が下から上がってくる分のずれ
+	float PlateRiseY(int i, int t) {
+		if (i != kChoiceOpening) { return 0.0f; }
+		return (1.0f - EaseOutBack(Clamp01((t - 6) / 44.0f))) * kPlateRise;
 	}
 
 	// 揺れを止まった状態に戻す(tはその時のmenuT)
 	void ResetSwing(int t) {
-		for (int i = 0; i < 2; ++i) {
+		for (int i = 0; i < kPlateCount; ++i) {
 			swingTheta[i] = 0.0f;
 			swingOmega[i] = 0.0f;
 			swingPivotX[i] = PlatePivotX(i, t);
@@ -554,7 +573,8 @@ namespace {
 
 	// GPの加速に引っぱられて板が振り子。(止まる時の勢いで揺れる)
 	void UpdateSwing() {
-		for (int i = 0; i < 2; ++i) {
+		if (phase == Phase::Menu && menuT == 36) { swingOmega[kChoiceOpening] += 0.035f; }   // 中央の板は着いた勢いで軽く揺らす
+		for (int i = 0; i < kPlateCount; ++i) {
 			const float px = PlatePivotX(i, menuT);
 			const float vel = px - swingPivotX[i];
 			float acc = vel - swingPivotVel[i];
@@ -579,21 +599,28 @@ namespace {
 
 	// 選択肢の板iの今の位置。GPからぶら下がって、揺れる
 	Pose PlatePose(int i) {
-		const float dir = (i == 0) ? -1.0f : 1.0f;               // 板のいる側(左=-1 右=+1)
+		const Vector2 pull = PickVec();                          // 引っぱられる向き(選ばれた板だけが使う)
 		const float theta = swingTheta[i];
 		Pose p = { PlatePivotX(i, menuT) - kHangLen * std::sin(theta),
-			kPlateY - kHangLen + kHangLen * std::cos(theta), theta, 1.0f };
+			kPlateY - kHangLen + kHangLen * std::cos(theta) + PlateRiseY(i, menuT), theta, 1.0f };
 		if (phase == Phase::Pick || phase == Phase::Done) {
 			if (i == chosen) {                                   // 掴まれた板は、触手のほうへ引っぱられて、最後に引き剥がされる
 				const float strain = Clamp01(static_cast<float>(pickT - kPickReach) / (kPickGrab - kPickReach));
-				p.x += dir * 10.0f * strain * strain;            // 引っぱられて、少し触手のほうへ寄る
+				p.x += pull.x * 10.0f * strain * strain;         // 引っぱられて、少し触手のほうへ寄る
+				p.y += pull.y * 10.0f * strain * strain;
 				const int rip = pickT - kPickGrab;
 				if (rip > 0) {
 					const float v = Clamp01(static_cast<float>(rip) / kPickPullLen);
 					const float e = v * v;                           // 立ち上がりを速く(外れた瞬間にバッと飛ぶ)
-					p.x += dir * e * 1300.0f;
-					p.y -= e * 220.0f;
-					p.ang += dir * e * 1.1f;
+					if (PickFromTop()) {                             // 上へ持っていかれる
+						p.y -= e * 900.0f;
+						p.ang += e * 0.5f;
+					}
+					else {
+						p.x += pull.x * e * 1300.0f;
+						p.y -= e * 220.0f;
+						p.ang += pull.x * e * 1.1f;
+					}
 				}
 			}
 			else {                                             // 選ばれなかった板は消える
@@ -719,13 +746,13 @@ namespace {
 			++menuT;
 			if (menuT >= kMenuReady && canInput) {
 				if (CheckInputAction(InputAction::SelectLeft)) {
-					selected = 0;
+					if (selected > 0) { --selected; }
 
 					PlaySe(SeType::MoveCursor);
 
 				}
 				if (CheckInputAction(InputAction::SelectRight)) {
-					selected = 1;
+					if (selected < kPlateCount - 1) { ++selected; }
 
 					PlaySe(SeType::MoveCursor);
 				}
@@ -736,6 +763,10 @@ namespace {
 					if (chosen == kChoiceStart) {
 						PlaySe(SeType::GameStartJingle);
 						ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.012f);   // ゲームスタート: BGMをフェードアウト(約1.4秒)
+					}
+					else if (chosen == kChoiceOpening) {
+						PlaySe(SeType::Confirm);
+						ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.012f);   // OPENING: OPの曲に替えるのでフェードアウト
 					}
 					else {
 						PlaySe(SeType::Confirm);                           // OPTION: BGMは流したまま
@@ -755,7 +786,8 @@ namespace {
 				else {
 					phase = Phase::Done;
 					ChangeModeFade(ModeFade::FadeOut);
-					ChangeFadeTarget(FadeTarget::Story);   // タイトル → OP演出(Story) → Play
+					Story::RequestOpening(chosen == kChoiceOpening);
+					ChangeFadeTarget(FadeTarget::Story);   // START: チュートリアル → Play / OPENING: OP → タイトル
 				}
 			}
 			break;
@@ -780,17 +812,23 @@ namespace {
 	// 画面シート(背景)の変形を決める(ふだんは動かない。板を引き剥がした瞬間、背景が外れて落ちる。文字は別にバラバラに散る)
 	void ApplySheet() {
 		sheet = Sheet();
-		const float dir = (chosen == 0) ? -1.0f : 1.0f;          // 触手のいる側(左=-1 右=+1)
+		const Vector2 pull = PickVec();                          // 触手のいる方向
 		if (phase == Phase::Done || (phase == Phase::Pick && pickT >= kPickGrab)) {
 			// 外れたら触手のほうへ少し飛び出し、あとは重みで落ちる(回りながら加速して、画面の下へ消える)
 			const float u = (phase == Phase::Done) ? 200.0f : static_cast<float>(pickT - kPickGrab);
-			sheet.off = { dir * (14.0f + 6.0f * u), -6.0f * u + 0.5f * kFallGravity * u * u };
-			sheet.ang = -dir * (0.008f * u + 0.00025f * u * u);  // GPのあった側が浮いて、反対側が下がる(回りすぎない程度)
+			if (PickFromTop()) {                                 // 上から引かれた時は持ち上がってから落ちる
+				sheet.off = { 0.0f, -14.0f - 9.0f * u + 0.5f * kFallGravity * u * u };
+				sheet.ang = 0.0015f * u + 0.00008f * u * u;
+			}
+			else {
+				sheet.off = { pull.x * (14.0f + 6.0f * u), -6.0f * u + 0.5f * kFallGravity * u * u };
+				sheet.ang = -pull.x * (0.008f * u + 0.00025f * u * u);  // GPのあった側が浮いて、反対側が下がる(回りすぎない程度)
+			}
 		}
 		else if (phase == Phase::Pick && pickT >= kPickReach) {
 			// 触手が板のGPを掴んで引っぱる間:画面ぜんぶが触手の側へ引かれて、ガタガタ震える(外れそうな感じ)
 			const float p = Clamp01(static_cast<float>(pickT - kPickReach) / (kPickGrab - kPickReach));
-			sheet.off = { dir * 14.0f * p * p + std::sin(pickT * 2.6f) * 3.0f * p, std::sin(pickT * 3.1f + 1.0f) * 2.0f * p };
+			sheet.off = { pull.x * 14.0f * p * p + std::sin(pickT * 2.6f) * 3.0f * p, pull.y * 14.0f * p * p + std::sin(pickT * 3.1f + 1.0f) * 2.0f * p };
 		}
 		else if (phase == Phase::Return) {
 			// 設定画面から、引きはがした画面が上から戻ってくる(行き過ぎずにすっと落ち着く)
@@ -890,14 +928,17 @@ namespace {
 		GripPoint(g.x, g.y, 13.0f, col, frame * (sel ? 0.10f : 0.03f), a);
 	}
 
-	// 選んだ側の画面端から伸びて、板のGPを掴んで引っぱり、引き剥がす触手。gpは板のGPの画面上の位置
+	// 選んだ側の画面端(OPENINGは上)から伸びて、板のGPを掴んで引っぱり、引き剥がす触手。gpは板のGPの画面上の位置
 	void DrawPickTentacle(const Vector2& gp) {
 		if (phase != Phase::Pick) { return; }
-		const Vector2 root = { chosen == 0 ? -80.0f : kScreenW + 80.0f, kPlateY - kHangLen + 60.0f };
+		const bool fromLeft = PickVec().x < 0.0f;
+		Vector2 root = { fromLeft ? -80.0f : kScreenW + 80.0f, kPlateY - kHangLen + 60.0f };
+		if (PickFromTop()) { root = { kPlateX[kChoiceOpening] + 70.0f, -80.0f }; }   // 上から。まっすぐすぎないよう少し右にずらす
 		const float reach = EaseOutCubic(static_cast<float>(pickT) / kPickReach);
 		const float strain = Clamp01(static_cast<float>(pickT - kPickReach) / (kPickGrab - kPickReach));
 		const float loose = pickT < kPickReach ? 1.0f : (pickT < kPickGrab ? 1.0f - 0.8f * strain : 0.5f);   // 引っぱるほど張る
-		Tentacle(root, gp, reach, chosen == 0 ? 1.0f : -1.0f, loose, chosen == 0 ? kPink : kMint, frame);                               // 左から来たらピンク、右なら緑(本編と同じ)
+		const unsigned int tint = (fromLeft || PickFromTop()) ? kPink : kMint;
+		Tentacle(root, gp, reach, fromLeft ? 1.0f : -1.0f, loose, tint, frame);   // 右から来たら緑、左と上はピンク
 	}
 
 	// 衝撃の閃光と、最初の暗転(どの画面にも一番上にかぶせる)
@@ -1005,7 +1046,7 @@ void DrawTitle(void) {
 		DrawOverlays();
 		return;
 	}
-	const float dir = (chosen == 0) ? -1.0f : 1.0f;
+	const Vector2 pull = PickVec();
 	// 板が引き剥がされて、画面ぜんぶ(外装)が外れたあとか
 	const bool released = (phase == Phase::Pick && pickT >= kPickGrab) || phase == Phase::Done;
 	const bool lifted = released || phase == Phase::Return;   // 画面が浮いている(外れて落ちる / 戻ってくる)
@@ -1023,8 +1064,7 @@ void DrawTitle(void) {
 	DrawArmor();
 	Vector2 gpOnScreen = { 0.0f, 0.0f };               // 引っぱられている板のGPの、画面上の位置
 	if (phase == Phase::Menu || phase == Phase::Return || (phase == Phase::Pick && !released)) {
-		DrawPlate(0, PlatePose(0));                    // 外れるまでは、板もシートの上にある
-		DrawPlate(1, PlatePose(1));
+		for (int i = 0; i < kPlateCount; ++i) { DrawPlate(i, PlatePose(i)); }   // 外れるまでは、板もシートの上にある
 		if (phase == Phase::Pick) {
 			const Pose p = PlatePose(chosen);
 			const Vector2 g = Local(p, 0.0f, -kHangLen);
@@ -1040,7 +1080,8 @@ void DrawTitle(void) {
 	if (phase == Phase::Pick) {
 		if (released) {                                // 板はシートから離れて、触手に持っていかれる
 			Pose p = PlatePose(chosen);
-			p.x += dir * 14.0f;                        // 外れた瞬間の、シートのずれ分を引き継ぐ
+			p.x += pull.x * 14.0f;                     // 外れた瞬間の、シートのずれ分を引き継ぐ
+			p.y += pull.y * 14.0f;
 			DrawPlate(chosen, p);
 			gpOnScreen = Local(p, 0.0f, -kHangLen);
 		}
