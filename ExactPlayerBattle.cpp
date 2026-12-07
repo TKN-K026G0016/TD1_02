@@ -249,6 +249,38 @@ namespace ExactPlayerMotion {
 	const int kAnimationFrameCount = 6;
 	const int kAnimationSpeed = 5;
 
+	static void DrawPlayerBody(Vector2 position, bool facingRight, int texture, int animationFrame,
+		ExactPlayerBattle::PlayerAnimState animation) {
+		if (texture < 0) return;
+		const auto sprite = ExactPlayerBattle::GetPlayerSprite(texture, animationFrame);
+		const auto& frame = sprite.frame;
+		const float sideX = (facingRight ? 1.0f : -1.0f) * sprite.width * 0.5f;
+		const float cx = position.x + ExactPlayerBattle::playerShakeX;
+		const float bottomY = position.y + kPlayerHalfH + ExactPlayerBattle::playerShakeY;
+		const float topY = bottomY - sprite.height;
+		const int x0 = static_cast<int>(cx - sideX), x1 = static_cast<int>(cx + sideX);
+		const int y0 = static_cast<int>(topY), y1 = static_cast<int>(bottomY);
+		ExactPlayerBattle::DrawBodyOutline(animation, [&](int outlineHandle, unsigned int color) {
+			WorldQuad(x0, y0, x1, y0, x0, y1, x1, y1,
+				frame.x, frame.y, frame.w, frame.h, outlineHandle, color);
+		});
+		WorldQuad(x0, y0, x1, y0, x0, y1, x1, y1,
+			frame.x, frame.y, frame.w, frame.h, texture, ExactPlayerBattle::BodyTint());
+		ExactPlayerBattle::lastBodyTex = RenderCamera::Visible() ? texture : -1;
+		ExactPlayerBattle::lastBodyQuad[0] = x0; ExactPlayerBattle::lastBodyQuad[1] = y0;
+		ExactPlayerBattle::lastBodyQuad[2] = x1; ExactPlayerBattle::lastBodyQuad[3] = y0;
+		ExactPlayerBattle::lastBodyQuad[4] = x0; ExactPlayerBattle::lastBodyQuad[5] = y1;
+		ExactPlayerBattle::lastBodyQuad[6] = x1; ExactPlayerBattle::lastBodyQuad[7] = y1;
+		if (ExactPlayerBattle::largeArena || RenderCamera::IsOverride()) {
+			for (int i = 0; i < 8; i += 2) {
+				const auto point = Screen(ExactPlayerBattle::lastBodyQuad[i], ExactPlayerBattle::lastBodyQuad[i + 1]);
+				ExactPlayerBattle::lastBodyQuad[i] = point.x;
+				ExactPlayerBattle::lastBodyQuad[i + 1] = point.y;
+			}
+		}
+		ExactPlayerBattle::lastBodySrc[0] = frame.x; ExactPlayerBattle::lastBodySrc[1] = frame.y;
+		ExactPlayerBattle::lastBodySrc[2] = frame.w; ExactPlayerBattle::lastBodySrc[3] = frame.h;
+	}
 
 	// 操作
 	const PadButton kPadTentL = kPadButton8;         // L2
@@ -2369,44 +2401,8 @@ namespace ExactPlayerMotion {
 #pragma endregion
 
 				camera.Set(RenderCamera::Player);
-				// プレイヤー画像だけ描画倍率を1.0倍に固定する。
-				// 1コマ64x64pxの画像は、ゲーム画面でも64x64pxで表示する。
-				// kPlayerW/Hは物理・当たり判定用のため変更しない。
-				{
-					if (playerTex >= 0) {
-						const auto sprite = ExactPlayerBattle::GetPlayerSprite(playerTex, animationFrame);
-						const auto& frameSource = sprite.frame;
-						const float drawW = sprite.width;
-						const float drawH = sprite.height;
-						const float sideX = (player.isFacingRight ? 1.0f : -1.0f) * drawW * 0.5f;
-						const float cx = player.pos.x + ExactPlayerBattle::playerShakeX;
-						const float drawBottomY = player.pos.y + kPlayerHalfH + ExactPlayerBattle::playerShakeY;
-						const float drawTopY = drawBottomY - drawH;
-						{
-							const int qx0 = static_cast<int>(cx - sideX), qx1 = static_cast<int>(cx + sideX);
-							const int qy0 = static_cast<int>(drawTopY), qy1 = static_cast<int>(drawBottomY);
-							ExactPlayerBattle::DrawBodyOutline(playerAnim, [&](int outlineHandle, unsigned int oc) {
-								WorldQuad(qx0, qy0, qx1, qy0, qx0, qy1, qx1, qy1,
-									frameSource.x, frameSource.y, frameSource.w, frameSource.h, outlineHandle, oc);
-								});
-						}
-						WorldQuad(
-							static_cast<int>(cx - sideX), static_cast<int>(drawTopY),
-							static_cast<int>(cx + sideX), static_cast<int>(drawTopY),
-							static_cast<int>(cx - sideX), static_cast<int>(drawBottomY),
-							static_cast<int>(cx + sideX), static_cast<int>(drawBottomY),
-							frameSource.x, frameSource.y, frameSource.w, frameSource.h,
-							playerTex, ExactPlayerBattle::BodyTint());
-						ExactPlayerBattle::lastBodyTex = RenderCamera::Visible() ? playerTex : -1;
-						ExactPlayerBattle::lastBodyQuad[0] = static_cast<int>(cx - sideX); ExactPlayerBattle::lastBodyQuad[1] = static_cast<int>(drawTopY);
-						ExactPlayerBattle::lastBodyQuad[2] = static_cast<int>(cx + sideX); ExactPlayerBattle::lastBodyQuad[3] = static_cast<int>(drawTopY);
-						ExactPlayerBattle::lastBodyQuad[4] = static_cast<int>(cx - sideX); ExactPlayerBattle::lastBodyQuad[5] = static_cast<int>(drawBottomY);
-						ExactPlayerBattle::lastBodyQuad[6] = static_cast<int>(cx + sideX); ExactPlayerBattle::lastBodyQuad[7] = static_cast<int>(drawBottomY);
-						if (ExactPlayerBattle::largeArena || RenderCamera::IsOverride()) { for (int i = 0;i < 8;i += 2) { auto p = Screen(ExactPlayerBattle::lastBodyQuad[i], ExactPlayerBattle::lastBodyQuad[i + 1]); ExactPlayerBattle::lastBodyQuad[i] = p.x; ExactPlayerBattle::lastBodyQuad[i + 1] = p.y; } }
-						ExactPlayerBattle::lastBodySrc[0] = frameSource.x; ExactPlayerBattle::lastBodySrc[1] = frameSource.y;
-						ExactPlayerBattle::lastBodySrc[2] = frameSource.w; ExactPlayerBattle::lastBodySrc[3] = frameSource.h;
-					}
-				}
+				// プレイヤー画像は本編・チュートリアルで同じ描画処理を使う。
+				ExactPlayerMotion::DrawPlayerBody(player.pos, player.isFacingRight, playerTex, animationFrame, playerAnim);
 
 #pragma region 触手ガイド
 				camera.Set(RenderCamera::Aim);
@@ -2790,6 +2786,13 @@ namespace ExactPlayerBattle {
 			static_cast<int>(std::lround(static_cast<float>(height) - center.y)), height, legacyWorld);
 		const int px = (std::max)(1, RenderCameraDraw::Size(static_cast<int>(std::lround(radius)), legacyWorld));
 		if (RenderCamera::Visible()) Novice::DrawEllipse(screen.x, screen.y, px, px, 0.0f, color, kFillModeWireFrame);
+	}
+	void DrawBattlePlayerAt(Vector2 screenPosition, bool faceRight, int texture, int animationFrame) {
+		const float previousBlend = lookBlend;
+		lookBlend = 1.0f;
+		RenderCamera::Scope camera(RenderCamera::Player);
+		ExactPlayerMotion::DrawPlayerBody(screenPosition, faceRight, texture, animationFrame, kAnimIdle);
+		lookBlend = previousBlend;
 	}
 
 	void DrawPlayerBodyLast() {

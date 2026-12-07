@@ -47,6 +47,8 @@ namespace ExactPlayerBattle {
     void Update(const Vector2* anchors, int count);
     void Draw();
     void DrawPlayerHitbox(Vector2 center, float radius, unsigned int color, bool tentacle = false);
+    // チュートリアルの固定位置デモ用。本編と同じ戦闘時の本体・外枠で描画する。
+    void DrawBattlePlayerAt(Vector2 screenPosition, bool faceRight, int texture, int animationFrame);
     Snapshot GetSnapshot();
     // プレイヤー本体の絵に掛ける色(0xRRGGBBAA)。通常は0xFFFFFFFF。ゲームオーバーで黒くする時に使う。
     void SetPlayerTint(unsigned int color);
