@@ -1,55 +1,78 @@
-// ============================================================================
-// 【このファイルの役割】Scene_Manager.cpp — 画面遷移の管理
-// タイトル・プレイ・ポーズなど現在のシーンを決め、更新・描画を振り分ける。
-// 【読むコツ】①公開関数/定数 → ②初期化 → ③Update → ④Draw の順に追う。
-// 【座標の基本】このボス戦のワールド座標は右が+X、上が+Y。画面描画時に変換。
-// 【編集の約束】今回は元の計算・条件式は変えず、説明コメントを追加。
-// ============================================================================
+// シーン遷移を管理する。
 
 #include "Scene_Manager.h"
-#include "Texture.h"
+#include "GameViewport.h"
 #include "Tool.h"
 #include "Common.h"
 
 #include "Title.h"
+#include "Story.h"
 #include "Play.h"
 #include "Pause.h"
+#include "GameOver.h"
+
+#include "Stage.h"
+#include "Camera.h"
+#include "StageBattleContext.h"
+
+#include "Result.h"
+#include "Ending.h"
+#include "Stage.h"
+
 
 #pragma region データ: シーン関係
 
 // 初期化関数の配列
-static constexpr void (*InitFuncs[ToInt(Scene::Count)])(void) = {
+static constexpr void (*InitFuncs[])(void) = {
 	InitTitle,
+	InitStory,
 	InitPlay,
 	InitPause,
+	InitGameOver,
+
+	InitResult,
+	InitEnding,
+
 };
 
 // アップデート関数の配列
-static constexpr void (*UpdateFuncs[ToInt(Scene::Count)])(void) = {
+static constexpr void (*UpdateFuncs[])(void) = {
 	UpdateTitle,
+	UpdateStory,
 	UpdatePlay,
 	UpdatePause,
+	UpdateGameOver,
+
+	UpdateResult,
+	UpdateEnding,
 };
 
 // 描画関数の配列
-static constexpr void (*DrawFuncs[ToInt(Scene::Count)])(void) = {
+static constexpr void (*DrawFuncs[])(void) = {
 	DrawTitle,
+	DrawStory,
 	DrawPlay,
 	DrawPause,
+	DrawGameOver,
+
+	DrawResult,
+	DrawEnding,
+
 };
 
+// シーン追加時に関数登録が漏れたら、実行時ではなくコンパイル時に検出する。
+static_assert(sizeof(InitFuncs) / sizeof(InitFuncs[0]) == ToInt(Scene::Count), "Missing scene init");
+static_assert(sizeof(UpdateFuncs) / sizeof(UpdateFuncs[0]) == ToInt(Scene::Count), "Missing scene update");
+static_assert(sizeof(DrawFuncs) / sizeof(DrawFuncs[0]) == ToInt(Scene::Count), "Missing scene draw");
+
 //現在のシーン
-static Scene nowScene = Scene::Title;
+static Scene nowScene = Scene::Story;   // 起動したらまずOPを流し、終わったらタイトルへ
 
 #pragma endregion
 
 #pragma region データ: フェード関係
 
 struct FadePanel {
-	Vector2 pos = kWindowCenter;
-
-	Vector2 size = ConvertVector2(kWindowSize);
-
 	//透明度
 	int fadeAlpha = 0;
 
@@ -60,7 +83,6 @@ struct FadePanel {
 	FadeTarget fadeTarget = FadeTarget::Title;
 };
 FadePanel fadePanel;
-Texture fadePanelTexture = {};
 
 //フェードの速度
 int fadeSpeed = 7;
@@ -75,17 +97,6 @@ Timer waitChangeSceneTimer{ 60 };
 #pragma endregion
 
 #pragma region 関数: フェード関係
-
-// ------------------------------------------------------------------------
-// 【関数】GetTextureFadePanel()
-//  現在の状態や計算結果を返すための問い合わせ関数。
-// 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
-// ------------------------------------------------------------------------
-static void GetTextureFadePanel(void) {
-	if (fadePanelTexture.tHandle == -1) {
-		fadePanelTexture = GetTexture(TextureType::White1x1);
-	}
-}
 
 // ------------------------------------------------------------------------
 // 【関数】MoveFadePanel()
@@ -121,16 +132,29 @@ static void MoveFadePanel(void) {
 				case FadeTarget::Title:
 					ChangeScene(Scene::Title);
 					break;
+				case FadeTarget::Story:
+					ChangeScene(Scene::Story);
+					break;
 				case FadeTarget::Play:
 					ChangeScene(Scene::Play);
+					break;
+				case FadeTarget::Continue:
 
+					// InitPlay() はステージ1に戻すため、現在のステージだけを再初期化する。
+					RetryStage();
+					UpdateCamera();
+
+					ChangeSceneImmediate(Scene::Play);
+
+					// やり直しは真っ暗な状態から始めて、ゲーム画面へ明けていく。
+					// (Standbyのまま始めると、暗転が明けた直後に画面が急に切り替わって見える)
+					fadePanel.fadeAlpha = alphaMax;
+					fadePanel.nowFadeMode = ModeFade::FadeIn;
+					fadePanel.preFadeMode = ModeFade::FadeIn;   // 初期化(alphaMaxへ戻す処理)を二重に走らせない
 					break;
 				}
 			}
 		}
-
-		//アルファ値に合わせてColorを変更
-		fadePanelTexture.color = (0x00000000 | fadePanel.fadeAlpha);
 
 		break;
 	}
@@ -144,7 +168,7 @@ static void MoveFadePanel(void) {
 		}
 
 		fadePanel.fadeAlpha -= fadeSpeed;
-		if (fadePanel.fadeAlpha >= alphaMin) {
+		if (fadePanel.fadeAlpha <= alphaMin) {
 			fadePanel.fadeAlpha = alphaMin;
 			fadePanel.nowFadeMode = ModeFade::Standby;
 		}
@@ -164,10 +188,9 @@ static void DrawFadePanel(void) {
 		return;
 	}
 
-	//アルファ値に合わせてColorを変更
-	fadePanelTexture.color = (0x00000000 | fadePanel.fadeAlpha);
-
-	DrawTextureAsUI(fadePanelTexture, fadePanel.pos, fadePanel.size, 0.0f);
+	// シーンとゲームUIの上から画面全体を覆う。
+	GameViewport::FillRect(0, 0, kWindowSize.x, kWindowSize.y,
+		static_cast<unsigned int>(fadePanel.fadeAlpha));
 }
 
 #pragma endregion
@@ -178,8 +201,6 @@ static void DrawFadePanel(void) {
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void InitScene(void) {
-	GetTextureFadePanel();
-
 	InitFuncs[ToInt(nowScene)]();
 }
 
@@ -201,12 +222,18 @@ void UpdateScene(void) {
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void DrawScene(void) {
-	if (nowScene == Scene::Pause) {
+	AssetEditor::opened = false;
+
+	if (nowScene == Scene::Pause || nowScene == Scene::GameOver || nowScene == Scene::Result) {
 		DrawPlay();
-		DrawPause();
+		DrawFuncs[ToInt(nowScene)]();
 	}
 	else {
+		const bool preview = nowScene == Scene::Play && StageBattleEditor::UsesLiveViewport();
+		if (preview) GameViewport::Begin();
 		DrawFuncs[ToInt(nowScene)]();
+		if (preview) GameViewport::End();
+		if (nowScene == Scene::Play) StageBattleEditor::Draw();
 	}
 
 	//フェード

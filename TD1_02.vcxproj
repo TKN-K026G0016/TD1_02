@@ -79,7 +79,7 @@
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_WINDOWS;USE_IMGUI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_WINDOWS;USE_IMGUI;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <AdditionalIncludeDirectories>C:\KamataEngine\Adapter;C:\KamataEngine\External\imgui;C:\KamataEngine\External\KamataEngine\include;C:\KamataEngine\External\DirectXTex\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
@@ -113,7 +113,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_WINDOWS;%(PreprocessorDefinitions);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_WINDOWS;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <AdditionalIncludeDirectories>C:\KamataEngine\Adapter;C:\KamataEngine\External\KamataEngine\include;C:\KamataEngine\External\DirectXTex\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
@@ -151,7 +151,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_WINDOWS;USE_IMGUI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_WINDOWS;USE_IMGUI;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <AdditionalIncludeDirectories>C:\KamataEngine\Adapter;C:\KamataEngine\External\imgui;C:\KamataEngine\External\KamataEngine\include;C:\KamataEngine\External\DirectXTex\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
@@ -187,36 +187,72 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Bgm.cpp" />
+    <ClCompile Include="BossBase.cpp" />
+    <ClCompile Include="BossCloud.cpp" />
+    <ClCompile Include="BossCloudDraw.cpp" />
+    <ClCompile Include="BossCoaster.cpp" />
+    <ClCompile Include="BossCopter.cpp" />
+    <ClCompile Include="BossDraw.cpp" />
+    <ClCompile Include="BossHelpers.cpp" />
     <ClCompile Include="BossVisualEffect.cpp" />
-    <ClCompile Include="Boss_coptar.cpp" />
+    <ClCompile Include="BossArms.cpp" />
     <ClCompile Include="C:\KamataEngine\Adapter\Novice.cpp" />
     <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="CloudStage.cpp" />
+    <ClCompile Include="Cutscene.cpp" />
+    <ClCompile Include="Effect.cpp" />
+    <ClCompile Include="Ending.cpp" />
+    <ClCompile Include="ExactPlayerBattle.cpp" />
+    <ClCompile Include="ExactPlayerSample.cpp" />
+    <ClCompile Include="GameOver.cpp" />
     <ClCompile Include="Input.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Map.cpp" />
     <ClCompile Include="MovingPlatform.cpp" />
     <ClCompile Include="Pause.cpp" />
     <ClCompile Include="Play.cpp" />
+    <ClCompile Include="Play_Ui.cpp" />
+    <ClCompile Include="PortalArenaDraw.cpp" />
     <ClCompile Include="PortalInput.cpp" />
     <ClCompile Include="PortalPlayer.cpp" />
     <ClCompile Include="PortalArena.cpp" />
+    <ClCompile Include="PortalPlayerDraw.cpp" />
     <ClCompile Include="PortalTentacle.cpp" />
+    <ClCompile Include="Result.cpp" />
+    <ClCompile Include="RoundIntro.cpp" />
     <ClCompile Include="Scene_Manager.cpp" />
+    <ClCompile Include="ScoreSystem.cpp" />
     <ClCompile Include="Se.cpp" />
+    <ClCompile Include="Settings.cpp" />
     <ClCompile Include="Stage.cpp" />
+    <ClCompile Include="Stage1.cpp" />
+    <ClCompile Include="Stage2.cpp" />
+    <ClCompile Include="Stage4.cpp" />
+    <ClCompile Include="StageBattle.cpp" />
+    <ClCompile Include="StageBattleDraw.cpp" />
+    <ClCompile Include="StageBattleEditor.cpp" />
+    <ClCompile Include="Story.cpp" />
     <ClCompile Include="Texture.cpp" />
     <ClCompile Include="Timer.cpp" />
     <ClCompile Include="Time_Data.cpp" />
     <ClCompile Include="Title.cpp" />
     <ClCompile Include="Tool.cpp" />
+    <ClCompile Include="Tutorial.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\DirectXGame\3d\Camera.h" />
+    <ClInclude Include="ArmorTensionSystem.h" />
+    <ClInclude Include="AssetEditor.h" />
     <ClInclude Include="Bgm.h" />
+    <ClInclude Include="BossBase.h" />
     <ClInclude Include="BossBattleSettings.h" />
+    <ClInclude Include="BossCloud.h" />
+    <ClInclude Include="BossCombatEditorSettings.h" />
+    <ClInclude Include="BossHelpers.h" />
+    <ClInclude Include="BossPartsEditor.h" />
     <ClInclude Include="BossStage1Tuning.h" />
     <ClInclude Include="BossVisualEffect.h" />
-    <ClInclude Include="Boss_coptar.h" />
+    <ClInclude Include="BossArms.h" />
     <ClInclude Include="C:\KamataEngine\DirectXGame\base\StringUtility.h" />
     <ClInclude Include="C:\KamataEngine\DirectXGame\math\Matrix4x4.h" />
     <ClInclude Include="C:\KamataEngine\DirectXGame\math\Vector2.h" />
@@ -244,13 +280,35 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="C:\KamataEngine\DirectXGame\scene\GameScene.h" />
     <ClInclude Include="C:\KamataEngine\Adapter\Novice.h" />
     <ClInclude Include="Camera.h" />
+    <ClInclude Include="CameraBackgroundTuning.h" />
+    <ClInclude Include="CloudStage.h" />
+    <ClInclude Include="CloudStageSettings.h" />
     <ClInclude Include="Common.h" />
+    <ClInclude Include="CreatorGameRuntime.h" />
+    <ClInclude Include="CreatorRuntimeData.h" />
+    <ClInclude Include="Cutscene.h" />
+    <ClInclude Include="Editor\Map.h" />
+    <ClInclude Include="Editor\stage01.stage.creator_runtime.h" />
+    <ClInclude Include="Editor\StageEditor.h" />
+    <ClInclude Include="Effect.h" />
+    <ClInclude Include="Ending.h" />
+    <ClInclude Include="ExactPlayerBattle.h" />
+    <ClInclude Include="ExactPlayerSample.h" />
+    <ClInclude Include="FinalTuningEditor.h" />
+    <ClInclude Include="GameHudEditor.h" />
+    <ClInclude Include="GameOver.h" />
+    <ClInclude Include="GameViewport.h" />
+    <ClInclude Include="GripPathMath.h" />
     <ClInclude Include="Input.h" />
     <ClInclude Include="Map.h" />
     <ClInclude Include="Matrix.h" />
+    <ClInclude Include="MiniUnityEditor.h" />
     <ClInclude Include="MovingPlatform.h" />
     <ClInclude Include="Pause.h" />
+    <ClInclude Include="PeelEditorSettings.h" />
     <ClInclude Include="Play.h" />
+    <ClInclude Include="PlayerTuning.h" />
+    <ClInclude Include="Play_Ui.h" />
     <ClInclude Include="PortalConfig.h" />
     <ClInclude Include="PortalDraw.h" />
     <ClInclude Include="PortalInput.h" />
@@ -258,15 +316,35 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="PortalPlayer.h" />
     <ClInclude Include="PortalArena.h" />
     <ClInclude Include="PortalTentacle.h" />
+    <ClInclude Include="RenderCamera.h" />
+    <ClInclude Include="RenderCameraDraw.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="Result.h" />
+    <ClInclude Include="RoundIntro.h" />
     <ClInclude Include="Scene_Manager.h" />
+    <ClInclude Include="ScoreSystem.h" />
+    <ClInclude Include="ScrewManagementEditor.h" />
     <ClInclude Include="Se.h" />
+    <ClInclude Include="Settings.h" />
     <ClInclude Include="Stage.h" />
+    <ClInclude Include="Stage1.h" />
+    <ClInclude Include="Stage2.h" />
+    <ClInclude Include="Stage2Gimmicks.h" />
+    <ClInclude Include="Stage2Tuning.h" />
+    <ClInclude Include="Stage4.h" />
+    <ClInclude Include="StageBattle.h" />
+    <ClInclude Include="StageBattleContext.h" />
+    <ClInclude Include="StageBattleDraw.h" />
+    <ClInclude Include="StageCollision.h" />
+    <ClInclude Include="Story.h" />
     <ClInclude Include="Texture.h" />
+    <ClInclude Include="TextureLoad.h" />
+    <ClInclude Include="TileMapEditor.h" />
     <ClInclude Include="Timer.h" />
     <ClInclude Include="Time_Data.h" />
     <ClInclude Include="Title.h" />
     <ClInclude Include="Tool.h" />
+    <ClInclude Include="Tutorial.h" />
     <ClInclude Include="Vector2.h" />
   </ItemGroup>
   <ItemGroup>

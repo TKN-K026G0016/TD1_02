@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="KamataEngine">
@@ -22,21 +22,6 @@
     </Filter>
     <Filter Include="Audio\Se">
       <UniqueIdentifier>{d823e2b9-9c73-4d87-a38a-a14b05ce8910}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Scene">
-      <UniqueIdentifier>{ed5fed5e-4f34-4858-92aa-f969005b3333}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Scene\Pause">
-      <UniqueIdentifier>{3ad5c849-ce05-4084-96f4-35e69f8cf517}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Scene\Play">
-      <UniqueIdentifier>{05d9205c-1096-4002-9c97-bf86405fd362}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Scene\Scene_Manager">
-      <UniqueIdentifier>{fbc06b48-4fa9-4e46-ba03-225e4011e37c}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Scene\Title">
-      <UniqueIdentifier>{130a00a2-709c-483d-b7ee-60423b7c294f}</UniqueIdentifier>
     </Filter>
     <Filter Include="Input">
       <UniqueIdentifier>{f25dc3ee-696c-451a-950c-dd41cf26b816}</UniqueIdentifier>
@@ -67,6 +52,36 @@
     </Filter>
     <Filter Include="Player">
       <UniqueIdentifier>{5c00e8a9-85d2-4231-8cdc-3bc978f8c382}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Effect">
+      <UniqueIdentifier>{6431fd30-e6a2-4565-a2e4-70e80b612712}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene">
+      <UniqueIdentifier>{ed5fed5e-4f34-4858-92aa-f969005b3333}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\Pause">
+      <UniqueIdentifier>{3ad5c849-ce05-4084-96f4-35e69f8cf517}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\Play">
+      <UniqueIdentifier>{05d9205c-1096-4002-9c97-bf86405fd362}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\Scene_Manager">
+      <UniqueIdentifier>{fbc06b48-4fa9-4e46-ba03-225e4011e37c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\Title">
+      <UniqueIdentifier>{130a00a2-709c-483d-b7ee-60423b7c294f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Play_Ui">
+      <UniqueIdentifier>{e117d7d7-f333-438d-a57b-ea53d5b08037}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\cut">
+      <UniqueIdentifier>{8c63b476-322b-4856-9b2c-43af264726ca}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene\tutorial">
+      <UniqueIdentifier>{6fcf4232-2b5b-4798-845a-582e59c76cdb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Boss\BossArms">
+      <UniqueIdentifier>{1b8ce66a-fa3a-4425-bed2-113278432589}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -116,9 +131,6 @@
     <ClCompile Include="Stage.cpp">
       <Filter>Stage</Filter>
     </ClCompile>
-    <ClCompile Include="Boss_coptar.cpp">
-      <Filter>Boss</Filter>
-    </ClCompile>
     <ClCompile Include="BossVisualEffect.cpp">
       <Filter>Boss</Filter>
     </ClCompile>
@@ -136,6 +148,96 @@
     </ClCompile>
     <ClCompile Include="MovingPlatform.cpp">
       <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="ExactPlayerSample.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="ExactPlayerBattle.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="CloudStage.cpp">
+      <Filter>Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="BossBase.cpp">
+      <Filter>Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="BossCloud.cpp">
+      <Filter>Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="BossCloudDraw.cpp">
+      <Filter>Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="BossCoaster.cpp">
+      <Filter>Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="BossCopter.cpp">
+      <Filter>Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="BossDraw.cpp">
+      <Filter>Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="BossHelpers.cpp">
+      <Filter>Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="PortalArenaDraw.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="PortalPlayerDraw.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Stage1.cpp">
+      <Filter>Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Stage2.cpp">
+      <Filter>Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="StageBattle.cpp">
+      <Filter>Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="StageBattleEditor.cpp">
+      <Filter>Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="StageBattleDraw.cpp">
+      <Filter>Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Effect.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="GameOver.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Stage4.cpp">
+      <Filter>Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="RoundIntro.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="Result.cpp">
+      <Filter>KamataEngine</Filter>
+    </ClCompile>
+    <ClCompile Include="ScoreSystem.cpp">
+      <Filter>KamataEngine</Filter>
+    </ClCompile>
+    <ClCompile Include="Play_Ui.cpp">
+      <Filter>Play_Ui</Filter>
+    </ClCompile>
+    <ClCompile Include="Cutscene.cpp">
+      <Filter>Scene\cut</Filter>
+    </ClCompile>
+    <ClCompile Include="Story.cpp">
+      <Filter>Scene\cut</Filter>
+    </ClCompile>
+    <ClCompile Include="Tutorial.cpp">
+      <Filter>Scene\tutorial</Filter>
+    </ClCompile>
+    <ClCompile Include="Ending.cpp">
+      <Filter>Scene\cut</Filter>
+    </ClCompile>
+    <ClCompile Include="BossArms.cpp">
+      <Filter>Boss\BossArms</Filter>
+    </ClCompile>
+    <ClCompile Include="Settings.cpp">
+      <Filter>KamataEngine</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -220,7 +322,6 @@
     <ClInclude Include="C:\KamataEngine\DirectXGame\2d\ImGuiManager.h">
       <Filter>KamataEngine\Include</Filter>
     </ClInclude>
-    <ClInclude Include="Common.h" />
     <ClInclude Include="Matrix.h" />
     <ClInclude Include="Vector2.h" />
     <ClInclude Include="Bgm.h">
@@ -265,9 +366,6 @@
     <ClInclude Include="Stage.h">
       <Filter>Stage</Filter>
     </ClInclude>
-    <ClInclude Include="Boss_coptar.h">
-      <Filter>Boss</Filter>
-    </ClInclude>
     <ClInclude Include="resource.h" />
     <ClInclude Include="BossBattleSettings.h">
       <Filter>Boss</Filter>
@@ -301,6 +399,133 @@
     </ClInclude>
     <ClInclude Include="MovingPlatform.h">
       <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="CreatorGameRuntime.h">
+      <Filter>Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="CreatorRuntimeData.h">
+      <Filter>Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="Editor\StageEditor.h" />
+    <ClInclude Include="ExactPlayerSample.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Common.h" />
+    <ClInclude Include="ExactPlayerBattle.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Stage2Gimmicks.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="ArmorTensionSystem.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="AssetEditor.h" />
+    <ClInclude Include="FinalTuningEditor.h" />
+    <ClInclude Include="MiniUnityEditor.h" />
+    <ClInclude Include="CameraBackgroundTuning.h">
+      <Filter>Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="BossCombatEditorSettings.h">
+      <Filter>Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayerTuning.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="BossPartsEditor.h">
+      <Filter>Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="StageCollision.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="GameHudEditor.h" />
+    <ClInclude Include="TileMapEditor.h">
+      <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="Editor\Map.h">
+      <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="CloudStage.h">
+      <Filter>Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="BossBase.h">
+      <Filter>Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="BossCloud.h">
+      <Filter>Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="BossHelpers.h">
+      <Filter>Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="CloudStageSettings.h">
+      <Filter>Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="GripPathMath.h" />
+    <ClInclude Include="Stage1.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Stage2.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="StageBattle.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="StageBattleContext.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="StageBattleDraw.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="TextureLoad.h">
+      <Filter>Texture</Filter>
+    </ClInclude>
+    <ClInclude Include="Effect.h">
+      <Filter>Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="GameOver.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Stage4.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="PeelEditorSettings.h" />
+    <ClInclude Include="RenderCamera.h">
+      <Filter>Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="RenderCameraDraw.h">
+      <Filter>Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="ScrewManagementEditor.h" />
+    <ClInclude Include="RoundIntro.h">
+      <Filter>Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="Result.h" />
+    <ClInclude Include="ScoreSystem.h" />
+    <ClInclude Include="Play_Ui.h">
+      <Filter>Play_Ui</Filter>
+    </ClInclude>
+    <ClInclude Include="Cutscene.h">
+      <Filter>Scene\cut</Filter>
+    </ClInclude>
+    <ClInclude Include="Story.h">
+      <Filter>Scene\cut</Filter>
+    </ClInclude>
+    <ClInclude Include="Tutorial.h">
+      <Filter>Scene\tutorial</Filter>
+    </ClInclude>
+    <ClInclude Include="Ending.h">
+      <Filter>Scene\cut</Filter>
+    </ClInclude>
+    <ClInclude Include="BossArms.h">
+      <Filter>Boss\BossArms</Filter>
+    </ClInclude>
+    <ClInclude Include="Settings.h" />
+    <ClInclude Include="GameViewport.h" />
+    <ClInclude Include="Editor\stage01.stage.creator_runtime.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Stage2Tuning.h">
+      <Filter>Stage</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

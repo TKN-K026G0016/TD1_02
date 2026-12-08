@@ -2,6 +2,10 @@
 #include "PortalInput.h"
 #include "PortalTentacle.h"
 #include "PortalConfig.h"
+#include "StageCollision.h"
+#include <array>
+#include <span>
+namespace ExactPlayerBattle { struct Snapshot; }
 
 // 衝突した攻撃の種類。Stage.cppがダメージ計算に使う。
 enum class PortalAttackKind { None, Normal, Spin, Grapple };
@@ -10,7 +14,8 @@ class PortalPlayer {
 public:
     void Initialize(Vector2 position);
     // fixedCount個までは移動杭。それ以降はボスの外装取っ掛かり。
-    void Update(const PortalCommands& input, const Vector2* anchors, int anchorCount, int fixedCount = 4);
+    void Update(const PortalCommands& input, const Vector2* anchors,
+        int anchorCount, int fixedCount = 4, int breakableCount = 4);
     int ConsumeArmorPeelRequest();
     // 【外装フック】引っ張っている相手と張力を表示・ボスの姿勢変形に使う。
     bool IsPullingArmor() const { return armorPeelFrames_ > 0; }
@@ -24,13 +29,30 @@ public:
     // ボスが外装スタンから復帰した衝撃。無敵時間とは別に速度だけ吹き飛ばす。
     void ApplyWakeBlast(Vector2 bossPosition, float pushX, float downSpeed); // -1:なし、0..2:剥がしたい外装番号（Stageへ一度だけ通知）
     void Draw() const;
+    // エディターで配置した床・壁との衝突だけ補正。既存移動・触手物理は変更しない。
+    void ResolveStageColliders(Vector2 previousPosition, const StageCollision::Rect* rects, int count);
     const Vector2& GetPosition() const { return position_; }
+    void SyncSamplePose(const ExactPlayerBattle::Snapshot& sample);
+    void QueueSampleArmorPeel(int armorIndex);
+    static float DamageRadius();
+    int HurtFramesLeft() const { return hurtFrames_; }
+    bool CanTakeDamage() const { return hurtFrames_ <= 0 && hp_ > 0; }
+    bool UsesTentacleDamageHitboxes() const { return damageTipCount_ > 0; }
+    std::span<const Vector2> DamageCenters() const {
+        if (UsesTentacleDamageHitboxes()) return { damageTips_.data(),damageTipCount_ };
+        return { &damageBodyCenter_,1 };
+    }
+    // 攻撃の発生元に最も近い、現在の被弾判定の中心を返す。
+    Vector2 DamageTargetNearest(Vector2 origin) const;
+    void DrawDamageHitboxes(bool enabled) const;
+    void DrawDamageHitboxGlow(bool visible) const;
     Vector2 GetVelocity() const { return velocity_; }
     int GetSelectedAnchor() const { return selectedAnchor_; }
     bool IsGripping() const;
+    int GetGrappleMode() const { return grappleMode_; }
     bool IsSpinning() const { return spinFrames_ > 0; }
     bool IsAutoLaunching() const { return launchVisualFrames_ > 0; }
-    bool HasWireMomentum() const { return launchMomentumFrames_ > 0; } // ワイヤー射出後の回避中も有効
+    bool HasWireMomentum() const { return sampleGripping_ || launchMomentumFrames_ > 0; } // ワイヤー射出後の回避中も有効
     bool IsGrounded() const { return grounded_; }
 
     // 【ボス連携】触手・スピンとボス円の接触判定。1フレームで最強の攻撃を返す。
@@ -40,11 +62,35 @@ public:
     bool TakeDamage(int damage, Vector2 source);
     int GetHp() const { return hp_; }
     static constexpr int kMaxHp = 100;
+    int GetMaxHp() const { return maxHp_; }
+    void SetMaxHp(int value) {
+        if (value < 1) value = 1;
+        const bool wasFull = hp_ >= maxHp_;
+        maxHp_ = value;
+        if (wasFull) hp_ = maxHp_;
+        else if (hp_ > maxHp_) hp_ = maxHp_;
+    }
+    void SetCurrentHp(int value) {
+        if (value < 0) value = 0;
+        hp_ = value > maxHp_ ? maxHp_ : value;
+    }
+    void SetCurrentHpForEditor(int value) { SetCurrentHp(value); }
     bool IsDefeated() const { return hp_ <= 0; }
 
 private:
+    bool sampleGripping_ = false;
+    bool samplePulling_ = false;
+    Vector2 damageBodyCenter_{};
+    std::array<Vector2, 2> damageTips_{};
+    std::size_t damageTipCount_ = 0;
+    int maxHp_ = kMaxHp;
+    int grappleMode_ = 0;
+    int requestedTentacleSlot_ = 0;
+    int payoutFrames_ = 0;
+    int activeTentacleSlot_ = -1;
     void ReleaseAll();
-    int FindAnchor(Vector2 direction, const Vector2* anchors, int count, int fixedCount) const;
+    int FindAnchor(Vector2 direction, const Vector2* anchors,
+        int count, int fixedCount, int breakableCount) const;
     void StartSpin();
 
     Vector2 position_ = {}, velocity_ = {}, aim_ = { 1,0 };
@@ -72,6 +118,7 @@ private:
     int armorPeelFrames_ = 0; // フックを引っ張っている経過フレーム（0=未接続）
     int armorPullFailFrames_ = 0; // 失敗したときの視覚フィードバック
     int armorPeelTarget_ = -1; // ボス外装の添字0..2
+    int nextArmorPeelRequest_ = -1;
     int armorPeelRequest_ = -1;
     int armorTetherSlot_ = -1;
     int hitConfirmFrames_ = 0; // 既存BOXの色と傾きでヒットを強調する
@@ -82,12 +129,15 @@ private:
     int spinFrames_ = 0;          // 0なら回転攻撃していない
     int hurtFrames_ = 0;          // ダメージ後の無敵時間
     int hp_ = kMaxHp;
-    // 【元プレイヤー移植】下攻撃の反動は通常移動と分離して管理する。
-    float sourceKnockX_ = 0.0f; // 横反動の残量（A/Dで射出方向は変えない）
-    int sourceKnockHold_ = 0; // 元コードでは6F維持してから摩擦0.92
+    // 下攻撃の横反動
+    float sourceKnockX_ = 0.0f; // A/D入力とは分けて管理する
+    int sourceKnockHold_ = 0; // 摩擦をかけるまでの残り時間
     bool sourceAirDownUsed_ = false; // 着地まで下攻撃の上昇反動は1回だけ
     bool jumpCutArmed_ = false; // SPACEジャンプの長押し/短押しを反映
     bool grounded_ = false;
     float castPulse_ = 0.0f, landingBounce_ = 0.0f, gripStretch_ = 0.0f, bodyLean_ = 0.0f;
     PortalTentacle gates_[PortalConfig::kGateCount];
 };
+
+bool GetIsFinishRush(void);
+void SetIsFinishRush(bool flag);

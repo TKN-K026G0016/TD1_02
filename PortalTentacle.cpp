@@ -1,3 +1,4 @@
+#include "GameViewport.h"
 #include "PortalTentacle.h"
 #include "PortalMath.h"
 #include "PortalDraw.h"
@@ -40,6 +41,10 @@ void PortalTentacle::StartArmorTether(Vector2 origin, Vector2 armorPoint) {
 }
 void PortalTentacle::SetArmorTarget(Vector2 point) {
     if (armorTether_ && IsActive()) end_ = point;
+}
+
+void PortalTentacle::SetGripTarget(Vector2 point) {
+    if (IsGripping()) end_ = point;
 }
 
 void PortalTentacle::Release() {
@@ -125,7 +130,54 @@ bool PortalTentacle::HitsCircle(Vector2 target, float radius) const {
     return PortalMath::Dot(delta, delta) <= hitRadius * hitRadius;
 }
 
-void PortalTentacle::Draw(Vector2 playerPosition) const {
+void PortalTentacle::Draw(Vector2 playerPosition, int slot) const {
+    // 動画サンプルの画像を使用。ピンク(L) / 緑(R)の2本を識別する。
+    static const int gateTexture = Novice::LoadTexture("./resources/texture/player/video_sample/gate.png");
+    static const int tentacleTexture = Novice::LoadTexture("./resources/texture/player/video_sample/tentacle.png");
+    if (IsActive() && gateTexture >= 0 && tentacleTexture >= 0) {
+        const unsigned int tint = (slot == 0) ? 0xFF78BCFFu : 0x62E07AFFu;
+        const Vector2 visualTip = hasAnchor_ ? end_ : Add(origin_, Mul(direction_, PortalConfig::kAttackReach * amount_));
+        const Vector2i p0 = PortalDraw::ToScreen(origin_);
+        const Vector2i p1 = PortalDraw::ToScreen(visualTip);
+        const float dx = static_cast<float>(p1.x - p0.x);
+        const float dy = static_cast<float>(p1.y - p0.y);
+        const float len = std::sqrt(dx * dx + dy * dy);
+        if (len > 2.0f) {
+            const float nx = -dy / len;
+            const float ny = dx / len;
+            const int segments = static_cast<int>(len / 18.0f) + 1;
+            const float width = static_cast<float>(PortalDraw::Scale(12.0f));
+            for (int i = 0; i < segments; ++i) {
+                const float a = i / static_cast<float>(segments);
+                const float b = (i + 1) / static_cast<float>(segments);
+                const float wobbleA = std::sin(a * 6.28318f + motionTime_ * 0.11f) * std::sin(a * 3.14159f) * 9.0f;
+                const float wobbleB = std::sin(b * 6.28318f + motionTime_ * 0.11f) * std::sin(b * 3.14159f) * 9.0f;
+                const float ax = p0.x + dx * a + nx * wobbleA, ay = p0.y + dy * a + ny * wobbleA;
+                const float bx = p0.x + dx * b + nx * wobbleB, by = p0.y + dy * b + ny * wobbleB;
+                GameViewport::DrawQuad(
+                    static_cast<int>(ax - nx * width), static_cast<int>(ay - ny * width),
+                    static_cast<int>(ax + nx * width), static_cast<int>(ay + ny * width),
+                    static_cast<int>(bx - nx * width), static_cast<int>(by - ny * width),
+                    static_cast<int>(bx + nx * width), static_cast<int>(by + ny * width),
+                    0, (i * 12) % 64, 32, 12, tentacleTexture, tint);
+            }
+        }
+        const Vector2i g = PortalDraw::ToScreen(origin_);
+        const float gateOpen = Clamp(amount_ * 3.0f, 0.15f, 1.0f);
+        const float gateWidth = static_cast<float>(PortalDraw::Scale(14.0f)) * gateOpen;
+        const float gateHeight = static_cast<float>(PortalDraw::Scale(45.0f)) * gateOpen;
+        const Vector2 dir = Unit(direction_);
+        const Vector2 n = { -dir.y, dir.x };
+        const float ax = dir.x * gateWidth, ay = -dir.y * gateWidth;
+        const float bx = n.x * gateHeight, by = -n.y * gateHeight;
+        GameViewport::DrawQuad(
+            static_cast<int>(g.x - ax - bx), static_cast<int>(g.y - ay - by),
+            static_cast<int>(g.x + ax - bx), static_cast<int>(g.y + ay - by),
+            static_cast<int>(g.x - ax + bx), static_cast<int>(g.y - ay + by),
+            static_cast<int>(g.x + ax + bx), static_cast<int>(g.y + ay + by),
+            0, 0, 64, 192, gateTexture, tint);
+        return;
+    }
     if (!IsActive()) return;
 
     const float phase = motionTime_ * 0.17f + phaseOffset_;
@@ -160,10 +212,9 @@ void PortalTentacle::Draw(Vector2 playerPosition) const {
             const float gripFactor = hasAnchor_ ? 0.44f : 1.0f;
             const float bend = (travelWave * 21.0f + slowWave * 10.0f) * envelope * gripFactor * active;
             Vector2 now = Add(Lerp(origin_, tip, t), Mul(normal, bend));
-            // Outlines and inner reflection, all just lines (no sprites or polygons).
             // 黒い輪郭線は省略（触手が複数本あると描画数上限に近づくため）
-            PortalDraw::Line(last, now, 0x66208DFF);
-            PortalDraw::Line(Add(last, Mul(normal, 1.7f)), Add(now, Mul(normal, 1.7f)), 0xC96DFFFF);
+            PortalDraw::DrawStrip(last, now, 0x66208DFF);
+            PortalDraw::DrawStrip(Add(last, Mul(normal, 1.7f)), Add(now, Mul(normal, 1.7f)), 0xC96DFFFF);
             last = now;
         }
         // Animated curled tip; short, low-cost segments give the whip a living silhouette.
@@ -174,7 +225,7 @@ void PortalTentacle::Draw(Vector2 playerPosition) const {
             for (int i = 0; i < 2; ++i) {
                 curlDir = Rotate(curlDir, 0.27f * (branch % 2 ? 1.0f : -1.0f));
                 Vector2 next = Add(curl, Mul(curlDir, (8.0f - i * 2.0f) * active));
-                PortalDraw::Line(curl, next, 0xC96DFFFF);
+                PortalDraw::DrawStrip(curl, next, 0xC96DFFFF);
                 curl = next;
             }
         }
@@ -196,7 +247,7 @@ void PortalTentacle::Draw(Vector2 playerPosition) const {
             const float width = (41.0f + ring * 5.0f) * open * breathing;
             const float depth = (13.0f + ring * 2.0f) * open;
             Vector2 now = Add(origin_, Add(Mul(portalNormal, std::cos(angle) * width), Mul(direction_, std::sin(angle) * depth)));
-            if (i > 0) PortalDraw::Line(last, now, ring == 0 ? 0xAB38EAFF : 0xEDD0FFFF);
+            if (i > 0) PortalDraw::DrawStrip(last, now, ring == 0 ? 0xAB38EAFF : 0xEDD0FFFF);
             last = now;
         }
     }
@@ -204,7 +255,7 @@ void PortalTentacle::Draw(Vector2 playerPosition) const {
         const float angle = i * kTau / 4.0f + phase * 0.65f;
         const Vector2 start = Add(origin_, Add(Mul(portalNormal, std::cos(angle) * 25.0f * open), Mul(direction_, std::sin(angle) * 7.0f * open)));
         const Vector2 finish = Add(origin_, Add(Mul(portalNormal, std::cos(angle) * 35.0f * open), Mul(direction_, std::sin(angle) * 10.0f * open)));
-        PortalDraw::Line(start, finish, 0xE5AAFFFF);
+        PortalDraw::DrawStrip(start, finish, 0xE5AAFFFF);
     }
 
     // A short flowing bridge from the player's back to the floating gate.
@@ -217,7 +268,7 @@ void PortalTentacle::Draw(Vector2 playerPosition) const {
             const float t = i / 3.0f;
             Vector2 now = Add(Lerp(playerPosition, origin_, t),
                 Mul(bridgeNormal, std::sin(t * kPi) * std::sin(phase * 2.2f - t * 2.0f) * Clamp(distance * 0.07f, 0.0f, 7.0f)));
-            PortalDraw::Line(last, now, 0xA957DEFF);
+            PortalDraw::DrawStrip(last, now, 0xA957DEFF);
             last = now;
         }
     }

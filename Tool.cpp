@@ -1,3 +1,5 @@
+#include "GameViewport.h"
+#include "RenderCamera.h"
 #include "tool.h"
 #include "vector2.h"
 #include "common.h"
@@ -59,11 +61,12 @@ void SetVertex(Vector2 pos, Vector2 size, float rotateTheta, Vector2 vertex[kVer
 /// <param name="posW">ワールド座標</param>
 /// <returns>スクリーン座標</returns>
 Vector2i ConvertPosWToSUI(Vector2 posW) {
+	if (RenderCamera::IsOverride()) return ConvertVector2(Transform(posW, GetWorldToScreenMatrix()));
 
 	Vector2 posS = { 0, 0 };
 	// まず通常のスクリーン座標へ変換
-	posS.x = (posW.x + kDelayBetweenWToS.x);
-	posS.y = (-posW.y + kDelayBetweenWToS.y);
+	posS.x = (posW.x /*+ kDelayBetweenWToS.x*/);
+	posS.y = (-posW.y + 720);
 
 	return ConvertVector2(posS);
 }
@@ -235,7 +238,7 @@ Matrix3x3 MakeWorldMatrix(Vector2 scale, float rotateTheta, Vector2 pos) {
 /// <summary>
 /// 逆行列の作成
 /// </summary>
-/// <param name="matrix">元のMatrix</param>
+/// <param name="matrix">入力行列</param>
 /// <returns>逆行列</returns>
 Matrix3x3 Inverse(Matrix3x3 matrix) {
 	Matrix3x3 result = {};
@@ -428,7 +431,7 @@ bool CheckCollisionSegmentVsSegment(const Vector2& startPos1, const Vector2& end
 /// <param name="circle2Pos">円2の座標</param>
 /// <param name="radius2">円2の半径</param>
 /// <returns>true:接触している false:接触していない</returns>
-bool CheckCollisionCircleVsCircle(const Vector2& circle1Pos,  float radius1, const Vector2& circle2Pos, float radius2) {
+bool CheckCollisionCircleVsCircle(const Vector2& circle1Pos, float radius1, const Vector2& circle2Pos, float radius2) {
 	float disX = circle1Pos.x - circle2Pos.x;
 	float disY = circle1Pos.y - circle2Pos.y;
 	float disTotal = sqrtf(disX * disX + disY * disY);
@@ -437,7 +440,8 @@ bool CheckCollisionCircleVsCircle(const Vector2& circle1Pos,  float radius1, con
 
 	if (disTotal <= disRad) {
 		return true;
-	} else {
+	}
+	else {
 		return false;
 	}
 
@@ -494,7 +498,7 @@ bool CheckCollisionCircleVsQuad(const Vector2& circlePos, float circleRadius, co
 /// <param name="capsulePos">カプセルの座標(始点, 終点)</param>
 /// <param name="capsuleRadius">カプセルの半径</param>
 /// <returns>true:接触している false:接触していない</returns>
-bool CheckCollisionCircleVsCapsule( const Vector2& circlePos, float circleRadius, const Vector2 capsulePos[2], float capsuleRadius) {
+bool CheckCollisionCircleVsCapsule(const Vector2& circlePos, float circleRadius, const Vector2 capsulePos[2], float capsuleRadius) {
 	//円とカプセルの線分の最短距離を求める
 	float closestDis = GetDistancePointToSegment(circlePos, capsulePos[0], capsulePos[1]);
 	float disRadius = circleRadius + capsuleRadius;
@@ -696,11 +700,12 @@ void DrawHitCircle(Vector2 centerPos, float radius, unsigned int color, bool sol
 	unsigned int viewColor = (color & 0xFFFFFF00) | kDebugHitColorAlpha;
 
 	if (solidSwitch) {
-		Novice::DrawEllipse(
+		GameViewport::DrawEllipse(
 			posS.x, posS.y, viewRadius, viewRadius, 0.0f, viewColor, kFillModeSolid
 		);
-	} else {
-		Novice::DrawEllipse(
+	}
+	else {
+		GameViewport::DrawEllipse(
 			posS.x, posS.y, viewRadius, viewRadius, 0.0f, viewColor, kFillModeWireFrame
 		);
 	}
@@ -719,10 +724,10 @@ void DrawHitBox(Vector2 vertex[kVertexNum], unsigned int color) {
 
 	unsigned int lineColor = (color & 0xFFFFFF00) | kDebugHitColorAlpha;
 
-	Novice::DrawLine(vertexS[0].x, vertexS[0].y, vertexS[1].x, vertexS[1].y, lineColor);
-	Novice::DrawLine(vertexS[1].x, vertexS[1].y, vertexS[3].x, vertexS[3].y, lineColor);
-	Novice::DrawLine(vertexS[3].x, vertexS[3].y, vertexS[2].x, vertexS[2].y, lineColor);
-	Novice::DrawLine(vertexS[2].x, vertexS[2].y, vertexS[0].x, vertexS[0].y, lineColor);
+	GameViewport::DrawLine(vertexS[0].x, vertexS[0].y, vertexS[1].x, vertexS[1].y, lineColor);
+	GameViewport::DrawLine(vertexS[1].x, vertexS[1].y, vertexS[3].x, vertexS[3].y, lineColor);
+	GameViewport::DrawLine(vertexS[3].x, vertexS[3].y, vertexS[2].x, vertexS[2].y, lineColor);
+	GameViewport::DrawLine(vertexS[2].x, vertexS[2].y, vertexS[0].x, vertexS[0].y, lineColor);
 }
 
 #pragma endregion

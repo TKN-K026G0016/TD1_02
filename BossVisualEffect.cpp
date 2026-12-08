@@ -1,9 +1,12 @@
+#include "GameViewport.h"
+#include "RenderCameraDraw.h"
 #include "BossVisualEffect.h"
 #include "PortalDraw.h"
 #include "Camera.h"
 #include "Common.h"
 #include "BossStage1Tuning.h"
 #include <Novice.h>
+#include "TextureLoad.h"
 #include <cmath>
 
 namespace {
@@ -58,10 +61,10 @@ void BossVisualEffect::DrawBehind(Vector2 pos) const {
         // 段階的に詰まる「照準BOX」4個。線を大量に使わない。
         const float r = 76.0f - 52.0f * warningProgress_;
         const unsigned int color = (modeFrame_ / 4) % 2 ? 0xFC4E4EFF : 0xFFAAA5FF;
-        PortalDraw::Box({ aimPosition_.x - r,aimPosition_.y }, 4, 18, color);
-        PortalDraw::Box({ aimPosition_.x + r,aimPosition_.y }, 4, 18, color);
-        PortalDraw::Box({ aimPosition_.x,aimPosition_.y - r * 0.33f }, 20, 4, color);
-        PortalDraw::Box({ aimPosition_.x,aimPosition_.y + r * 0.33f }, 20, 4, color);
+        PortalDraw::WarningBox({ aimPosition_.x - r,aimPosition_.y }, 4, 18, color);
+        PortalDraw::WarningBox({ aimPosition_.x + r,aimPosition_.y }, 4, 18, color);
+        PortalDraw::WarningBox({ aimPosition_.x,aimPosition_.y - r * 0.33f }, 20, 4, color);
+        PortalDraw::WarningBox({ aimPosition_.x,aimPosition_.y + r * 0.33f }, 20, 4, color);
     }
     // 残像は2個の薄いBOXだけ（高速で動くときだけ）。
     if (mode_ == BossVfxMode::Rush ||
@@ -78,18 +81,25 @@ void BossVisualEffect::DrawBehind(Vector2 pos) const {
         PortalDraw::Box({ impactPosition_.x + w * 0.5f,impactPosition_.y + 3 }, w, 5, 0xFFEFA855);
     }
 }
-void BossVisualEffect::DrawBody(Vector2 pos) const {
-    // 【サイズ厳守】ユーザー指定の256×256、倍率1.0固定。攻撃中もサイズは変えない。
-    // 派手さは色・傾き・位置移動・硬直で表す。Noviceへの描画はBOX1枚。
+void BossVisualEffect::DrawBody(Vector2 pos, float bodyLean) const {
+    if (!RenderCamera::Visible())return;
+
+    static const int bodyHandle = TextureLoad::Optional("./resources/texture/boss/form1/boss_body.png");
     Vector2 draw = pos;
-    if (mode_ == BossVfxMode::Idle)draw.y += std::sin(globalFrame_ * 0.055f) * 2.5f;
-    if (mode_ == BossVfxMode::Warning)draw.x += std::sin(modeFrame_ * 0.8f) * 3.0f;
-    const float lean = mode_ == BossVfxMode::Rush ?
-        (lastVelocityX_ >= 0.0f ? -0.12f : 0.12f) : 0.0f;
-    const unsigned int color = mode_ == BossVfxMode::Warning && (modeFrame_ / 5) % 2 ?
-        0xFF9090FF : 0xFFFFFFFF;
-    if (lean != 0.0f)PortalDraw::RotatedBox(draw, 256.0f, 256.0f, lean, color);
-    else PortalDraw::Box(draw, 256.0f, 256.0f, color);
+    // 見た目の位置を実際の当たり判定からずらさない（4ネジ照準と一致させる）。
+    if (bodyHandle >= 0) {
+        const Vector2i center = PortalDraw::ToScreen(draw);
+        const float zoom = GetCameraZoom();
+        const int side = PortalDraw::Scale(256.0f);
+        const unsigned int tint = mode_ == BossVfxMode::Warning && (modeFrame_ / 5) % 2 ?
+            0xFFB0B0FF : 0xFFFFFFFF;
+        GameViewport::DrawSprite(center.x - side / 2, center.y - side / 2,
+            bodyHandle, zoom, zoom, -bodyLean, tint);
+    }
+    else {
+        // テクスチャが見つからない環境でも戦闘を続行できる。
+        PortalDraw::Box(draw, 256.0f, 256.0f, 0xE9ECF0FF);
+    }
 }
 
 void BossVisualEffect::DrawFront() const {
@@ -100,9 +110,9 @@ void BossVisualEffect::DrawFront() const {
     }
     // 接地時のフラッシュは全画面BOX1枚。2フレームのみ。
     if (impactFrame_ >= 0 && impactFrame_ < 2)
-        Novice::DrawBox(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, 0xFFFFFF22, kFillModeSolid);
+        RenderCameraDraw::Box(0, 0, kWindowSize.x, kWindowSize.y, 0.0f, 0xFFFFFF22, kFillModeSolid);
 }
 void BossVisualEffect::DrawBullet(Vector2 p, Vector2 velocity) const {
-    PortalDraw::Box(p, 13.0f, 13.0f, 0xFFD488FF);
-    PortalDraw::Box({ p.x - velocity.x * 1.3f,p.y - velocity.y * 1.3f }, 7, 7, 0xFFB26B66);
+    PortalDraw::Circle(p, 6.5f, 0xFFD488FF);
+    PortalDraw::Circle({ p.x - velocity.x * 1.3f, p.y - velocity.y * 1.3f }, 3.5f, 0xFFB26B66);
 }

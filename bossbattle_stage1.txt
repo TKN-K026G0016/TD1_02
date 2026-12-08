@@ -1,0 +1,33 @@
+PORTAL_BOSS_BATTLE_V5
+anchors 6
+anchor 155 320
+anchor 450 530
+anchor 780 360
+anchor 1090 530
+anchor 270 590
+anchor 1180 300
+spawn 860 510
+hook -108 108
+hook 108 108
+hook -108 -108
+hook 108 -108
+core 0 0 85
+rush 22 1.89999998 37 78
+shot 9 30
+press 42 2.20000005 42 47
+top 14.2399998 120
+topPhysics 3.8900001 5 0.0549999997 80 720
+yoyo 490 105 34
+idle 30
+flight 4.0999999 5.5999999 78 55
+partGrip 0 0
+partGrip -180.551727 9.37931061
+partGrip -18.7586212 -82.0689697
+partGrip 229.793106 35.1724129
+extraGrip -136 -84.4137955
+extraGrip -37.5172424 -107.862068
+extraGrip 53.9310341 -119.586212
+extraGrip 262.620697 -117.241379
+extraGrip 159.448273 2.34482765
+extraGrip 0 4
+combat 190 302 50 8 14 20 8 50
