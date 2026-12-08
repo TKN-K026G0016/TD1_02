@@ -570,13 +570,13 @@ void ControllerGuide::Update(void) {
 		else {
 			keyboardTexture_[7].animNum = 0;
 		}
-		//Iキー
-		if (CheckInputAction(InputAction::PressResetButton)) {
-			keyboardTexture_[8].animNum = 1;
-		}
-		else {
-			keyboardTexture_[8].animNum = 0;
-		}
+		////Iキー
+		//if (CheckInputAction(InputAction::PressResetButton)) {
+		//	keyboardTexture_[8].animNum = 1;
+		//}
+		//else {
+		//	keyboardTexture_[8].animNum = 0;
+		//}
 
 	}
 	//コントローラ
@@ -634,13 +634,13 @@ void ControllerGuide::Update(void) {
 		else {
 			controllerTexture_[2].animNum = 0;
 		}
-		//リセットボタン
-		if (CheckInputAction(InputAction::PressResetButton)) {
-			controllerTexture_[3].animNum = 1;
-		}
-		else {
-			controllerTexture_[3].animNum = 0;
-		}
+		////リセットボタン
+		//if (CheckInputAction(InputAction::PressResetButton)) {
+		//	controllerTexture_[3].animNum = 1;
+		//}
+		//else {
+		//	controllerTexture_[3].animNum = 0;
+		//}
 		//リセットボタン
 		if (CheckInputAction(InputAction::TentaclePressL)) {
 			controllerTexture_[4].animNum = 1;
@@ -665,6 +665,8 @@ void ControllerGuide::Draw(void) {
 
 	if (!GetIsConnectGamePad()) {
 		for (int i = 0; i < kKeyboardTextureLimit; i++) {
+			if (i == 8) continue;
+
 			Texture texture = keyboardTexture_[i];
 			texture.color = (texture.color & 0xFFFFFF00) | alpha_;
 
@@ -674,6 +676,8 @@ void ControllerGuide::Draw(void) {
 	}
 	else {
 		for (int i = 0; i < kControllerTextureLimit; i++) {
+			if (i == 3) continue;
+
 			Texture texture = controllerTexture_[i];
 			texture.color = (texture.color & 0xFFFFFF00) | alpha_;
 
