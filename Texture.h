@@ -36,8 +36,6 @@ enum class TextureType {
 	//Play
 	//===============
 	//Player
-	PlayerBody,
-	PlayerArm,
 
 	//Enemy
 

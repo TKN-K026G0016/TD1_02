@@ -10,6 +10,7 @@
 #include <imgui.h>
 #endif
 namespace PlayerTuning {
+    inline constexpr float kMinGripMoveSpeed = 0.25f;
     struct Settings {
         float moveSpeed = 8.0f;
         float gravity = 0.8f;
@@ -33,8 +34,8 @@ namespace PlayerTuning {
         values.jumpCut = (std::clamp)(values.jumpCut, 0.0f, 30.0f);
         values.lockRange = (std::clamp)(values.lockRange, 50.0f, 1000.0f);
         values.gripReachSpeed = (std::clamp)(values.gripReachSpeed, 1.0f, 120.0f);
-        values.gripPullSpeed = (std::clamp)(values.gripPullSpeed, 1.0f, 80.0f);
-        values.gripLaunchSpeed = (std::clamp)(values.gripLaunchSpeed, 1.0f, 80.0f);
+        values.gripPullSpeed = (std::clamp)(values.gripPullSpeed, kMinGripMoveSpeed, 80.0f);
+        values.gripLaunchSpeed = (std::clamp)(values.gripLaunchSpeed, kMinGripMoveSpeed, 80.0f);
         values.gripLoosenFrames = (std::clamp)(values.gripLoosenFrames, 15, 600);
         values.damageRadius = (std::clamp)(values.damageRadius, 1.0f, 96.0f);
     }
@@ -91,11 +92,19 @@ namespace PlayerTuning {
             ImGui::SliderFloat("ジャンプ初速", &values.jumpPower, 0.0f, 45.0f, "%.1f");
             ImGui::SliderFloat("短押しジャンプ速度", &values.jumpCut, 0.0f, 30.0f, "%.1f");
         }
-        if (ImGui::CollapsingHeader("触手・グリップ", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader("触手の移動速度", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::SliderFloat("巻き取り中のプレイヤー速度", &values.gripPullSpeed,
+                kMinGripMoveSpeed, 80.0f, "%.2f px/F", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+            ImGui::SliderFloat("離したときの飛び出し速度", &values.gripLaunchSpeed,
+                kMinGripMoveSpeed, 80.0f, "%.2f px/F", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+            if (ImGui::Button("ゆっくり移動（巻き取り 8 / 飛び出し 12）")) {
+                values.gripPullSpeed = 8.0f;
+                values.gripLaunchSpeed = 12.0f;
+            }
+        }
+        if (ImGui::CollapsingHeader("触手の伸び・GP照準")) {
+            ImGui::SliderFloat("触手を伸ばす速さ", &values.gripReachSpeed, 1.0f, 120.0f, "%.1f px/F");
             ImGui::SliderFloat("GPの自動照準距離", &values.lockRange, 50.0f, 1000.0f, "%.0f px");
-            ImGui::SliderFloat("触手を伸ばす速さ", &values.gripReachSpeed, 1.0f, 120.0f, "%.1f px/f");
-            ImGui::SliderFloat("巻き取り速度", &values.gripPullSpeed, 1.0f, 80.0f, "%.1f px/f");
-            ImGui::SliderFloat("離脱時の飛び出し速度", &values.gripLaunchSpeed, 1.0f, 80.0f, "%.1f px/f");
         }
         Clamp();
         if (ImGui::Button("プレイヤー設定を初期値に戻す")) values = Settings{};

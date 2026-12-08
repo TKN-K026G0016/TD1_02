@@ -330,6 +330,7 @@ namespace ExactPlayerMotion {
 	const float kGripCoilGap = 4.0f;                 // 1周ごとに増える半径(px)
 	const float kGripTurns = 1.0f;                   // 杭に巻く周数
 	const int kGripUnwindFrames = 14;                // 巻き解きにかかるフレーム数
+	const float kScriptedLaunchSpeed = 26.0f;       // エンディング演出用の飛び出し速度
 	const float kScriptedReelSpeed = 22.0f;         // エンディング演出用の引き上げ速度
 	const float kSwingPullAccel = 0.9f;              // GPを通り抜けた後にGPへ引き戻す加速度。速さの上限は gripPullSpeed
 	const float kSwingFaceSpeed = 2.0f;              // 通り抜け往復中、この横速度を超えたら進行方向を向く
@@ -1252,7 +1253,8 @@ namespace ExactPlayerMotion {
 						launchedFromReel = true;
 						const TentacleSet& grip = sets[launchHand];
 						const float rate = scriptedLaunch ? 1.0f : (std::min)(grip.reeledDistance / kGripLaunchFullDistance, 1.0f);
-						const float speed = rate * PlayerTuning::values.gripLaunchSpeed;
+						const float launchSpeed = scriptedLaunch ? kScriptedLaunchSpeed : PlayerTuning::values.gripLaunchSpeed;
+						const float speed = rate * launchSpeed;
 						player.Velocity = { grip.pullDir.x * speed, grip.pullDir.y * speed };
 						knockX = player.Velocity.x;
 						knockTimer = kKnockHoldFrames;

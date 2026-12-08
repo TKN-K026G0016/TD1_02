@@ -720,7 +720,10 @@ void Boss::Update() {
 		// 画面外で攻撃の選択を始めない。再進入から一定時間の隙も作る。
 		const int rest = attackRestFrames_ >= 0 ? attackRestFrames_ :
 			(coasterStage_ ? 65 : (IsEnraged() ? 24 : battleSettings_.idleFrames));
-		if (stage2Ready && stateFrame_ >= rest) {
+		// 初戦・リトライの最初の予兆だけ、通常の待機に猶予を足す。
+		const int openingExtra = !coasterStage_ && attackCount_ == 0
+			? BossCombatEditor::values.boss1OpeningExtraFrames : 0;
+		if (stage2Ready && stateFrame_ >= rest + openingExtra) {
 			const bool anyAttack = BossCombatEditor::AnyAttackEnabled() ||
 				(coasterStage_ && (BossCombatEditor::values.missileEnabled || BossCombatEditor::values.cutterEnabled));
 
