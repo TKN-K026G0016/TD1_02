@@ -384,12 +384,15 @@ namespace {
 	}
 
 	bool linkedPartVisible(int link) {
+
+
+
 		if (link == EyePartLink) return !s.isEyeDetached; // 分離中は本体側の目を消す
 		if (link >= 100) {
 			const int id = link - 100;
 			return isCustomScrewAlive(id);
 		}
-		if (link == partLink(kRapidCannonIndex)) return rapidCannonAttached();
+		//if (link == partLink(kRapidCannonIndex)) return rapidCannonAttached();
 		if (link >= 1 && link <= 3) return s.parts[link - 1] > 0;
 		if (link == GripArmLink) return s.parts[3] > 0;
 		return true;
@@ -448,8 +451,12 @@ namespace {
 
 		if (i == 3) return false; // 旧GP引き抜きは攻撃候補に入れない。
 		const Form4Weapon weapon = attackWeapons[i];
-		if (weapon == Form4Weapon::RapidCannon) return rapidCannonAttached();
 		return s.parts[static_cast<int>(weapon)] > 0;
+
+		//if (i == 3) return false; // 旧GP引き抜きは攻撃候補に入れない。
+		//const Form4Weapon weapon = attackWeapons[i];
+		//if (weapon == Form4Weapon::RapidCannon) return rapidCannonAttached();
+		//return s.parts[static_cast<int>(weapon)] > 0;
 	}
 
 	void endAttack() {
@@ -640,13 +647,21 @@ static void PeelPart(int target, PortalPlayer& player) {
 	else setCustomScrewAlive(target, false);
 
 	// 2. 連射砲は固定ネジ2を外した瞬間に停止。追加ネジは引き続き剥がしの対象にする。
+
 	const int partIdx = GetOwnerParts(target);
 	if (partIdx >= 0 && s.parts[partIdx] > 0) {
 		--s.parts[partIdx];
-		if (target == kRapidCannonScrewId || s.parts[partIdx] == 0) {
+		if (s.parts[partIdx] == 0) {
 			stopPart(partIdx);
 		}
 	}
+	//const int partIdx = GetOwnerParts(target);
+	//if (partIdx >= 0 && s.parts[partIdx] > 0) {
+	//	--s.parts[partIdx];
+	//	if (target == kRapidCannonScrewId || s.parts[partIdx] == 0) {
+	//		stopPart(partIdx);
+	//	}
+	//}
 
 	s.stagger = kPeelStaggerFrames;
 	arena.NotifyArmorPeeled(target);
