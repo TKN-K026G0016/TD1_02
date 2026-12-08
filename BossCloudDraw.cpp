@@ -7,6 +7,7 @@
 #include "AssetEditor.h"
 #include "BossCloud.h"
 #include <cmath>
+#include <algorithm>
 #include <cstdio>
 
 namespace CloudRuntime {
@@ -35,6 +36,137 @@ namespace CloudRuntime {
 		// 杭は、ラウンド1・2と同じ共通プレイヤー(ExactPlayerBattle)が、プレイヤーと一緒に描く(下のプレイヤー描画を参照)
 		camera.Set(RenderCamera::Grip);
 
+		// ボスの後ろから出てくるもの(太陽・雷の子雲・カエル弾)。ボスより奥、プレイヤーより奥
+		camera.Set(RenderCamera::Attack);
+		// 太陽(雲の後ろから出てくる)
+		if (attack == 5 && sunR > 0.0f) {
+			float d = sunR * 2.56f; // 画像の円の半径が画像の約78%なので、その分大きく描く
+			DrawSpriteC(sprSun, kSunX, kSunY, d, d, 255.0f);
+			// 60〜220フレームで、回りながら外へ広がって、また太陽のそばへ戻ってくる
+			const float orbRate = sunR / 80.0f;
+			for (int k = 0; k < 8; k++) {
+				const Vector2 orb = SunOrbPosition(k);
+				DrawSpriteC(sprOrbYellow, orb.x, orb.y, 24.0f * orbRate, 24.0f * orbRate, 255.0f * orbRate);
+			}
+		}
+
+		// 雷の子雲(ボスの後ろから出てくる)
+		if (attack == 1) {
+			float e = 1.0f; // 0=ボスの中、1=所定の位置
+			if (timer < 30) {
+				e = EaseOut(timer / 30.0f);
+			}
+			else if (timer >= 110) {
+				e = 1.0f - EaseInOut((timer - 110) / 30.0f);
+			}
+			for (int i = 0; i < 3; i++) {
+				float cx = Lerp(bossX, thunderX[i], e);
+				float cy = Lerp(bossY + 10.0f, 260.0f, e);
+				float s = Lerp(0.15f, 0.5f, e);
+				DrawSpriteC(sprCloudDark, cx, cy, sprCloudDark.w * s, sprCloudDark.h * s, 255.0f);
+			}
+		}
+
+		// 吐き出されて上へ飛んでいくカエル(ボスの後ろから出てくる)
+		if (attack == 4) {
+			for (int i = 0; i < kFrogNum; i++) {
+				if (flying[i]) {
+					// frog_shot.png:くるくる回るコマを順に出す(カエルごとに回り始めをずらす)
+					int frogShotFrame = (timer / kFrogShotFrameSpeed + i) % kFrogShotFrameNum;
+					float frogShotHalf = kFrogShotSize / 2.0f;
+					int frogShotLeft = static_cast<int>(fx[i] - frogShotHalf);
+					int frogShotTop = static_cast<int>(fy[i] - frogShotHalf);
+					int frogShotRight = static_cast<int>(fx[i] + frogShotHalf);
+					int frogShotBottom = static_cast<int>(fy[i] + frogShotHalf);
+					RenderCameraDraw::Quad(frogShotLeft, frogShotTop, frogShotRight, frogShotTop, frogShotLeft, frogShotBottom, frogShotRight, frogShotBottom,
+						frogShotFrame * kFrogShotSrcSize, 0, kFrogShotSrcSize, kFrogShotSrcSize, frogShotTex, 0xFFFFFFFF);
+				}
+			}
+		}
+
+		// ボス(雷と雨のときは暗い雲)。雲はかたまりごとに描く(剥がれたかたまりは描かない)。残りが0になると、目玉だけが残る
+		camera.Set(RenderCamera::BossPart);
+		if (isClear == false || clearT < kClearScatterAt) {
+			const Sprite& bossSprite = (attack == 1 || attack == 3) ? sprCloudDark : sprCloud;
+			float bossH = bossSprite.h * bossScale;
+			// 伸びる向きの反対側の端を固定して伸ばす(下へ出すなら上の端、上へ出すなら下の端)
+			float bossDrawY = bossY + stretchDir * bossH * (stretchSY - 1.0f) / 2.0f;
+			float hitShake = 0.0f;
+			if (bossHitT > 0) {
+				if (bossHitT % 2 == 0) {
+					hitShake = 8.0f;
+				}
+				else {
+					hitShake = -8.0f;
+				}
+			}
+			for (int i = 0; i < kCloudPartNum; i++) {
+				if (parts[i].alive == false) {
+					continue;
+				}
+				float bob = sinf(frame * 0.05f + i * 1.3f) * 3.0f * bossScale;   // かたまりごとに、すこしずつ上下にゆれる
+				float relX = kPartDef[i][0] * bossScale * stretchSX;
+				float relY = kPartDef[i][1] * bossScale * stretchSY + bob;
+				float partScale = kPartDef[i][2] * bossScale;
+				float partAlpha = bossAlpha;
+
+				// 登場演出
+				if (gatherT < kGatherFrames) {
+					float gatherP = Clamp01(static_cast<float>(gatherT - i * kGatherStagger) / kGatherTravel);
+					if (gatherP <= 0.0f) {
+						continue;   // まだ来ていない
+					}
+					float gatherE = EaseOut(gatherP);
+					float fromAngle = static_cast<float>(i) * 2.0f * kPi / kCloudPartNum + 0.7f;
+					float away = (1.0f - gatherE) * kGatherDist * bossScale;
+					float gx = relX + cosf(fromAngle) * away;
+					float gy = relY + sinf(fromAngle) * away * 0.7f;
+					float swirl = (1.0f - gatherE) * kGatherSwirl;
+					relX = gx * cosf(swirl) - gy * sinf(swirl);
+					relY = gx * sinf(swirl) + gy * cosf(swirl);
+					partScale *= 0.4f + 0.6f * gatherE;
+					partAlpha *= Clamp01(gatherP * 2.5f);
+				}
+				float partX = bossX + hitShake + relX;
+				float partY = bossDrawY + relY;
+				DrawSpriteC(bossSprite, partX, partY, bossSprite.w * partScale * stretchSX, bossSprite.h * partScale * stretchSY, partAlpha);
+			}
+			camera.Set(RenderCamera::Boss);
+			// 雲の中央の目玉(雲と同じ位置・大きさ・濃さで描く)
+			DrawEyeC(sprEye, bossX + hitShake, bossDrawY, kEyeSize * bossScale * stretchSX, bossAlpha);
+		}
+
+		camera.Set(RenderCamera::BossPart);
+		// 剥がれて飛んでいく雲のかたまり
+		for (int i = 0; i < kCloudPartNum; i++) {
+			if (peels[i].on == true) {
+				float peelFade = 1.0f - static_cast<float>(peels[i].t) / kPeelPieceFrames;
+				DrawSpriteC(sprCloud, peels[i].x, peels[i].y, sprCloud.w * peels[i].s, sprCloud.h * peels[i].s, 255.0f * peelFade);
+			}
+		}
+
+		camera.Set(RenderCamera::Boss);
+		// 倒した後:四散する雲のかけらと、上へ逃げていく目玉
+		if (isClear == true && clearT >= kClearScatterAt) {
+			float eyeD = kEyeSize * eyeScale;
+			if (eyeY > -eyeD) {
+				DrawEyeC(sprEye, eyeX, eyeY, eyeD, 255.0f);
+			}
+		}
+
+		// プレイヤー・触手・ゲート・杭・照準マーク・L/R表示・巻き取りの表示は、
+		// ラウンド1・2と同じ共通プレイヤー(ExactPlayerBattle)が描く。
+		if (playerOn == true) {
+			PrepareGameOverStagePlayerDraw();
+			DrawEffectAsObj();
+			ExactPlayerBattle::Draw();
+			playerCombat.DrawDamageHitboxGlow(!isClear && !GetGameOverEffect().playerHidden);
+			playerCombat.DrawDamageHitboxes(!isClear);
+			DrawEffectAsUI();
+		}
+
+
+		// ここから攻撃の描画(プレイヤーより手前)
 		// 太陽の危険地帯(円が広がる範囲)。20〜60でふわっと出て(太陽のそばから広がる)、220〜250でふわっと消える
 		camera.Set(RenderCamera::Attack);
 		if (attack == 5 && timer >= 20 && timer < 250) {
@@ -55,18 +187,6 @@ namespace CloudRuntime {
 			RenderCameraDraw::Ellipse(int(kSunX), int(kSunY), dangerR, dangerR, 0.0f, 0xFF000000 | dangerLineA, kFillModeWireFrame);
 		}
 
-		// 太陽(雲の後ろから出てくる)
-		if (attack == 5 && sunR > 0.0f) {
-			float d = sunR * 2.56f; // 画像の円の半径が画像の約78%なので、その分大きく描く
-			DrawSpriteC(sprSun, kSunX, kSunY, d, d, 255.0f);
-			// 60〜220フレームで、回りながら外へ広がって、また太陽のそばへ戻ってくる
-			const float orbRate = sunR / 80.0f;
-			for (int k = 0; k < 8; k++) {
-				const Vector2 orb = SunOrbPosition(k);
-				DrawSpriteC(sprOrbYellow, orb.x, orb.y, 24.0f * orbRate, 24.0f * orbRate, 255.0f * orbRate);
-			}
-		}
-
 		// 突撃の危険マーク(出現はフェードイン、固定後は点滅)
 		if (attack == 2 && timer >= 45 && timer < 155) {
 			float fa = Clamp01((timer - 45) / 15.0f);
@@ -77,21 +197,9 @@ namespace CloudRuntime {
 			DrawSpriteC(sprDangerBox, tx, ty, 140.0f, 140.0f, a);
 		}
 
-		// 雷の子雲(ボスの後ろから出てくる)・危険線・雷
+		// 雷の危険線・雷(プレイヤーより手前)
 		if (attack == 1) {
-			float e = 1.0f; // 0=ボスの中、1=所定の位置
-			if (timer < 30) {
-				e = EaseOut(timer / 30.0f);
-			}
-			else if (timer >= 110) {
-				e = 1.0f - EaseInOut((timer - 110) / 30.0f);
-			}
 			for (int i = 0; i < 3; i++) {
-				float cx = Lerp(bossX, thunderX[i], e);
-				float cy = Lerp(bossY + 10.0f, 260.0f, e);
-				float s = Lerp(0.15f, 0.5f, e);
-				DrawSpriteC(sprCloudDark, cx, cy, sprCloudDark.w * s, sprCloudDark.h * s, 255.0f);
-
 				// 危険線(最初は点滅、直前は点灯しっぱなし)
 				if (timer >= 35 && timer < 95) {
 					if ((timer / 6) % 2 == 0 || timer >= 80) {
@@ -197,105 +305,6 @@ namespace CloudRuntime {
 				}
 			}
 		}
-
-		// 吐き出されて上へ飛んでいくカエル(ボスの後ろから出てくる)
-		if (attack == 4) {
-			for (int i = 0; i < kFrogNum; i++) {
-				if (flying[i]) {
-					// frog_shot.png:くるくる回るコマを順に出す(カエルごとに回り始めをずらす)
-					int frogShotFrame = (timer / kFrogShotFrameSpeed + i) % kFrogShotFrameNum;
-					float frogShotHalf = kFrogShotSize / 2.0f;
-					int frogShotLeft = static_cast<int>(fx[i] - frogShotHalf);
-					int frogShotTop = static_cast<int>(fy[i] - frogShotHalf);
-					int frogShotRight = static_cast<int>(fx[i] + frogShotHalf);
-					int frogShotBottom = static_cast<int>(fy[i] + frogShotHalf);
-					RenderCameraDraw::Quad(frogShotLeft, frogShotTop, frogShotRight, frogShotTop, frogShotLeft, frogShotBottom, frogShotRight, frogShotBottom,
-						frogShotFrame * kFrogShotSrcSize, 0, kFrogShotSrcSize, kFrogShotSrcSize, frogShotTex, 0xFFFFFFFF);
-				}
-			}
-		}
-
-		// ボス(雷と雨のときは暗い雲)。雲はかたまりごとに描く(剥がれたかたまりは描かない)。残りが0になると、目玉だけが残る
-		camera.Set(RenderCamera::BossPart);
-		if (isClear == false || clearT < kClearScatterAt) {
-			const Sprite& bossSprite = (attack == 1 || attack == 3) ? sprCloudDark : sprCloud;
-			float bossH = bossSprite.h * bossScale;
-			// 伸びる向きの反対側の端を固定して伸ばす(下へ出すなら上の端、上へ出すなら下の端)
-			float bossDrawY = bossY + stretchDir * bossH * (stretchSY - 1.0f) / 2.0f;
-			float hitShake = 0.0f;
-			if (bossHitT > 0) {
-				if (bossHitT % 2 == 0) {
-					hitShake = 8.0f;
-				}
-				else {
-					hitShake = -8.0f;
-				}
-			}
-			for (int i = 0; i < kCloudPartNum; i++) {
-				if (parts[i].alive == false) {
-					continue;
-				}
-				float bob = sinf(frame * 0.05f + i * 1.3f) * 3.0f * bossScale;   // かたまりごとに、すこしずつ上下にゆれる
-				float relX = kPartDef[i][0] * bossScale * stretchSX;
-				float relY = kPartDef[i][1] * bossScale * stretchSY + bob;
-				float partScale = kPartDef[i][2] * bossScale;
-				float partAlpha = bossAlpha;
-
-				// 登場演出
-				if (gatherT < kGatherFrames) {
-					float gatherP = Clamp01(static_cast<float>(gatherT - i * kGatherStagger) / kGatherTravel);
-					if (gatherP <= 0.0f) {
-						continue;   // まだ来ていない
-					}
-					float gatherE = EaseOut(gatherP);
-					float fromAngle = static_cast<float>(i) * 2.0f * kPi / kCloudPartNum + 0.7f;
-					float away = (1.0f - gatherE) * kGatherDist * bossScale;
-					float gx = relX + cosf(fromAngle) * away;
-					float gy = relY + sinf(fromAngle) * away * 0.7f;
-					float swirl = (1.0f - gatherE) * kGatherSwirl;
-					relX = gx * cosf(swirl) - gy * sinf(swirl);
-					relY = gx * sinf(swirl) + gy * cosf(swirl);
-					partScale *= 0.4f + 0.6f * gatherE;
-					partAlpha *= Clamp01(gatherP * 2.5f);
-				}
-				float partX = bossX + hitShake + relX;
-				float partY = bossDrawY + relY;
-				DrawSpriteC(bossSprite, partX, partY, bossSprite.w * partScale * stretchSX, bossSprite.h * partScale * stretchSY, partAlpha);
-			}
-			camera.Set(RenderCamera::Boss);
-			// 雲の中央の目玉(雲と同じ位置・大きさ・濃さで描く)
-			DrawEyeC(sprEye, bossX + hitShake, bossDrawY, kEyeSize * bossScale * stretchSX, bossAlpha);
-		}
-
-		camera.Set(RenderCamera::BossPart);
-		// 剥がれて飛んでいく雲のかたまり
-		for (int i = 0; i < kCloudPartNum; i++) {
-			if (peels[i].on == true) {
-				float peelFade = 1.0f - static_cast<float>(peels[i].t) / kPeelPieceFrames;
-				DrawSpriteC(sprCloud, peels[i].x, peels[i].y, sprCloud.w * peels[i].s, sprCloud.h * peels[i].s, 255.0f * peelFade);
-			}
-		}
-
-		camera.Set(RenderCamera::Boss);
-		// 倒した後:四散する雲のかけらと、上へ逃げていく目玉
-		if (isClear == true && clearT >= kClearScatterAt) {
-			float eyeD = kEyeSize * eyeScale;
-			if (eyeY > -eyeD) {
-				DrawEyeC(sprEye, eyeX, eyeY, eyeD, 255.0f);
-			}
-		}
-
-		// プレイヤー・触手・ゲート・杭・照準マーク・L/R表示・巻き取りの表示は、
-		// ラウンド1・2と同じ共通プレイヤー(ExactPlayerBattle)が描く。
-		if (playerOn == true) {
-			PrepareGameOverStagePlayerDraw();
-			DrawEffectAsObj();
-			ExactPlayerBattle::Draw();
-			playerCombat.DrawDamageHitboxGlow(!isClear && !GetGameOverEffect().playerHidden);
-			playerCombat.DrawDamageHitboxes(!isClear);
-			DrawEffectAsUI();
-		}
-
 
 		camera.Set(RenderCamera::Attack);
 		// 火の玉

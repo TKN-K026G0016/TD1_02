@@ -2,6 +2,7 @@
 #include "RoundIntro.h"
 #include "Se.h"
 #include "Bgm.h"
+#include "Camera.h"
 #include <Novice.h>
 #include <cmath>
 
@@ -90,11 +91,12 @@ namespace RoundIntro {
         round_ = round;
         timer_ = 0;
         playing = true;
+        HoldCameraNeutral(true);   // 演出中のカメラは等倍・中央に固定
 
         PlaySe(SeType::Ready);
     }
 
-    void Stop() { playing = false; }
+    void Stop() { playing = false; HoldCameraNeutral(false); }
 
     void Update() {
         if (!playing) return;
@@ -105,6 +107,8 @@ namespace RoundIntro {
 
         if (++timer_ >= kIntroEnd) {
             playing = false;
+            HoldCameraNeutral(false);
+            BlendCameraToGoal(45);   // 演出が終わったら、プレイ画面の倍率へなめらかに移る
             PlayBgmFade(BgmType::Stage);   // ラウンド開始演出が終わったらBGM(同じ曲が流れていれば何もしない)
         }
     }

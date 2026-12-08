@@ -8,6 +8,7 @@
 #include "PlayerTuning.h"
 #include "Scene_Manager.h"
 #include "Se.h"
+#include "Play_Ui.h"
 #include <algorithm>
 #include <map>
 #include <string>
@@ -30,6 +31,7 @@ namespace CloudRuntime {
 	constexpr int kShakeOffRegripLock = 75;    // 振り落とされたあと、雲を掴み直せない時間
 	constexpr float kShakeOffSpeed = 22.0f;    // 振り落とされる時の初速
 	constexpr float kShakeOffShakePx = 70.0f;  // 予告中の雲の振り回す幅(最大)
+	constexpr float kCloudPeelLen = 300.0f;    // 第三ボスで引きはがせる距離(BossCloudDraw.cpp の円の半径と同じ値にすること)
 	constexpr float kCloudGripPriorityRange = 320.0f; // 雲を優先して掴むのは、プレイヤーがこの距離(px)まで近づいてから
 	constexpr float kGatherStartZone = 250.0f; // 雲が目標の高さ(kGoalY)からこの距離まで登ってきたら、かたまりが集まり始める(画面の上のほう)
 
@@ -268,63 +270,6 @@ namespace CloudRuntime {
 
 		frame++;
 
-#ifndef PORTAL_RELEASE
-		// Fキーでボスの動きを最初からやり直す
-		if (keys[DIK_F] != 0 && preKeys[DIK_F] == 0) {
-			angle = kPi;
-			waveAngle = 0.0f;
-			centerY = kStartY;
-			attack = 0;
-			timer = 0;
-			waterH = 0.0f;
-			shock = false;
-			frogsOn = false;
-			stretchT = 999;
-			sunR = 0.0f;
-			// 主人公・杭・体力・攻撃のタイミングも最初から
-			playerOn = false;
-			introShown = false;
-			RoundIntro::Stop();
-			windOn = false;
-			windFade = 0.0f;
-			ExactPlayerBattle::Reset();
-			ExactPlayerBattle::SetSkyMode(true);
-			ExactPlayerBattle::SetScriptedInput(false, false);
-			for (int i = 0; i < kStakeMax; i++) {
-				stakeOn[i] = false;
-				ExactPlayerBattle::RequestResetStake(i);
-			}
-			stakeTimer = 0;
-			bossHp = kBossHpMax;
-			bossHitT = 0;
-			bossChip = 0.0f;
-			sunBroken = false;
-			stakeOn[kSunSlot] = false;
-			for (int i = 0; i < kCloudPartNum; i++) {
-				parts[i].alive = true;
-				peels[i].on = false;
-			}
-			isClear = false;
-			playerCombat.Initialize({ px,kWindowHeight - py });
-			clearT = 0;
-			eyeVy = 0.0f;
-			eyeT = 0;
-			eyeScale = 1.0f;
-			endT = 0;
-			eyeGoneT = 0;
-			flyStake = -1;
-			flyOutT = 0;
-			flyEscaped = false;
-			restTimer = kRestFrames;
-			lastAttack = 0;
-			attackTest = 0;
-			attackRunning = false;
-			cloudReelT = 0;
-			cloudShakeT = 0;
-			cloudRegripLock = 0;
-			gatherT = 0;
-		}
-#endif
 
 		// 目玉が逃げ始めたら、プレイヤーの真上(画面の上のほう)に杭が出て、プレイヤーは自動で触手を撃って杭に引っ張られ、そのまま画面の上へ飛んでいく(その間は操作できない)
 		// 触手の動きそのものは共通プレイヤーが行う。ここでは杭を出して「左触手を押す/離す」だけを指示する。
@@ -1086,7 +1031,7 @@ namespace CloudRuntime {
 			}
 
 			// 古い触手は共通の物理で外れているので、後から掛けた手の接続は保つ。
-			if (snap.yankTarget >= kStakeMax && snap.yankGap >= kPeelNeedLen) {
+			if (snap.yankTarget >= kStakeMax && snap.yankGap >= kCloudPeelLen) {
 				if (snap.yankTarget == kSunSlot && stakeOn[kSunSlot] == true) {
 					sunBroken = true;
 				}
@@ -1096,6 +1041,27 @@ namespace CloudRuntime {
 					cloudShakeT = 0;
 					if (bossHp <= 0) {
 						bossChip = 0.0f;
+					}
+				}
+			}
+
+			// 目玉(雲)を掴んだら、「引きはがしガイド」(引きはがせる範囲の円)を、掴んだ触手の色で出す。離すと閉じる
+			{
+				static bool peelGuideOn[2] = { false, false };
+				for (int h = 0; h < 2; h++) {
+					const bool eyeGripped = (isClear == false && cloudGrippable == true && bossHp > 0 &&
+						snap.handAttached[h] == true && snap.handGripIndex[h] == kStakeMax + 1);
+					if (eyeGripped == true) {
+						SetPeelOffGuidePos(h, { bossX, kWindowHeight - bossY });   // 雲の揺れに合わせて追従
+						if (peelGuideOn[h] == false) {
+							SetPeelOffGuideRadius(h, kCloudPeelLen);
+							TriggerPeelOffGuide(h, true);
+							peelGuideOn[h] = true;
+						}
+					}
+					else if (peelGuideOn[h] == true) {
+						TriggerPeelOffGuide(h, false);
+						peelGuideOn[h] = false;
 					}
 				}
 			}

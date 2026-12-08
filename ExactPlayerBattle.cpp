@@ -109,6 +109,12 @@ namespace ExactPlayerBattle {
 	static bool scriptedInput = false;           // true: キー/パッド入力を無視して演出用の入力を使う
 	static bool scriptedHoldL = false;
 	static bool stakeResetRequest[PeelEditor::kGripCapacity] = {}; // 杭の耐久・外れ状態の初期化要求
+	static float stakeWearRate[PeelEditor::kGripCapacity] = {};    // 杭の消耗(0=新品 1=耐久切れ)
+	static constexpr float kPeelNeedMinRatio = 0.35f;              // 耐久が尽きる直前の必要距離(新品に対する割合)
+	// 消耗に応じた引きはがしの必要距離の倍率
+	static float PeelNeedRatio(float wear) {
+		return 1.0f + (kPeelNeedMinRatio - 1.0f) * (std::clamp)(wear, 0.0f, 1.0f);
+	}
 	static unsigned int playerTint = 0xFFFFFFFF; // プレイヤー本体の描画色
 	static float playerShakeX = 0.0f; // プレイヤー本体の絵だけずらす量(ゲームオーバーの揺れ)
 	static float playerShakeY = 0.0f;
@@ -1532,8 +1538,10 @@ namespace ExactPlayerMotion {
 							if (index >= ExactPlayerBattle::BossAnchorStart()) {
 								snapshot.yankTarget = index;
 								snapshot.yankGap = gap;
+								peeled = (gap >= kPeelNeedLen * 0.75f);   // ボスの引きはがしも、杭と同じ強い振動
 							}
-							else if (gap >= kPeelNeedLen && stakes[index].goneFrames == 0) {
+							else if (gap >= kPeelNeedLen * ExactPlayerBattle::PeelNeedRatio(1.0f - stakes[index].hp / kStakeHpMax) &&
+								stakes[index].goneFrames == 0) {
 								peeled = true;
 								SpawnPeel(grip.gripPos.x, grip.gripPos.y, player.Velocity.x, player.Velocity.y - 4.0f);
 								RemoveStake(index);
@@ -2135,8 +2143,13 @@ namespace ExactPlayerMotion {
 						float gapX = sets[holdH].gripPos.x - sets[h].gripPos.x;
 						float gapY = sets[holdH].gripPos.y - sets[h].gripPos.y;
 						float gapLen = sqrtf(gapX * gapX + gapY * gapY);
-						//2つの杭が kPeelNeedLen 以上離れてて、掛かってるロープの長さより遠い(引くとロープが限界まで伸びる)
-						if (gapLen >= kPeelNeedLen && gapLen > sets[holdH].ropeLen) {
+						//2つの杭が必要距離(耐久が減るほど短い)以上離れてて、掛かってるロープの長さより遠い(引くとロープが限界まで伸びる)
+						const int holdIdx = sets[holdH].gripIdx;
+						float needLen = kPeelNeedLen;
+						if (holdIdx >= 0 && holdIdx < kStakeNum && holdIdx < ExactPlayerBattle::BossAnchorStart()) {
+							needLen *= ExactPlayerBattle::PeelNeedRatio(1.0f - stakes[holdIdx].hp / kStakeHpMax);
+						}
+						if (gapLen >= needLen && gapLen > sets[holdH].ropeLen) {
 							isPeelReady[h] = true;
 						}
 					}
@@ -2523,6 +2536,10 @@ namespace ExactPlayerMotion {
 				if (sets[s].gripPhase == kGripPull) snapshot.pulling = true;
 			}
 		}
+		// 表示側(GetPeelNeedLen)用に、いまの杭の消耗を控える
+		for (int i = 0; i < kStakeNum && i < PeelEditor::kGripCapacity; ++i) {
+			ExactPlayerBattle::stakeWearRate[i] = 1.0f - stakes[i].hp / kStakeHpMax;
+		}
 	}
 
 
@@ -2624,11 +2641,17 @@ namespace ExactPlayerBattle {
 	void RequestResetStake(int index) {
 		if (index >= 0 && index < PeelEditor::kGripCapacity) stakeResetRequest[index] = true;
 	}
+	// 指定の杭を引きはがすのに必要な距離(判定と同じ値。円などの表示用)
+	float GetPeelNeedLen(int index) {
+		const float wear = (index >= 0 && index < PeelEditor::kGripCapacity) ? stakeWearRate[index] : 0.0f;
+		return ExactPlayerMotion::kPeelNeedLen * PeelNeedRatio(wear);
+	}
 	void Reset() {
 		pendingReset = true;
 		lastBodyTex = -1;
 		current = {};
 		std::fill(std::begin(stakeResetRequest), std::end(stakeResetRequest), false);
+		std::fill(std::begin(stakeWearRate), std::end(stakeWearRate), 0.0f);
 		posePending = false;
 		poseX = poseY = poseVX = poseVY = 0.0f;
 		poseRestoreJump = false;

@@ -94,7 +94,37 @@ void SetCameraFollowY(float playerWorldY) {
     camera.followTargetY = 360.0f;
 }
 
+static bool cameraHold = false;
+static int blendFrames = 0, blendT = 0;
+static float blendStartZoom = 1.0f;
+static Vector2 blendStartPos = {};
+
+void HoldCameraNeutral(bool enabled) {
+    cameraHold = enabled;
+    if (enabled && !largeArenaCamera) {
+        blendT = blendFrames = 0;
+        camera.zoom = 1.0f;
+        camera.pos = { 640.0f, 360.0f };
+        camera.shakeOffset = {};
+        UpdateWorldToScreenMatrix();
+    }
+}
+
+void BlendCameraToGoal(int frames) {
+    blendStartZoom = camera.zoom;
+    blendStartPos = camera.pos;
+    blendFrames = frames > 0 ? frames : 0;
+    blendT = 0;
+}
+
 void UpdateCamera(void) {
+    if (cameraHold && !largeArenaCamera) {   // ラウンド演出中は等倍・中央のまま動かさない
+        camera.zoom = 1.0f;
+        camera.pos = { 640.0f, 360.0f };
+        camera.shakeOffset = {};
+        UpdateWorldToScreenMatrix();
+        return;
+    }
     // 座標をいきなり変えず、8%ずつ追従。描画を一切増やさず滑らかにする。
     // カメラ設定：従来の固定モードを初期値として維持。
     if (largeArenaCamera) {
@@ -128,8 +158,20 @@ void UpdateCamera(void) {
     float goalZoom = camera.bossMashCamera ? 1.28f
         : (std::max)(1.0f, t.zoom); // ステージより広い範囲を見せない
     if (zoomOverride > 0.0f) goalZoom = zoomOverride;   // 演出で引く時だけ、1未満(ステージの外が映る)を許す
-    camera.zoom += (goalZoom - camera.zoom) * 0.12f;
-    if (std::fabs(camera.zoom - goalZoom) < 0.001f) camera.zoom = goalZoom;
+    // ラウンド演出の直後は、等倍から本来の倍率・位置へ、なめらかに(ゆっくり始まりゆっくり止まる)移る
+    float blendS = -1.0f;
+    if (blendT < blendFrames) {
+        ++blendT;
+        const float k = static_cast<float>(blendT) / static_cast<float>(blendFrames);
+        blendS = k * k * (3.0f - 2.0f * k);
+    }
+    if (blendS >= 0.0f) {
+        camera.zoom = blendStartZoom + (goalZoom - blendStartZoom) * blendS;
+    }
+    else {
+        camera.zoom += (goalZoom - camera.zoom) * 0.12f;
+        if (std::fabs(camera.zoom - goalZoom) < 0.001f) camera.zoom = goalZoom;
+    }
     const float wantedX = (t.follow ? CameraBackgroundTuning::targetX : 640.0f) + t.offsetX;
     const float wantedY = (t.follow ? CameraBackgroundTuning::targetY : 360.0f) + t.offsetY;
     const float focusX = camera.bossMashCamera ? camera.mashFocus.x
@@ -137,8 +179,14 @@ void UpdateCamera(void) {
     const float focusY = camera.bossMashCamera ? camera.mashFocus.y
         : CameraBackgroundTuning::Clamp(wantedY, t.minY, t.maxY);
     const float ease = camera.bossMashCamera ? 0.12f : CameraBackgroundTuning::Clamp(t.followEase, 0.01f, 1.0f);
-    camera.pos.x += (focusX - camera.pos.x) * ease;
-    camera.pos.y += (focusY - camera.pos.y) * ease;
+    if (blendS >= 0.0f) {
+        camera.pos.x = blendStartPos.x + (focusX - blendStartPos.x) * blendS;
+        camera.pos.y = blendStartPos.y + (focusY - blendStartPos.y) * blendS;
+    }
+    else {
+        camera.pos.x += (focusX - camera.pos.x) * ease;
+        camera.pos.y += (focusY - camera.pos.y) * ease;
+    }
     // 【ステージ外の映り込み防止】カメラの画面端がステージ境界を越えないよう制限。
     // 画面と同じ1280x720の固定ステージでは、等倍ならカメラ中心は固定になる。
     // 拡大中は、見える範囲に応じた分だけ追従できる。

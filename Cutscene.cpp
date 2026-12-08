@@ -31,6 +31,27 @@ namespace Cutscene {
         int heldFrames = 0;
         constexpr int kFastHold = 18;   // この長さ押し続けると高速モード
 
+        // 最後に触ったのがキーボードかパッドか(右上の案内の表記を切り替える)
+        bool usingPad = false;
+        char devPrevKeys[256] = {};
+        bool devPrevPad = false;
+        void UpdateDevice() {
+            char k[256] = {};
+            Novice::GetHitKeyStateAll(k);
+            bool keyEdge = false;
+            for (int i = 0; i < 256; ++i) {
+                if (k[i] != 0 && devPrevKeys[i] == 0) keyEdge = true;
+                devPrevKeys[i] = k[i];
+            }
+            bool padNow = false;
+            for (int b = 0; b < 16; ++b) {
+                if (Novice::IsPressButton(0, static_cast<PadButton>(b)) != 0) padNow = true;
+            }
+            if (padNow && !devPrevPad) usingPad = true;
+            else if (keyEdge) usingPad = false;
+            devPrevPad = padNow;
+        }
+
         bool ReadDown() {
             char keys[256] = {};
             Novice::GetHitKeyStateAll(keys);
@@ -102,6 +123,7 @@ namespace Cutscene {
         needRelease = ReadDown();
     }
     void PollInput() {
+        UpdateDevice();
         bool down = ReadDown();
         if (needRelease) {
             if (!down) needRelease = false;
@@ -118,8 +140,18 @@ namespace Cutscene {
 
     // 演出中ずっと右上に出す小さな案内(邪魔にならないよう少し透かす)
     void DrawEventHint() {
-        static int hintTex = -2;
+        static int hintTex = -2, hintPadTex = -2;
         if (hintTex == -2) hintTex = TextureLoad::Optional("./resources/texture/cutscene/event_hint.png");
+        if (usingPad) {   // パッド操作中は「START: SKIP」表記(専用の絵が無ければ文字で出す)
+            if (hintPadTex == -2) hintPadTex = TextureLoad::Optional("./resources/texture/cutscene/event_hint_pad.png");
+            if (hintPadTex >= 0) {
+                GameViewport::DrawQuad(970, 10, 1270, 10, 970, 38, 1270, 38, 0, 0, 300, 28, hintPadTex, 0xFFFFFFC0);
+            }
+            else {
+                GameViewport::ScreenPrintf(980, 12, "HOLD: FAST / START: SKIP");
+            }
+            return;
+        }
         if (hintTex >= 0) {
             GameViewport::DrawQuad(970, 10, 1270, 10, 970, 38, 1270, 38, 0, 0, 300, 28, hintTex, 0xFFFFFFC0);
         }
