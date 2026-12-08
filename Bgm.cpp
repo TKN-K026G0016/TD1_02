@@ -3,6 +3,8 @@
 #include "tool.h"
 
 #include <Novice.h>
+#include <algorithm>
+#include <cstring>
 
 
 
@@ -38,12 +40,22 @@ BGMFader bgmFader;
 
 static void StartBgm(BgmType type);
 
+static bool Loops(BgmType type) {
+	return type != BgmType::ResultDrum && type != BgmType::ResultFinal;
+}
+
+static void ApplyBgmVolume() {
+	if (playHandle != -1) {
+		Novice::SetAudioVolume(playHandle, bgmVolume * bgms[ToInt(currentType)].volume);
+	}
+}
+
 static void BgmFade(void) {
 	switch (bgmFader.nowMode) {
 	case ModeBgmFade::FadeOut: {
 		if (bgmVolume > 0.0f) {
-			bgmVolume -= bgmFader.fadeOutSpeed;
-			Novice::SetAudioVolume(playHandle, bgmVolume * bgms[ToInt(currentType)].volume);
+			bgmVolume = (std::max)(0.0f, bgmVolume - bgmFader.fadeOutSpeed);
+			ApplyBgmVolume();
 		}
 		else {
 			bgmVolume = bgmVolumeMax;
@@ -55,8 +67,8 @@ static void BgmFade(void) {
 	}
 	case ModeBgmFade::FadeAndChange: {
 		if (bgmVolume > 0.0f) {
-			bgmVolume -= bgmFader.fadeSpeed;
-			Novice::SetAudioVolume(playHandle, bgmVolume * bgms[ToInt(currentType)].volume);
+			bgmVolume = (std::max)(0.0f, bgmVolume - bgmFader.fadeSpeed);
+			ApplyBgmVolume();
 		}
 		else {
 			//しばらく時間をおく
@@ -83,7 +95,7 @@ static void BgmFade(void) {
 			bgmVolume = bgmVolumeMax;
 			bgmFader.nowMode = ModeBgmFade::Standby;
 		}
-		Novice::SetAudioVolume(playHandle, bgmVolume * bgms[ToInt(currentType)].volume);
+		ApplyBgmVolume();
 		break;
 	}
 	}
@@ -112,6 +124,12 @@ void InitBgm(void) {
 }
 
 void UpdateBgm(void) {
+	// リザルト曲の自然終了後は同じ場面で鳴り直さない。切り替え待ちの曲はそのまま引き継ぐ。
+	if (!Loops(currentType) && playHandle != -1 && Novice::IsPlayingAudio(playHandle) != 1) {
+		playHandle = -1;
+		bgmVolume = 0.0f;
+		if (bgmFader.nowMode == ModeBgmFade::FadeIn) bgmFader.nowMode = ModeBgmFade::Standby;
+	}
 	BgmFade();
 }
 
@@ -125,7 +143,7 @@ static void StartBgm(BgmType type) {
 	if (type == BgmType::None) {
 		return;
 	}
-	playHandle = Novice::PlayAudio(bgms[ToInt(type)].aHandle, true, bgms[ToInt(type)].volume * bgmVolume);
+	playHandle = Novice::PlayAudio(bgms[ToInt(type)].aHandle, Loops(type), bgms[ToInt(type)].volume * bgmVolume);
 }
 
 void PlayBgm(BgmType type) {
@@ -154,7 +172,7 @@ void PlayBgmFade(BgmType type, float speed) {
 	}
 
 	bgmFader.fadeSpeed = sp;
-	if (currentType == BgmType::None) {
+	if (playHandle == -1) {
 		//何も流れていない: 無音から始めてフェードイン
 		bgmVolume = 0.0f;
 		StartBgm(type);

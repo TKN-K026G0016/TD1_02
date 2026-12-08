@@ -243,6 +243,7 @@ public:
 #pragma region 関数: Form2
 
 	bool IsCoasterStage() const { return coasterStage_; }
+	bool IsForm2Diving() const;
 	bool GetIsForm2Flipped() const {
 		return coasterStage_ && state_ != BossState::TackleHorizonForm2 &&
 			state_ != BossState::TackleVerticalForm2 && state_ != BossState::BreakCoaster &&

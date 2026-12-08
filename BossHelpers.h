@@ -13,6 +13,10 @@ namespace BossHelpers {
         return 0.91f + 0.09f * std::cos(frame * 0.28f);
     }
 
+    // 第2ステージの機体胴体に合わせた突進判定。縦突進は長辺と短辺を入れ替える。
+    inline constexpr float kStage2TackleHalfLength = 180.0f;
+    inline constexpr float kStage2TackleHalfThickness = 85.0f;
+
     // 第2ステージの機体画像が512pxなど横長の場合も、完全に画面外まで飛び抜ける。
     // 判定用のボス幅は変更せず、描画上の幅だけで画面外位置を決める。
     inline float Stage2VisualHalfWidth() {

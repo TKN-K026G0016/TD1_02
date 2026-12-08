@@ -14,6 +14,7 @@
 #include "GameOver.h"
 #include "Story.h"
 #include "ExactPlayerBattle.h"
+#include "BossArms.h"
 #ifdef USE_IMGUI
 #include <imgui.h>
 #endif
@@ -43,7 +44,11 @@ void StageBattle::Draw() {
         battleContext.boss.Draw(battleContext.arena);
         SetExtraScreenOffset(0.0f, 0.0f);
     }
-    if (!battleContext.boss.IsDefeated())battleContext.arena.DrawCustomScrews();
+    if (!battleContext.boss.IsDefeated()) {
+        battleContext.arena.DrawCustomScrews();
+        // 発射後のカッターはボスが画面外にいても描画する。
+        if (battleContext.boss.IsCoasterStage()) DrawBossArms();
+    }
 
     MiniUnityEditor::DrawWorld(int(GetStageId()), 1);
     PrepareGameOverStagePlayerDraw();

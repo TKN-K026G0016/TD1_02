@@ -825,7 +825,7 @@ bool PeelOffBackground::GetIsShoot(void) const {
 
 #pragma region 関数: TackleForm2Background
 
-static void InitTackleForm2Background(void){
+static void InitTackleForm2Background(void) {
 	dataTackleForm2BackgroundEffect.texture = GetTexture(TextureType::TackleForm2Background);
 
 	tackleForm2BackgroundEffects.clear();
@@ -849,7 +849,7 @@ static void UpdateTackleForm2Background(void) {
 
 static void DrawTackleForm2Background(void) {
 	for (std::size_t i = 0; i < tackleForm2BackgroundEffects.size();) {
-			
+
 		tackleForm2BackgroundEffects[i].Draw();
 
 		i++;
@@ -1116,7 +1116,7 @@ static void InitPlayerDamageEffect(void) {
 /// </summary>
 /// <param name="pos">生成座標</param>
 /// <param name="typeDraw">表示タイプ</param>
-void CreatePlayerDamageEffect(Vector2 pos, TypeDrawEffect typeDraw){
+void CreatePlayerDamageEffect(Vector2 pos, TypeDrawEffect typeDraw) {
 	animEffects.push_back(AnimEffect(pos, dataPlayerDamageEffect.texture, dataPlayerDamageEffect.size, typeDraw));
 }
 
@@ -1205,6 +1205,8 @@ void FinishRushScreenEffect::Update(void) {
 }
 
 void FinishRushScreenEffect::Draw(void) {
+	// 画面全体を覆う集中線は、ボス戦の拡大やカメラの追従で移動させない。
+	RenderCamera::Scope camera(RenderCamera::None);
 	Texture texture = texture_;
 	texture.color = (texture_.color & 0xFFFFFF00) | alpha_;
 
@@ -1327,7 +1329,7 @@ void PieceEffect::Update(void) {
 
 	//重力による低下処理
 	velocity_.y -= dataPieceEffect.gravityScale;
-	
+
 	pos_.x += velocity_.x;
 	pos_.y += velocity_.y;
 
@@ -1502,7 +1504,8 @@ void FlashPanel::Update(void) {
 		float local = easingT_ - startFadeOutEasingT_;
 		float easedT = CreateEasedT(local, easingMode_);
 		alpha_ = UpdateValueByEasing(kAlphaMin, kAlphaMax, easedT);
-	} else {
+	}
+	else {
 		float local = (easingT_ - startFadeOutEasingT_) / (1.0f - startFadeOutEasingT_);
 		float easedT = CreateEasedT(local, easingMode_);
 		alpha_ = UpdateValueByEasing(kAlphaMax, kAlphaMin, easedT);
