@@ -232,7 +232,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="StageBattleDraw.cpp" />
     <ClCompile Include="StageBattleEditor.cpp" />
     <ClCompile Include="Story.cpp" />
-    <ClCompile Include="Texture.cpp" />
+    <ClCompile Include="Texture.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="Timer.cpp" />
     <ClCompile Include="Time_Data.cpp" />
     <ClCompile Include="Title.cpp" />
