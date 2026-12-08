@@ -124,7 +124,7 @@ void PortalArena::DrawWorld() const {
     if (coasterStage_) {
         DrawCoaster(frame_);
         camera.Set(RenderCamera::Floor);
-        AssetEditor::DrawImageRect(AssetEditor::Floor2, 0, 656, 1280, 64);
+        //AssetEditor::DrawImageRect(AssetEditor::Floor2, 0, 656, 1280, 64);
     }
     else {
         if (!DrawParallax(AssetEditor::Background1, &bgForm1Texture))
