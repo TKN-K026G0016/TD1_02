@@ -737,6 +737,9 @@ void Stage4::Init() {
 }
 // リザルトを閉じた後に呼ばれる(Result.cpp)。会話から再開する
 bool Stage4::IsEnding() { return s.end >= 1; }
+bool Stage4::BlocksPause() {
+	return s.cleared && s.end >= 3 && s.end < 6;   // Update内のスキップ判定と同じ範囲
+}
 void Stage4::StartEndingTalk() {
 	s.end = 3; s.endT = 0; s.talk = 0; s.bars = 0.0f; s.orbMode = 3;
 	Cutscene::ResetInput();

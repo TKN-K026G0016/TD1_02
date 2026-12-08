@@ -35,6 +35,8 @@ namespace {
     constexpr int kRound2Timeout = 600; // 念のための保険(止まりを検出できなくても、この時間で出す)
     int clearWait = 0;                  // ボス撃破(クリア)後の経過フレーム。たまったら撃破後の演出が自動で始まる
     constexpr float kBossFullyInY = 580.0f;
+    bool pauseBlocked = false;          // イベント中(+スキップボタンを離すまで)はポーズ禁止
+    bool pauseLatched = false;
 }
 
 StageId GetStageId() { return currentStage; }
@@ -133,6 +135,17 @@ void UpdateStage() {
     Novice::GetHitKeyStateAll(liveKeys);
     StageBattle::UpdateShortcuts(liveKeys);
 
+    // ポーズ禁止の判定は毎フレーム更新する(ポーズ入力の有無に関係なく)。
+    // Play.cppのPause()はUpdateStageより先に呼ばれるので、前フレームの結果を見る。
+    {
+        const bool eventNow = Story::IsPlaying() ||
+            (currentStage == StageId::Form4 && Stage4::BlocksPause());
+        const bool skipHeld = liveKeys[DIK_TAB] != 0 || Novice::IsPressButton(0, kPadButton4) != 0;
+        if (eventNow) pauseLatched = true;
+        else if (!skipHeld) pauseLatched = false;
+        pauseBlocked = eventNow || pauseLatched;
+    }
+
 #ifndef PORTAL_RELEASE
     const bool f7Now = liveKeys[DIK_F7] != 0;
     const bool debugNext = f7Now && !f7Prev;
@@ -216,6 +229,8 @@ void UpdateStage() {
         }
     }
 }
+
+bool BlocksPause() { return pauseBlocked; }
 
 void DrawStage() {
     switch (currentStage) {

@@ -8,7 +8,8 @@
 #include <Novice.h>
 
 static void Pause(void) {
-    if (CheckInputAction(InputAction::Pause)) {
+    // スキップ可能なイベント中は、ポーズよりスキップを優先する
+    if (CheckInputAction(InputAction::Pause) && !BlocksPause()) {
         ChangeScene(Scene::Pause);
     }
 }

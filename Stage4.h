@@ -24,6 +24,7 @@ namespace Stage4 {
     void DrawScrewPanel();
 #endif
     bool IsEnding();
+    bool BlocksPause();   // 撃破後イベント(スキップ可能な間)はtrue
     void StartEndingTalk();
 }
 
