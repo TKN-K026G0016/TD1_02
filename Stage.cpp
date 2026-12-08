@@ -21,6 +21,20 @@
 #include "BossArms.h"
 #include "Play_Ui.h"
 
+#pragma region 黒背景
+
+struct BlackPanel {
+    Vector2 pos = { 640, 360 };
+    Vector2 size = { 1500, 900 };
+
+    unsigned int color = BLACK;
+
+    Texture texture = {};
+};
+static BlackPanel blackPanel;
+
+#pragma endregion
+
 namespace {
     StageId currentStage = StageId::Copter;
 #ifndef PORTAL_RELEASE
@@ -121,6 +135,9 @@ void InitStage() {
     StageBattle::LoadSettings();
     ScoreSystem::ResetRun();
     ResetStageBattle(StageId::Copter);
+
+    blackPanel.texture = GetTexture(TextureType::White1x1);
+    blackPanel.texture.color = blackPanel.color;
 }
 
 void RetryStage(void) {
@@ -232,7 +249,14 @@ void UpdateStage() {
 
 bool BlocksPause() { return pauseBlocked; }
 
+static void DrawBlackPanel(void) {
+    DrawTextureAsUI(blackPanel.texture, blackPanel.pos, blackPanel.size, 0.0f);
+}
+
 void DrawStage() {
+    DrawBlackPanel();
+
+
     switch (currentStage) {
     case StageId::Copter: Stage1::Draw(); break;
     case StageId::Coaster: Stage2::Draw(); break;
