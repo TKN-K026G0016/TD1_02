@@ -210,7 +210,8 @@ struct DataPieceEffect {
 	Vector2 size[ToInt(TypePieceEffect::Count)] = {
 		{64, 64},
 		{32, 32},
-		{16, 16}
+		{16, 16},
+		{10, 10},
 	};
 
 	//テクスチャ
@@ -1264,6 +1265,7 @@ static void InitPieceEffect(void) {
 	dataPieceEffect.texture[0] = GetTexture(TextureType::PartsPieceL);
 	dataPieceEffect.texture[1] = GetTexture(TextureType::PartsPieceM);
 	dataPieceEffect.texture[2] = GetTexture(TextureType::PartsPieceS);
+	dataPieceEffect.texture[3] = GetTexture(TextureType::PartsPieceS);
 
 	pieceEffects.clear();
 }
@@ -1299,12 +1301,16 @@ static void DrawPieceEffect(void) {
 /// <param name="typePiece">破片の種類</param>
 /// <param name="typeDraw">表示タイプ</param>
 void CreatePieceEffect(Vector2 pos, unsigned int color, TypePieceEffect typePiece, TypeDrawEffect typeDraw) {
-	pieceEffects.push_back(PieceEffect(pos, typePiece, color, typeDraw));
+	pieceEffects.push_back(PieceEffect(pos, typePiece, color, true, typeDraw));
+}
+
+void CreateFallPieceEffect(Vector2 pos, unsigned int color, TypePieceEffect typePiece, TypeDrawEffect typeDraw) {
+	pieceEffects.push_back(PieceEffect(pos, typePiece, color, false, typeDraw));
 }
 
 #pragma region 関数: PieceEffectクラス
 
-PieceEffect::PieceEffect(Vector2 pos, TypePieceEffect typePiece, unsigned int color, TypeDrawEffect typeDraw) {
+PieceEffect::PieceEffect(Vector2 pos, TypePieceEffect typePiece, unsigned int color, bool firstSpeedSwitch, TypeDrawEffect typeDraw) {
 	isShoot_ = true;
 
 	pos_ = pos;
@@ -1313,15 +1319,21 @@ PieceEffect::PieceEffect(Vector2 pos, TypePieceEffect typePiece, unsigned int co
 	typeDraw_ = typeDraw;
 
 	//ランダムな方向設定
-	float randomTheta = ToFloat(GetRand(45, 135)) * ToFloat(M_PI) / 180.0f;
+	if (firstSpeedSwitch) {
+		float randomTheta = ToFloat(GetRand(45, 135)) * ToFloat(M_PI) / 180.0f;
 
-	float randomSpeed =
-		ToFloat(GetRand(
-			dataPieceEffect.firstSpeed[0],
-			dataPieceEffect.firstSpeed[1]));
+		float randomSpeed =
+			ToFloat(GetRand(
+				dataPieceEffect.firstSpeed[0],
+				dataPieceEffect.firstSpeed[1]));
 
-	velocity_.x = cosf(randomTheta) * randomSpeed;
-	velocity_.y = sinf(randomTheta) * randomSpeed;
+		velocity_.x = cosf(randomTheta) * randomSpeed;
+		velocity_.y = sinf(randomTheta) * randomSpeed;
+	}
+	else {
+		float randomVelocityX = ToFloat(GetRand(-6, 6));
+		velocity_.x = randomVelocityX;
+	}
 
 }
 

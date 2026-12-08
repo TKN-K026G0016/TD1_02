@@ -14,7 +14,7 @@
 #endif
 
 
-const char kWindowTitle[] = "TD1_1202_タイトル";
+const char kWindowTitle[] = "1202_ハガシタコ";
 
 // Windowsアプリのエントリーポイント
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {

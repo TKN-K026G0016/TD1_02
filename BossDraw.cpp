@@ -47,6 +47,8 @@ struct DataWarningArea {
 };
 static DataWarningArea dataWarningArea;
 
+static constexpr float kTackleShowMug = 100.0f;
+
 #pragma endregion
 
 namespace {
@@ -247,7 +249,7 @@ void Boss::Draw(const PortalArena& arena) const {
 			//座標をセット
 			Vector2* tacklePos = GetTackleForm2StartPos();
 			float tacklePosY = tacklePos[ToInt(GetTackleForm2Side())].y;
-			const float hitBoxHeight = kStage2TackleHalfThickness * 2.0f;
+			const float hitBoxHeight = kStage2TackleHalfThickness * 3.3f;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
 			PortalDraw::WarningBox({ 640, tacklePosY }, 1400, hitBoxHeight, viewColor);
@@ -259,7 +261,7 @@ void Boss::Draw(const PortalArena& arena) const {
 
 			Vector2* tacklePos = GetTackleForm2StartPos();
 			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
-			const float hitBoxWidth = kStage2TackleHalfThickness * 2.0f;
+			const float hitBoxWidth = kStage2TackleHalfThickness * 3.3f;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
 			PortalDraw::WarningBox({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
@@ -271,7 +273,7 @@ void Boss::Draw(const PortalArena& arena) const {
 
 			Vector2* tacklePos = GetTackleForm2StartPos();
 			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
-			const float hitBoxWidth = kStage2TackleHalfThickness * 2.0f;
+			const float hitBoxWidth = kStage2TackleHalfThickness * 3.3f;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
 			PortalDraw::WarningBox({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);

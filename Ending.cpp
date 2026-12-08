@@ -19,18 +19,24 @@ namespace {
     constexpr int kSceneLen = 480;               // 1ステージ分の長さ
     constexpr int kSceneFade = 45;               // ステージ切替のクロスフェード
     constexpr int kSceneCount = 4;
-    constexpr int kRunEnd = kSceneLen * kSceneCount;   // 走り抜け開始
     constexpr int kRunOutLen = 80;               // 画面の左へ走り抜けるまで
-    constexpr int kSkyStart = kRunEnd + kRunOutLen;    // 空が見え始める
     constexpr int kSkyLen = 60;
     constexpr int kSkyHold = 170;                // 空を見せてからフェードアウト
-    constexpr int kCreditCount = 6;
-    constexpr int kCreditLen = 280;               // 次のスタッフロールが出始めるまでの間隔
+    constexpr int kCreditCount = 12;
+    constexpr int kCreditLen = 160;               // 次のスタッフロールが出始めるまでの間隔(小さいほど詰まって、エンディング全体も短くなる)
     constexpr float kCreditSpeed = 5.5f;         // 左から右へ流れる速さ(px/フレーム)
     constexpr int kCreditStart = 60;
     constexpr float kPlayerX = 760.0f;
+    // 最後のスタッフロールが右へ流れきるまでの目安(フレーム)。長い絵でも走り抜けの前に終わるように余裕を持たせる
+    constexpr int kCreditTravel = 480;
+    constexpr int kCreditsEnd = kCreditStart + (kCreditCount - 1) * kCreditLen + kCreditTravel;
+    constexpr int kScenesEnd = kSceneLen * kSceneCount;
+    constexpr int kRunEnd = kScenesEnd > kCreditsEnd ? kScenesEnd : kCreditsEnd;   // 走り抜け開始(スタッフロールが全部流れてから)
+    constexpr int kSkyStart = kRunEnd + kRunOutLen;    // 空が見え始める
 
-    const char* const kCreditKey[kCreditCount] = { "credit_01", "credit_02", "credit_03", "credit_04", "credit_05", "credit_06" };
+    const char* const kCreditKey[kCreditCount] = {
+        "credit_01", "credit_02", "credit_03", "credit_04", "credit_05", "credit_06",
+        "credit_07", "credit_08", "credit_09", "credit_10", "credit_11", "credit_12" };
     int creditTex[kCreditCount] = {};
     int creditW[kCreditCount] = {}, creditH[kCreditCount] = {};
 
@@ -46,6 +52,47 @@ namespace {
     float playerX = kPlayerX;
     bool fadeStarted = false;
     bool skipPrev = false;
+
+    // ボタンを押したら左下(帯の上)に「SKIP: TAB / START」を出す(チュートリアル・ストーリーと同じ絵)
+    constexpr int kHintFrames = 180;
+    int skipKeyTex = -1, skipPadTex = -1;
+    int hintT = 0;
+    bool hintPad = false, hintPrevPad = false;
+    char hintPrevKeys[256] = {};
+
+    void UpdateSkipHint(const char* keys) {
+        bool anyKey = false;
+        for (int k = 0; k < 256; ++k) {
+            // 早送りに使うボタン(Space / Enter / J / Z / パッドA)では案内を出さない
+            const bool talkKey = k == DIK_SPACE || k == DIK_RETURN || k == DIK_NUMPADENTER || k == DIK_J || k == DIK_Z;
+            if (!talkKey && keys[k] != 0 && hintPrevKeys[k] == 0) anyKey = true;
+            hintPrevKeys[k] = keys[k];
+        }
+        bool padNow = false;
+        for (int b = 0; b < 16; ++b) {
+            if (b == kPadButton10) continue;
+            if (Novice::IsPressButton(0, static_cast<PadButton>(b)) != 0) padNow = true;
+        }
+        if (padNow && !hintPrevPad) { hintT = kHintFrames; hintPad = true; }
+        else if (anyKey) { hintT = kHintFrames; hintPad = false; }
+        else if (hintT > 0) --hintT;
+        hintPrevPad = padNow;
+    }
+
+    void DrawSkipHint() {
+        if (hintT <= 0 || fadeStarted) return;
+        const float blink = 0.5f + 0.5f * std::sin(static_cast<float>(t) * 0.2f);
+        float alpha = 110.0f + 145.0f * blink;
+        if (hintT < 30) alpha = alpha * static_cast<float>(hintT) / 30.0f;   // 消える前の30フレームでフェード
+        const int tex = hintPad ? skipPadTex : skipKeyTex;
+        const int cx = 185, cy = kSceneH - 45;   // 下の黒帯(スタッフロール)に重ならない位置
+        if (tex < 0) {
+            GameViewport::ScreenPrintf(30, cy - 10, hintPad ? "SKIP: START" : "SKIP: TAB");
+            return;
+        }
+        GameViewport::DrawQuad(cx - 165, cy - 32, cx + 165, cy - 32, cx - 165, cy + 32, cx + 165, cy + 32,
+            0, 0, 330, 64, tex, 0xFFFFFF00u | static_cast<unsigned int>(alpha));
+    }
 }
 
 void InitEnding(void) {
@@ -79,6 +126,16 @@ void InitEnding(void) {
     }
     skyTex = TextureLoad::Optional("./resources/texture/ending/sky.png");
     t = 0; scroll = 0.0f; playerX = kPlayerX; fadeStarted = false; skipPrev = false;
+    skipKeyTex = TextureLoad::Optional("./resources/tutorial/ui/skip_key.png");
+    skipPadTex = TextureLoad::Optional("./resources/tutorial/ui/skip_pad.png");
+    hintT = 0; hintPad = false;
+    {   // 入ってきた時点で押されているボタンでは案内を出さない
+        char hk[256] = {};
+        Novice::GetHitKeyStateAll(hk);
+        for (int k = 0; k < 256; ++k) hintPrevKeys[k] = hk[k];
+        hintPrevPad = false;
+        for (int b = 0; b < 16; ++b) if (Novice::IsPressButton(0, static_cast<PadButton>(b)) != 0) hintPrevPad = true;
+    }
     Cutscene::ResetInput();
     PlayBgmFade(BgmType::Ending);   // エンディングのBGM(エピローグのBGMから切り替え)
 }
@@ -87,6 +144,7 @@ void UpdateEnding(void) {
     Cutscene::PollInput();
     char ek[256] = {};
     Novice::GetHitKeyStateAll(ek);
+    UpdateSkipHint(ek);
     const bool skipNow = ek[DIK_TAB] != 0 || Novice::IsPressButton(0, kPadButton4) != 0;
     const bool skipEdge = skipNow && !skipPrev;
     skipPrev = skipNow;
@@ -180,5 +238,6 @@ void DrawEnding(void) {
 
     // ===== 最初は黒からフェードイン =====
     if (t < 40) GameViewport::FillRect(0, 0, 1280, 720, 0x00000000u | static_cast<unsigned int>(255.0f * (1.0f - static_cast<float>(t) / 40.0f)));
+    DrawSkipHint();              // ボタンを押したら左下に「SKIP: TAB / START」
     Cutscene::DrawEventHint();   // 長押し:早送り / Tab:スキップ(常時)
 }

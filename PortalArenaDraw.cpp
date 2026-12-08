@@ -92,8 +92,8 @@ namespace {
             PortalDraw::Line({ x, 15 }, { x - 38.0f, -7 }, 0x43667DFF);
         }
 
-        PortalDraw::FillRect({ 640, 44 }, 1270, 34, 0x2B3555FF);
-        PortalDraw::Box({ 640, 62 }, 1270, 5, 0xFFBB62FF);
+        //PortalDraw::FillRect({ 640, 44 }, 1270, 34, 0x2B3555FF);
+        //PortalDraw::Box({ 640, 62 }, 1270, 5, 0xFFBB62FF);
 
         //コースターの描画
         if (!dataCoaster.onceLoad) {
@@ -124,7 +124,7 @@ void PortalArena::DrawWorld() const {
     if (coasterStage_) {
         DrawCoaster(frame_);
         camera.Set(RenderCamera::Floor);
-        AssetEditor::DrawImageRect(AssetEditor::Floor2, 0, 656, 1280, 64);
+        //AssetEditor::DrawImageRect(AssetEditor::Floor2, 0, 656, 1280, 64);
     }
     else {
         if (!DrawParallax(AssetEditor::Background1, &bgForm1Texture))

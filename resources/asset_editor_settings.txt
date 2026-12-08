@@ -1,8 +1,8 @@
 AssetEditorV3
-0	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_00_000006.png
-1	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_01_000001.png
+0	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_00_000007.png
+1	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_01_000004.png
 2	64	96	30	1	1.0000	./resources/texture/editor_assets/slot_02_000011.png
-3	64	96	1	1	1.0000	./resources/texture/editor_assets/slot_03_000003.png
+3	64	96	30	1	1.0000	./resources/texture/editor_assets/slot_03_000002.png
 4	64	96	30	0	1.0000	./resources/texture/editor_assets/slot_04_000009.png
 5	64	96	30	1	1.0000	./resources/texture/editor_assets/slot_05_000010.png
 6	32	64	8	1	1.0000	./resources/texture/player/video_sample/tentacle.png
@@ -10,8 +10,8 @@ AssetEditorV3
 8	256	256	15	1	1.0000	./resources/texture/boss/form1/boss_body.png
 9	512	256	8	1	1.0000	./resources/texture/editor_assets/slot_09_000002.png
 10	64	32	8	1	1.0000	./resources/texture/stage/mapchip.png
-11	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_11_000002.png
-12	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_12_000003.png
+11	1280	720	8	1	1.0000	./resources/texture/stage/form2/background_2.png
+12	1280	720	8	1	1.0000	./resources/texture/stage/form2/background_3.png
 13	32	32	8	1	1.0000	-
 14	32	32	8	1	1.0000	-
 15	128	128	15	1	1.0000	./resources/texture/editor_assets/slot_15_000003.png
@@ -19,5 +19,5 @@ AssetEditorV3
 17	32	32	8	1	1.0000	-
 18	1600	900	8	1	1.0000	./resources/texture/editor_assets/slot_18_000007.png
 19	32	32	8	1	1.0000	-
-20	32	32	8	1	1.0000	-
+20	64	32	8	1	1.0000	./resources/texture/editor_assets/slot_20_000002.png
 21	32	32	8	1	1.0000	-
