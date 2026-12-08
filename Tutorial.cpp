@@ -22,10 +22,7 @@
 #include <cstdio>
 #include <cstring>
 
-// 定義は ExactPlayerBattle.cpp
 namespace ExactPlayerBattle { float GetPeelNeedLen(int index); }
-
-// Camera.cpp 側の定義(Camera.h には宣言が無いのでここで宣言する)
 void SetCameraZoomOverride(float zoom);
 void SetLargeArenaCameraFree(bool enabled);
 

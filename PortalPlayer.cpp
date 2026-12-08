@@ -26,7 +26,7 @@ static constexpr  float kDamageShakeCameraPow = 20.0f;
 //カメラの振動時間
 static constexpr int kDamageShakeCameraTime = 20;
 //コントローラの振動量
-static float kDamageShakeGamepadPow = 0.5f;
+static float kDamageShakeGamepadPow = 0.9f;   // 被弾時のコントローラー振動(強め)
 
 #pragma endregion
 
@@ -245,6 +245,8 @@ bool PortalPlayer::TakeDamage(int damage, Vector2 source) {
     //振動処理
     ShakeCamera(kDamageShakeCameraPow, kDamageShakeCameraTime);
     StartVibration(kDamageShakeGamepadPow, kDamageShakeCameraTime);
+    // プレイヤー本体の赤点滅+揺れ(被弾したと一目で分かるように)
+    ExactPlayerBattle::NotifyPlayerDamaged();
 
     //Effect
     CreatePlayerDamageEffect(position_, TypeDrawEffect::Obj);

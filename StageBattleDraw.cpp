@@ -122,18 +122,18 @@ void StageBattle::Draw() {
         const int remaining = battleContext.boss.GetMashTimeLeft();
         const int bar = remaining * 320 / BossStage1::kMashTimeFrames;
         RenderCameraDraw::Box(430, 145, 420, 106, 0, 0x131526D9, kFillModeSolid);
-        RenderCameraDraw::Print(492, 160, "RENDA!! RIGHT STICK / J !!");
-        RenderCameraDraw::Print(515, 188, "COMBO %d HITS", hits);
+     //  RenderCameraDraw::Print(492, 160, "RENDA!! RIGHT STICK / J !!");
+      RenderCameraDraw::Print(515, 188, "COMBO %d HITS", hits);
         RenderCameraDraw::Box(480, 215, 320, 12, 0, 0x292E44FF, kFillModeSolid);
         RenderCameraDraw::Box(480, 215, bar, 12, 0, 0xFFD35CFF, kFillModeSolid);
     }
     else if (battleContext.boss.IsArmorFalling()) {
-        RenderCameraDraw::Print(490, 157, "ARMOR BROKEN! COPTER FALLING!");
+      //RenderCameraDraw::Print(490, 157, "ARMOR BROKEN! COPTER FALLING!");
     }
     if (battleContext.boss.IsArmorStun()) RenderCameraDraw::Print(975, 155, "ARMOR OPEN! MASH NOW!");
     else if (battleContext.boss.IsWaking()) RenderCameraDraw::Print(975, 155, "WAKE BLAST! FALL BACK!");
     else if (battleContext.boss.IsDizzy())
-        RenderCameraDraw::Print(975, 155, "WIRE DODGE SUCCESS! COUNTER CHANCE!");
+       // RenderCameraDraw::Print(975, 155, "WIRE DODGE SUCCESS! COUNTER CHANCE!");
     //else if (battleContext.boss.IsWeakPointOpen())
     //    RenderCameraDraw::Print(975, 155, "CORE BONUS DAMAGE!");
     camera.Set(RenderCamera::Text);

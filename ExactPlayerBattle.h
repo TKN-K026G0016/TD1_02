@@ -56,6 +56,8 @@ namespace ExactPlayerBattle {
     void SetPlayerTint(unsigned int color);
     // プレイヤー本体の絵だけを画面上でずらす量(px)。ゲームオーバーで揺らす時に使う。通常は0,0。
     void SetPlayerShake(float x, float y);
+    // プレイヤーがダメージを受けた時に1回呼ぶ。コントローラー振動+赤点滅+揺れで被弾を分かりやすくする。
+    void NotifyPlayerDamaged();
     // trueの間、プレイヤーと触手の描画を全部やめる(赤い光の弾に変わった後に使う)。
     void SetDrawHidden(bool hidden);
     // 直前に描いたプレイヤー本体の絵だけをもう一度描く(位置・揺れ・色は直前のまま)。
