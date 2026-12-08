@@ -181,7 +181,7 @@ public:
 				createPieceTimer.Reset();
 				Vector2 screwPosition = gripPoints[index];
 				CreateFallPieceEffect(screwPosition, 0x76682DFF, TypePieceEffect::XS, TypeDrawEffect::Obj);
-
+				CreateWindScrewEffect(screwPosition, TypeDrawEffect::Obj);
 			}
 			//振動処理
 			StartVibration(kWindScrewShakeGamepadPow, kWindScrewShakeGamepadTime);
