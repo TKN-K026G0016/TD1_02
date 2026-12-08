@@ -249,7 +249,7 @@ namespace ExactPlayerMotion {
 	const float kPlayerHalfH = kPlayerH / 2.0f;
 	const int kPlayerSpriteW = 32;
 	const int kPlayerSpriteH = 64;
-	const int kAnimationFrameCount = 6;
+	const int kAnimationFrameCount = 4;
 	const int kAnimationSpeed = 5;
 
 	static void DrawPlayerBody(Vector2 position, bool facingRight, int texture, int animationFrame,
