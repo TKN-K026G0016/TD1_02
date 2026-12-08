@@ -180,7 +180,8 @@ public:
 			if (createPieceTimer.IsReady()) {
 				createPieceTimer.Reset();
 				Vector2 screwPosition = gripPoints[index];
-				CreateFallPieceEffect(screwPosition, 0x76682DFF, TypePieceEffect::XS, TypeDrawEffect::Obj);
+				//CreateFallPieceEffect(screwPosition, 0x76682DFF, TypePieceEffect::XS, TypeDrawEffect::Obj);
+				CreatePieceEffect(screwPosition, 0x908144FF, TypePieceEffect::XS, TypeDrawEffect::Obj);
 				CreateWindScrewEffect(screwPosition, TypeDrawEffect::Obj);
 			}
 			//振動処理
