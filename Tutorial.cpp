@@ -298,10 +298,9 @@ namespace {
     int texHitBody = -1, texHitRing = -1, texBullet = -1, texEnemy = -1, texPopHit = -1, texPopThrough = -1;
     int texPeelNow = -1, texPeelNeed = -1, texPeelSlash = -1, texPeelPx = -1;
     int texWakabaL = -1, texWakabaR = -1, texConfirmText = -1, texChoiceYes = -1, texChoiceNo = -1, texCursor = -1;
-    int texOkBurst = -1, texOkSpark = -1, texPeelNice = -1, texStampOn = -1, texStampOff = -1;   // 「OK!」演出・引きはがしの回数表示
-    int texPriNice = -1, texBadgeFirst = -1, texBadgeSecond = -1;   // 優先ルール練習の表示
+    int texPeelNice = -1, texStampOn = -1, texStampOff = -1;   // 「OK!」演出・引きはがしの回数表示
+    int texBadgeFirst = -1, texBadgeSecond = -1;   // 優先ルール練習の表示
     int freeHintTex[3] = { -1, -1, -1 };
-    int peelFlowTex[3] = { -1, -1, -1 };
     int texGripMark = -1, texLR = -1, texBlock = -1, texStake = -1, texNumber = -1;
     int hitCapTex[3] = { -1, -1, -1 };
     int texHitBossCap = -1, texPeelOutHint = -1, texPeelOutMark = -1, texGoalFree = -1;
@@ -343,16 +342,12 @@ namespace {
         texArrow = Tex("stage/stage_arrow.png");
         texPad = Tex("stage/stage_pad.png");
         texOk = Tex("ok_banner.png");                 // 256x256(中心に帯)
-        texOkBurst = Tex("ok_burst.png");             // 256x256 放射状の光
-        texOkSpark = Tex("ok_spark.png");             // 64x64 きらめき
         texPeelNice = Tex("peel_nice.png");           // 256x256 「お見事!」
-        texPriNice = Tex("pri_nice.png");             // 256x256 「後が勝ち!」
         texBadgeFirst = Tex("ui/badge_first.png");    // 190x40 「先に出した触手」
         texBadgeSecond = Tex("ui/badge_second.png");  // 190x40 「後に出した触手(優先)」
         for (int i = 0; i < 3; ++i) {
             char n[48];
             std::snprintf(n, sizeof(n), "ui/free_hint_%d.png", i + 1); freeHintTex[i] = Tex(n);   // 460x40
-            std::snprintf(n, sizeof(n), "ui/peel_flow_%d.png", i + 1); peelFlowTex[i] = Tex(n);   // 250x44
         }
         texStampOn = Tex("peel_stamp_on.png");        // 64x64 引きはがし成功の印
         texStampOff = Tex("peel_stamp_off.png");      // 64x64 まだの印
@@ -977,9 +972,6 @@ namespace {
         DrawSpr(texGhostLabel, g0.pos.x, labelY, 112, 44, 1.0f, 1.0f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * fadeIn));
     }
 
-    // ------------------------------------------------------------------
-    // ステップ10: 当たり判定デモ(台本どおりの再生。本物のプレイヤーは使わない)
-    // ------------------------------------------------------------------
     // ボス本体のフル描画(見た目だけ)。配置と重ね順は本編の Boss::DrawCopterArt と同じ。
     // left/top は完成絵(512x512)内の左上座標。cx,cy は完成絵の中心を置く画面座標。
     void DrawDemoBoss(float cx, float cy) {
@@ -1178,17 +1170,6 @@ namespace {
         }
         if (phase != kPractice || peelWait > 0) return;
 
-        // 手順の表示(①杭をつかむ → ②遠い杭を別の触手で → ③巻き続ける)。いまの手順だけ明るくする
-        {
-            const int cur = (!holdA && !holdB) ? 0 : ((holdA && holdB) ? 2 : 1);
-            for (int i = 0; i < 3; ++i) {
-                const float x = 840.0f + (i - 1) * 270.0f;
-                const bool now = i == cur;
-                const float sc = now ? 1.08f + 0.04f * std::sin(frameCount * 0.2f) : 1.0f;
-                DrawSpr(peelFlowTex[i], x, 250.0f, 250, 44, sc, sc, now ? 0xFFFFFFFFu : 0x909090FFu);
-            }
-        }
-
         // 今やることを順番に光らせる(1:杭をつかむ → 2:遠い杭を別の触手で → 3:巻き続ける)
         const float wave = 0.5f + 0.5f * std::sin(frameCount * 0.15f);
         int gx = 0, gy = 0, guideTexIdx = 0;
@@ -1309,14 +1290,6 @@ namespace {
         if (peelPopT >= outStart) { const float u = Clamp01(float(peelPopT - outStart) / 10.0f); s *= 1.0f - u * u; }
         const float ang = std::sin(peelPopT * 0.35f) * 0.08f * (1.0f - Clamp01(peelPopT / 30.0f));
         DrawRotSprite(texPeelNice, cx, cy, 300.0f * s, ang, 0, 0, 256, 256, 0xFFFFFFFF);
-        for (int i = 0; i < 8; ++i) {                              // きらめき(小さくなって消える)
-            const int life = 24 + (i % 3) * 6;
-            if (peelPopT >= life) continue;
-            const float a = i * 2.0f * kPi / 8.0f + 0.3f;
-            const float dist = (6.0f + (i % 2) * 3.0f) * peelPopT;
-            const float sz = 30.0f * (1.0f - float(peelPopT) / life) + 4.0f;
-            DrawRotSprite(texOkSpark, cx + std::cos(a) * dist, cy + std::sin(a) * dist * 0.8f, sz, peelPopT * 0.2f + i, 0, 0, 64, 64, 0xFFFFFFFF);
-        }
     }
 
     // 目標達成の「OK!」: 控えめに。小さく弾んで現れ、少し待って縮んで消える(光・輪・きらめきは出さない)
