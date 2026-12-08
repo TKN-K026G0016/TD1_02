@@ -247,7 +247,7 @@ void Boss::Draw(const PortalArena& arena) const {
 			//座標をセット
 			Vector2* tacklePos = GetTackleForm2StartPos();
 			float tacklePosY = tacklePos[ToInt(GetTackleForm2Side())].y;
-			float hitBoxHeight = kHitRadius;
+			float hitBoxHeight = kHitRadius + 100.0f;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
 			PortalDraw::WarningBox({ 640, tacklePosY }, 1400, hitBoxHeight, viewColor);
@@ -259,7 +259,7 @@ void Boss::Draw(const PortalArena& arena) const {
 
 			Vector2* tacklePos = GetTackleForm2StartPos();
 			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
-			float hitBoxWidth = kHitRadius;
+			float hitBoxWidth = kHitRadius + 100.0f;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
 			PortalDraw::WarningBox({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
@@ -271,7 +271,7 @@ void Boss::Draw(const PortalArena& arena) const {
 
 			Vector2* tacklePos = GetTackleForm2StartPos();
 			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
-			float hitBoxWidth = kHitRadius;
+			float hitBoxWidth = kHitRadius + 100.0f;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
 			PortalDraw::WarningBox({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
