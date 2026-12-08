@@ -1327,7 +1327,7 @@ namespace ExactPlayerMotion {
 							ExactPlayerBattle::dataFinishRush.isShoot &&
 							ExactPlayerBattle::dataFinishRush.hand == h;
 						// 遠い目を狙う場合も、飛行中の触手は連射で上書きしない。
-						if (ExactPlayerBattle::dataFinishRush.onHit &&
+						if (/*ExactPlayerBattle::dataFinishRush.onHit &&*/
 							sets[h].isActive && sets[h].gripPhase == kGripReach) {
 							doShoot = false;
 						}
