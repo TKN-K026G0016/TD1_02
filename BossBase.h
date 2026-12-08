@@ -8,6 +8,7 @@
 #include "BossVisualEffect.h"
 #include "BossStage1Tuning.h"
 #include "BossBattleSettings.h"
+#include "BossCombatEditorSettings.h"
 #include "PeelEditorSettings.h"
 #include "PortalArena.h"
 
@@ -270,7 +271,7 @@ private:
 		bool active = false;
 		bool debris = false; // プレスで落ちた部品だけ重力をかける
 	};
-	static constexpr int kMaxBullets = 12;
+	static constexpr int kMaxBullets = 48;
 
 	BossBattleSettings battleSettings_ = {};
 	Vector2 position_ = {}, flightDestination_ = {}, rushStart_ = {};
@@ -317,6 +318,8 @@ private:
 	int hitCooldown_ = 0;
 	int hitstop_ = 0; // ボスだけ停止。
 	int stateFrame_ = 0;
+	int attackRestFrames_ = -1;
+	BossCombatEditor::ShotPattern shotPattern_{};
 	int pressFrame_ = 0;
 	int attackCount_ = 0;
 	int defeatFrame_ = 0;
@@ -382,7 +385,7 @@ private:
 	void UpdatePress();
 	void ChangePressPhase(PressPhase next);
 
-	void Shoot(int spreadIndex = 0);
+	void Shoot(float spreadIndex);
 	void UpdateBullets();
 
 #pragma endregion

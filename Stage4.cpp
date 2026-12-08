@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <algorithm>
 #include <array>
+#include <bitset>
 
 #include "GameOver.h"
 #include "ScoreSystem.h"
@@ -91,7 +92,9 @@ struct DataForm4Return {
 };
 
 #pragma region データ: 攻撃
-//連射炸裂弾のデータ
+// 連射炸裂弾の弾数設定。
+constexpr int kDefaultExplosionShotLimit = 40;
+constexpr int kMaxExplosionShotLimit = 40;
 struct DataAttackExplosionBullet {
 	int shootTimeMax = 60;
 	int shootTimeMin = 8;
@@ -99,7 +102,10 @@ struct DataAttackExplosionBullet {
 	int reduceShootTimeValue = 8;
 
 	int shootBulletCount = 0;
-	int shootBulletLimit = 35;
+
+	int shootBulletLimit = kDefaultExplosionShotLimit;
+
+
 };
 
 //ナパーム弾射出用のデータ
@@ -130,7 +136,6 @@ static Texture eyeTexture = {};
 namespace {
 	constexpr float W = 2500.0f, H = 1080.0f, Floor = 64.0f;
 
-	constexpr int NapalmCount = 5, NapalmStep = 22;
 	constexpr int NapalmBlast = 18, NapalmEnd = 80;
 	constexpr float NapalmHalfWidth = 122.5f, FlameHeight = 80.0f;
 	constexpr int kBossMaxHp = 300;
@@ -142,9 +147,34 @@ namespace {
 	constexpr std::array<Vector2, 4> defaultScrewOffsets = { {{227,251},{-344,-170},{535,-17},{-171,146}} };
 	constexpr std::array<Vector2, 4> emitterOffsets = { {{100,221},{-424,-149},{535,-17},{-172,375}} };
 
+	constexpr int kRapidCannonIndex = static_cast<int>(Form4Weapon::RapidCannon);
+	constexpr int kRapidCannonScrewId = kRapidCannonIndex + 1;
 	constexpr std::array<Form4Weapon, 6> attackWeapons = {
 		Form4Weapon::Napalm, Form4Weapon::RapidCannon, Form4Weapon::Cutter,
 		Form4Weapon::ExplosionArm, Form4Weapon::ExplosionArm, Form4Weapon::Napalm
+	};
+
+	constexpr int kMaxAttackRest = 300;
+	constexpr int kDefaultAttackRest = -1;
+	constexpr int kMaxNapalmStrikes = 5;
+	constexpr int kMaxForm4CutterShots = 6;
+	struct FiringPattern {
+		int napalmStrikes = 5, napalmStrikeInterval = 22;
+		int rapidShots = 6, rapidBursts = 3, rapidInterval = 6;
+		int cutterShots = 0, cutterInterval = 35; // 0は残りパーツ数に応じて決定。
+		int explosionInterval = 0; // 0は従来の加速連射。
+		int napalmShots = 1, napalmInterval = 40;
+
+		bool Valid() const {
+			return napalmStrikes >= 1 && napalmStrikes <= kMaxNapalmStrikes &&
+				napalmStrikeInterval >= 1 && napalmStrikeInterval <= 120 &&
+				rapidShots >= 1 && rapidShots <= 10 && rapidBursts >= 1 && rapidBursts <= 6 &&
+				rapidInterval >= 1 && rapidInterval <= 30 &&
+				cutterShots >= 0 && cutterShots <= kMaxForm4CutterShots &&
+				cutterInterval >= 1 && cutterInterval <= 120 &&
+				explosionInterval >= 0 && explosionInterval <= 120 &&
+				napalmShots >= 1 && napalmShots <= 4 && napalmInterval >= 1 && napalmInterval <= 120;
+		}
 	};
 
 	struct Tuning {
@@ -156,6 +186,9 @@ namespace {
 		int flameDamage = 5;
 		int napalmBulletDamage = 5;
 		int explosionBulletDamage = 10;
+		int explosionShotLimit = kDefaultExplosionShotLimit;
+		FiringPattern firing{};
+		std::array<int, attackWeapons.size()> restAfter = { -1, -1, -1, -1, -1, -1 };
 
 		// 0=連続ナパーム、1=連射、2=カッター、3=旧GP抜き、4=炸裂弾、5=ナパーム弾。
 		std::array<bool, 6> enabled = { { false, true, true, true, true, true } };
@@ -163,15 +196,19 @@ namespace {
 		std::array<int, 3> damage = { { 15, 8, 10 } };
 
 		bool Valid() const {
-			return restFrames >= 0 && restFrames <= 300 && playerMaxHp >= 1 && playerMaxHp <= 1000 &&
+			return restFrames >= 0 && restFrames <= kMaxAttackRest && playerMaxHp >= 1 && playerMaxHp <= 1000 &&
 				std::isfinite(patrolSpeed) && patrolSpeed >= 0.0f && patrolSpeed <= 15.0f &&
 				std::isfinite(bulletSpeed) && bulletSpeed >= 1.0f && bulletSpeed <= 60.0f &&
 				std::isfinite(cutterSpeed) && cutterSpeed >= 1.0f && cutterSpeed <= 50.0f &&
 				flameDamage >= 0 && flameDamage <= 100 &&
 				napalmBulletDamage >= 0 && napalmBulletDamage <= 100 &&
 				explosionBulletDamage >= 0 && explosionBulletDamage <= 100 &&
+				explosionShotLimit >= 1 && explosionShotLimit <= kMaxExplosionShotLimit && firing.Valid() &&
+				std::all_of(restAfter.begin(), restAfter.end(), [](int value) {
+				return value >= kDefaultAttackRest && value <= kMaxAttackRest;
+					}) &&
 				std::all_of(warning.begin(), warning.end(), [](int value) { return value >= 1 && value <= 180; }) &&
-				std::all_of(damage.begin(), damage.end(), [](int value) { return value >= 0 && value <= 100; });
+						std::all_of(damage.begin(), damage.end(), [](int value) { return value >= 0 && value <= 100; });
 		}
 	};
 	Tuning tuning;
@@ -181,7 +218,11 @@ namespace {
 	Vector2 eye = { kInitialBody.x, kInitialBody.y + 5.0f };
 	float patrolDirection = -1.0f;
 	std::array<Vector2, 4> partPos{};
-	constexpr std::array<Vector2, 8> gpPos = { {{150,400},{450,750},{800,500},{1050,980},{1450,980},{1850,1000},{2300,960},{2400,720}} };
+	// フィールドの背景GP。Yが小さいほど地面に近い。
+	constexpr std::array<Vector2, 8> gpPos = { {
+		{150,300}, {450,650}, {800,400}, {1050,880},
+		{1450,880}, {1850,900}, {2300,860}, {2400,620}
+	} };
 	// 撃破後イベント
 	constexpr float kOrbR = 55.0f;     // 黒丸の半径
 	constexpr float kBarH = 56.0f;     // 黒帯の高さ
@@ -210,10 +251,11 @@ namespace {
 
 		std::array<Shot, 96> shots{}; int bossHp = kBossMaxHp, frame = 0, attack = -1, age = 0, next = 0, removed = -1;
 		int rest = 90, warning = 0, stagger = 0;
+		FiringPattern firing{};
 		DataAttackExplosionBullet explosionAttack{};
 		int previousScrewGrip[2] = { -1, -1 };
 		bool rushing = false;
-		std::array<bool, PeelEditor::kTargetCount - PeelEditor::kCustomFirst> custom{};
+		std::bitset<PeelEditor::kTargetCount> customScrews{};
 		int maxParts = 0;
 		bool cleared = false;
 		int clearWait = 0;
@@ -250,12 +292,19 @@ namespace {
 	};
 	State s;
 
-	// 目や無効なIDを、カスタムネジ配列の添字として使わない。
-	bool* customScrewState(int target) {
-		if (target < PeelEditor::kCustomFirst) return nullptr;
-		const int index = target - PeelEditor::kCustomFirst;
-		if (index >= static_cast<int>(s.custom.size())) return nullptr;
-		return &s.custom.at(static_cast<std::size_t>(index));
+	bool rapidCannonAttached() {
+		return s.isBaseScrewAlive[kRapidCannonIndex] && s.parts[kRapidCannonIndex] > 0;
+	}
+
+	// ネジIDをそのままビットの位置に使う。
+	bool isCustomScrewAlive(int target) {
+		return PeelEditor::CustomTarget(target) &&
+			s.customScrews.test(static_cast<std::size_t>(target));
+	}
+	void setCustomScrewAlive(int target, bool alive) {
+		if (PeelEditor::CustomTarget(target)) {
+			s.customScrews.set(static_cast<std::size_t>(target), alive);
+		}
 	}
 
 	PortalArena arena;
@@ -343,9 +392,9 @@ namespace {
 		if (link == EyePartLink) return !s.isEyeDetached; // 分離中は本体側の目を消す
 		if (link >= 100) {
 			const int id = link - 100;
-			const bool* alive = customScrewState(id);
-			return alive && *alive;
+			return isCustomScrewAlive(id);
 		}
+		if (link == partLink(kRapidCannonIndex)) return rapidCannonAttached();
 		if (link >= 1 && link <= 3) return s.parts[link - 1] > 0;
 		if (link == GripArmLink) return s.parts[3] > 0;
 		return true;
@@ -382,14 +431,14 @@ namespace {
 	}
 	float napalmX(int i) {
 		constexpr float spacing = 250.0f;
-		constexpr float halfSpan = spacing * (NapalmCount - 1) * 0.5f;
+		const float halfSpan = spacing * (s.firing.napalmStrikes - 1) * 0.5f;
 		return clamp(s.locked.x - halfSpan, 125.0f, W - 125.0f - 2.0f * halfSpan) + spacing * i;
 	}
 	int remaining() {
 		int n = 0;
 		for (int hp : s.parts) if (hp > 0) ++n;
-		for (int i = 0; i < static_cast<int>(std::size(s.custom)); ++i) {
-			if (s.custom[i] && GetOwnerParts(PeelEditor::kCustomFirst + i) < 0) ++n; // 独立したカスタムネジのみ加算
+		for (int target = PeelEditor::kCustomFirst; target < PeelEditor::kTargetCount; ++target) {
+			if (isCustomScrewAlive(target) && GetOwnerParts(target) < 0) ++n;
 		}
 		return n;
 	}
@@ -403,13 +452,16 @@ namespace {
 	bool usableAttack(int i) {
 
 		if (i == 3) return false; // 旧GP引き抜きは攻撃候補に入れない。
-		return s.parts[static_cast<int>(attackWeapons[i])] > 0;
+		const Form4Weapon weapon = attackWeapons[i];
+		if (weapon == Form4Weapon::RapidCannon) return rapidCannonAttached();
+		return s.parts[static_cast<int>(weapon)] > 0;
 	}
 
 	void endAttack() {
+		const int rest = s.attack >= 0 ? tuning.restAfter[s.attack] : kDefaultAttackRest;
+		s.rest = rest >= 0 ? rest : tuning.restFrames;
 		s.attack = -1;
 		s.age = 0; s.removed = -1;
-		s.rest = tuning.restFrames;
 		s.explosionAttack = {};
 
 		TriggerExplosionBulletSight(false, {});
@@ -520,13 +572,12 @@ namespace {
 		}
 
 		// 2. カスタムネジの初期化＆集計
-		s.custom.fill(false);
+		s.customScrews.reset();
 		for (int id = 5; id <= PeelEditor::RuntimeCount(3); ++id) {
 			if (!PeelEditor::Enabled(3, id)) continue;
 			const int target = PeelEditor::TargetId(3, id);
-			bool* alive = customScrewState(target);
-			if (!alive) continue;
-			*alive = true;
+			if (!PeelEditor::CustomTarget(target)) continue;
+			setCustomScrewAlive(target, true);
 
 			const int partIdx = GetOwnerParts(target);
 			if (partIdx >= 0) {
@@ -574,33 +625,30 @@ static void SyncTargets() {
 	arena.SetBossExtraTargets(extra, ex);
 	for (int id = 5; id <= PeelEditor::RuntimeCount(3); ++id) {
 		const int target = PeelEditor::TargetId(3, id);
-		const bool* alive = customScrewState(target);
-		if (!alive) continue;
+		if (!PeelEditor::CustomTarget(target)) continue;
 		const auto& screw = PeelEditor::runtime[3].screws[id - 1];
-		arena.SetCustomScrew(target, onBoss({ screw.x,screw.y }), *alive);
+		arena.SetCustomScrew(target, onBoss({ screw.x,screw.y }), isCustomScrewAlive(target));
 	}
 }
 static void PeelPart(int target, PortalPlayer& player) {
-	bool* alive = nullptr;
-	if (target >= 1 && target <= static_cast<int>(s.isBaseScrewAlive.size())) {
-		alive = &s.isBaseScrewAlive[target - 1];
+	const bool isBaseScrew = target >= 1 && target <= static_cast<int>(s.isBaseScrewAlive.size());
+	if (isBaseScrew) {
+		if (!s.isBaseScrewAlive.at(static_cast<std::size_t>(target - 1))) return;
 	}
-	else {
-		alive = customScrewState(target);
-	}
-	if (!alive || !*alive) return;
+	else if (!isCustomScrewAlive(target)) return;
 
 	const Vector2 point = arena.GetScrewWorldPosition(target);
 	ScoreSystem::OnScrewPeeled(point.x, point.y);
 
 	// 1. 剥がされたネジ単体を消す
-	*alive = false;
+	if (isBaseScrew) s.isBaseScrewAlive.at(static_cast<std::size_t>(target - 1)) = false;
+	else setCustomScrewAlive(target, false);
 
-	// 2. 紐づいているパーツの残りネジ数を1減らし、0になった時だけパーツを破壊する
+	// 2. 連射砲は固定ネジ2を外した瞬間に停止。追加ネジは引き続き剥がしの対象にする。
 	const int partIdx = GetOwnerParts(target);
 	if (partIdx >= 0 && s.parts[partIdx] > 0) {
 		--s.parts[partIdx];
-		if (s.parts[partIdx] == 0) {
+		if (target == kRapidCannonScrewId || s.parts[partIdx] == 0) {
 			stopPart(partIdx);
 		}
 	}
@@ -696,7 +744,7 @@ bool Stage4::SaveTuning() {
 	const std::string temporary = path + ".tmp";
 	std::ofstream file(temporary, std::ios::trunc);
 	if (!file) return false;
-	file << "STAGE4_TUNING_V2\n" << std::setprecision(9)
+	file << "STAGE4_TUNING_V4\n" << std::setprecision(9)
 		<< tuning.restFrames << ' ' << tuning.playerMaxHp << ' ' << tuning.patrolSpeed << ' '
 		<< tuning.bulletSpeed << ' ' << tuning.cutterSpeed << ' ' << tuning.flameDamage << '\n';
 	for (bool enabled : tuning.enabled) file << static_cast<int>(enabled) << ' ';
@@ -705,6 +753,14 @@ bool Stage4::SaveTuning() {
 	file << '\n';
 	for (int damage : tuning.damage) file << damage << ' ';
 	file << '\n' << tuning.napalmBulletDamage << ' ' << tuning.explosionBulletDamage << '\n';
+	file << tuning.explosionShotLimit << '\n';
+	const auto& p = tuning.firing;
+	file << p.napalmStrikes << ' ' << p.napalmStrikeInterval << ' '
+		<< p.rapidShots << ' ' << p.rapidBursts << ' ' << p.rapidInterval << ' '
+		<< p.cutterShots << ' ' << p.cutterInterval << ' ' << p.explosionInterval << ' '
+		<< p.napalmShots << ' ' << p.napalmInterval << '\n';
+	for (int rest : tuning.restAfter) file << rest << ' ';
+	file << '\n';
 	file.close();
 	if (!file || !MoveFileExA(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
 		std::remove(temporary.c_str());
@@ -719,7 +775,8 @@ bool Stage4::LoadTuning() {
 	if (!file) return !std::filesystem::exists(path);
 	std::string version;
 	Tuning candidate;
-	if (!(file >> version) || (version != "STAGE4_TUNING_V1" && version != "STAGE4_TUNING_V2")) return false;
+	if (!(file >> version)) return false;
+	if (version != "STAGE4_TUNING_V1" && version != "STAGE4_TUNING_V2" && version != "STAGE4_TUNING_V3" && version != "STAGE4_TUNING_V4") return false;
 	if (!(file >> candidate.restFrames >> candidate.playerMaxHp >> candidate.patrolSpeed
 		>> candidate.bulletSpeed >> candidate.cutterSpeed >> candidate.flameDamage)) return false;
 	for (std::size_t i = 0; i < candidate.enabled.size(); ++i) {
@@ -735,6 +792,16 @@ bool Stage4::LoadTuning() {
 		candidate.damage[2] = 10;
 	}
 	else if (!(file >> candidate.napalmBulletDamage >> candidate.explosionBulletDamage)) return false;
+	if ((version == "STAGE4_TUNING_V3" || version == "STAGE4_TUNING_V4") &&
+		!(file >> candidate.explosionShotLimit)) return false;
+	if (version == "STAGE4_TUNING_V4") {
+		auto& p = candidate.firing;
+		if (!(file >> p.napalmStrikes >> p.napalmStrikeInterval
+			>> p.rapidShots >> p.rapidBursts >> p.rapidInterval
+			>> p.cutterShots >> p.cutterInterval >> p.explosionInterval
+			>> p.napalmShots >> p.napalmInterval)) return false;
+		for (int& rest : candidate.restAfter) if (!(file >> rest)) return false;
+	}
 	if (!candidate.Valid()) return false;
 	tuning = candidate;
 	return true;
@@ -1091,10 +1158,13 @@ void Stage4::Update() {
 		if (s.attack >= 0 && !usableAttack(s.attack)) endAttack();
 		if (s.attack >= 0) {
 			++s.age;
+			if (s.age == 1) s.firing = tuning.firing;
+			const auto& p = s.firing;
+			const int elapsed = s.age - s.warning;
 			switch (s.attack) {
 			case 0: // ナパーム：固定した落下地点を順番に攻撃し、床に炎が残る。
-				for (int i = 0;i < NapalmCount;++i) {
-					const int t = s.age - s.warning - i * NapalmStep;
+				for (int i = 0;i < s.firing.napalmStrikes;++i) {
+					const int t = s.age - s.warning - i * s.firing.napalmStrikeInterval;
 					const float x = napalmX(i);
 					const float radius = PortalPlayer::DamageRadius();
 					for (Vector2 center : player.DamageCenters()) {
@@ -1108,22 +1178,28 @@ void Stage4::Update() {
 						}
 					}
 				}
-				if (s.age >= s.warning + (NapalmCount - 1) * NapalmStep + NapalmEnd) endAttack();
+				if (s.age >= s.warning + (s.firing.napalmStrikes - 1) * s.firing.napalmStrikeInterval + NapalmEnd) endAttack();
 				break;
-			case 1: // 連射：予兆で照準を固定し、3回の連射ごとに狙い直す。
-				if (s.age >= s.warning && s.age < s.warning + 165) {
-					const int burst = (s.age - s.warning) % 55;
+			case 1: { // 連射グループごとに照準を合わせ直す。
+				const int lastShot = (p.rapidShots - 1) * p.rapidInterval;
+				const int burstFrames = lastShot + 25;
+				const int total = burstFrames * p.rapidBursts;
+				if (elapsed >= 0 && elapsed < total) {
+					const int burst = elapsed % burstFrames;
 					if (burst == 0) s.locked = player.DamageTargetNearest(emitter(1));
-					if (burst < 36 && burst % 6 == 0) {
+					if (burst <= lastShot && burst % p.rapidInterval == 0) {
 						const Vector2 origin = emitter(1);
 						const Vector2 u = unit(sub(s.locked, origin));
 						spawn(origin, { u.x * tuning.bulletSpeed,u.y * tuning.bulletSpeed }, false);
 					}
 				}
-				if (s.age >= s.warning + 165) endAttack();
+				if (elapsed >= total) endAttack();
 				break;
-			case 2: // 反射カッター：斜めに2発、残り2部位以下なら3発。
-				if (s.age == s.warning || s.age == s.warning + 35 || (remaining() <= 2 && s.age == s.warning + 70)) {
+			}
+			case 2: { // 自動設定では残り2部位以下のときに3発目を追加する。
+				const int shots = p.cutterShots > 0 ? p.cutterShots : (remaining() <= 2 ? 3 : 2);
+				const int lastShot = (shots - 1) * p.cutterInterval;
+				if (elapsed >= 0 && elapsed <= lastShot && elapsed % p.cutterInterval == 0) {
 					const Vector2 origin = emitter(2);
 
 					//斜め4方向に発射
@@ -1131,8 +1207,10 @@ void Stage4::Update() {
 					float dirY = (GetRand(0, 1) == 0) ? -1.0f : 1.0f;
 					ShootBounceCutterForm4(origin, { dirX, dirY });
 				}
-				if (s.age > s.warning + 80) endAttack();
+				const int finalSlot = p.cutterShots > 0 ? lastShot : 2 * p.cutterInterval;
+				if (elapsed > finalSlot + 10) endAttack();
 				break;
+			}
 			case 3: // GP引き抜き：予兆中に別のGPへ逃げる。最低3点は残す。
 				if (s.age == s.warning && s.removed >= 0 && arena.IsForm4GripAvailable(s.removed) && canRemoveGrip()) {
 					s.gp[s.removed] = false;
@@ -1146,13 +1224,20 @@ void Stage4::Update() {
 				auto& burst = s.explosionAttack;
 				//最初のみ
 				if (s.age == 1) {
+					burst.shootBulletLimit = tuning.explosionShotLimit;
 					TriggerExplosionBulletSight(true, emitter(3));
 				}
 
-				//射撃処理(だんだん発射レートが上がっていく)
-				if (s.age % burst.shootTime == 0) {
+				// 初弾までの予兆を残し、固定間隔は2発目から使用する。
+				const int sinceFirst = s.age - burst.shootTimeMax;
+				const bool fire = p.explosionInterval > 0 ?
+					sinceFirst >= 0 && sinceFirst % p.explosionInterval == 0 :
+					s.age % burst.shootTime == 0;
+				if (fire) {
 					ShootExplosionBullet(emitter(3));
-					burst.shootTime = (std::max)(burst.shootTimeMin, burst.shootTime - burst.reduceShootTimeValue);
+					if (p.explosionInterval == 0) {
+						burst.shootTime = (std::max)(burst.shootTimeMin, burst.shootTime - burst.reduceShootTimeValue);
+					}
 					if (++burst.shootBulletCount >= burst.shootBulletLimit) endAttack();
 
 				}
@@ -1162,11 +1247,9 @@ void Stage4::Update() {
 			}
 				  //ナパーム弾
 			case 5: {
-				if (s.age == 1) {
-					//チャージ音?
-				}
-
-				if (s.age == dataAttackNapalmBullet.shootTime) {
+				const int sinceFirst = s.age - dataAttackNapalmBullet.shootTime;
+				const int lastShot = (p.napalmShots - 1) * p.napalmInterval;
+				if (sinceFirst >= 0 && sinceFirst <= lastShot && sinceFirst % p.napalmInterval == 0) {
 					const Vector2 originPos = emitter(0);
 					const Vector2 targetPos = player.DamageTargetNearest(originPos);
 					Vector2 diff = { targetPos.x - originPos.x, targetPos.y - originPos.y };
@@ -1174,7 +1257,7 @@ void Stage4::Update() {
 					ShootNapalmBullet(originPos, shootTheta);
 				}
 
-				if (s.age == dataAttackNapalmBullet.finishTime) {
+				if (s.age >= dataAttackNapalmBullet.finishTime + lastShot) {
 					endAttack();
 				}
 
@@ -1348,8 +1431,7 @@ void Stage4::Draw() {
 			if (!PeelEditor::Enabled(3, id)) continue;
 
 			const int target = PeelEditor::TargetId(3, id);
-			const bool* alive = customScrewState(target);
-			if (!alive || !*alive) continue;
+			if (!isCustomScrewAlive(target)) continue;
 
 			const auto& screw = PeelEditor::runtime[3].screws[id - 1];
 			const Vector2 worldPos = onBoss({ screw.x, screw.y });
@@ -1364,8 +1446,8 @@ void Stage4::Draw() {
 	camera.Set(RenderCamera::Attack);
 	// 常時照準は描画しない。攻撃固有の予兆だけを表示する。
 	if (s.attack == 0 && s.age < s.warning) circle(emitter(0), 24.0f + s.age * 0.4f, 0xFA986CFF, false);
-	if (s.attack == 0)for (int i = 0;i < NapalmCount;++i) {
-		const int t = s.age - s.warning - i * NapalmStep; const float x = napalmX(i);
+	if (s.attack == 0)for (int i = 0;i < s.firing.napalmStrikes;++i) {
+		const int t = s.age - s.warning - i * s.firing.napalmStrikeInterval; const float x = napalmX(i);
 		if (t < 0) { warningBox({ x,Floor + 5.0f }, NapalmHalfWidth * 2.0f, 10.0f, 0xF4C85AFF);warningBox({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xF4C85A66, false); }
 		else if (t < NapalmBlast) {
 			fillRect({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xFF6335A0);fillRect({ x,(H + Floor) / 2 }, 95.0f, H - Floor, 0xFFE2A5C0);
@@ -1586,27 +1668,46 @@ void Stage4::DrawMovementPanel() {
 
 void Stage4::DrawAttackPanel() {
 	ImGui::TextWrapped("攻撃のON/OFFは、次にボスが攻撃を選ぶときに反映されます。");
-	ImGui::SliderInt("攻撃後の休憩(F)", &tuning.restFrames, 0, 300);
+	ImGui::SliderInt("攻撃後の共通待機(F)", &tuning.restFrames, 0, kMaxAttackRest);
+	ImGui::TextUnformatted("弾数・間隔は次の攻撃から反映。個別待機の -1 は共通値。");
 	ImGui::TextUnformatted("ダメージは次の命中から反映。0でHPダメージなし。");
+	auto& p = tuning.firing;
 	ImGui::Checkbox("連続ナパーム（予告地点を順番に爆撃）", &tuning.enabled[0]);
 	ImGui::SliderInt("連続ナパームの予兆(F)", &tuning.warning[0], 1, 180);
 	ImGui::SliderInt("連続ナパームの爆撃ダメージ", &tuning.damage[0], 0, 100);
+	ImGui::SliderInt("連続ナパームの爆撃回数", &p.napalmStrikes, 1, kMaxNapalmStrikes);
+	ImGui::SliderInt("連続ナパームの爆撃間隔(F)", &p.napalmStrikeInterval, 1, 120);
+	ImGui::SliderInt("連続ナパーム後の待機(F)", &tuning.restAfter[0], kDefaultAttackRest, kMaxAttackRest);
+	ImGui::Separator();
 	ImGui::Checkbox("ナパーム弾", &tuning.enabled[5]);
 	ImGui::SliderInt("ナパーム弾の直撃ダメージ", &tuning.napalmBulletDamage, 0, 100);
+	ImGui::SliderInt("ナパーム弾の発射数", &p.napalmShots, 1, 4);
+	ImGui::SliderInt("ナパーム弾の発射間隔(F)", &p.napalmInterval, 1, 120);
+	ImGui::SliderInt("ナパーム弾の後の待機(F)", &tuning.restAfter[5], kDefaultAttackRest, kMaxAttackRest);
 	ImGui::SliderInt("ナパームの残り火ダメージ（共通）", &tuning.flameDamage, 0, 100);
 	ImGui::Separator();
 	ImGui::Checkbox("連射弾", &tuning.enabled[1]);
 	ImGui::SliderInt("連射弾の予兆(F)", &tuning.warning[1], 1, 180);
 	ImGui::SliderInt("連射弾のダメージ", &tuning.damage[1], 0, 100);
+	ImGui::SliderInt("連射弾の1セットあたりの弾数", &p.rapidShots, 1, 10);
+	ImGui::SliderInt("連射弾のセット数", &p.rapidBursts, 1, 6);
+	ImGui::SliderInt("連射弾の発射間隔(F)", &p.rapidInterval, 1, 30);
+	ImGui::SliderInt("連射弾の後の待機(F)", &tuning.restAfter[1], kDefaultAttackRest, kMaxAttackRest);
 	ImGui::SliderFloat("連射弾速度", &tuning.bulletSpeed, 1.0f, 60.0f, "%.1f");
 	ImGui::Separator();
 	ImGui::Checkbox("反射カッター", &tuning.enabled[2]);
 	ImGui::SliderInt("反射カッターの予兆(F)", &tuning.warning[2], 1, 180);
 	ImGui::SliderInt("反射カッターのダメージ", &tuning.damage[2], 0, 100);
+	ImGui::SliderInt("反射カッターの発射数（0で自動）", &p.cutterShots, 0, kMaxForm4CutterShots);
+	ImGui::SliderInt("反射カッターの発射間隔(F)", &p.cutterInterval, 1, 120);
+	ImGui::SliderInt("反射カッターの後の待機(F)", &tuning.restAfter[2], kDefaultAttackRest, kMaxAttackRest);
 	ImGui::SliderFloat("反射カッター速度", &tuning.cutterSpeed, 1.0f, 50.0f, "%.1f");
 	ImGui::Separator();
 	ImGui::Checkbox("連射炸裂弾", &tuning.enabled[4]);
 	ImGui::SliderInt("連射炸裂弾のダメージ", &tuning.explosionBulletDamage, 0, 100);
+	ImGui::SliderInt("連射炸裂弾の発射数（次の攻撃から）", &tuning.explosionShotLimit, 1, kMaxExplosionShotLimit);
+	ImGui::SliderInt("連射炸裂弾の発射間隔(F、0で自動加速)", &p.explosionInterval, 0, 120);
+	ImGui::SliderInt("連射炸裂弾の後の待機(F)", &tuning.restAfter[4], kDefaultAttackRest, kMaxAttackRest);
 	ImGui::Text("ボスHP: %d / %d", s.bossHp, kBossMaxHp);
 }
 

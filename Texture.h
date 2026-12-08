@@ -214,7 +214,7 @@ void DrawTextureAsUI(Texture texture, Vector2 pos, Vector2 size, float rotateThe
 
 void DrawGaugeAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate);
 void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rate);
-void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate);
+void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate, int leftInset = 0, int rightInset = 0);
 void DrawGaugeYAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate);
 
 void UpdateAnimation(Texture& texture);

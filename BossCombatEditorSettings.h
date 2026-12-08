@@ -4,7 +4,25 @@
 #include <cstring>
 #include <algorithm>
 namespace BossCombatEditor {
+    constexpr int kUseDefaultRest = -1, kMaxRestFrames = 600;
+    enum AttackTiming {
+        PressTiming, ShotTiming, RushTiming, TopTiming, YoYoTiming,
+        CutterTiming, MissileTiming, BreakTiming, TimingCount
+    };
+    struct ShotPattern {
+        int bullets = 3;
+        int volleys = 2;
+        int interval = 19;
+    };
+    struct AttackSettings {
+        ShotPattern shot{};
+        int rest[TimingCount] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+    };
     struct Settings {
+        AttackSettings attacks[2] = { {}, { { 3, 3, 24 } } };
+        int stage2MissileCount = 0; // 0は従来の射撃時間内で発射
+        int stage2CutterCount = 1;
+        int stage2CutterInterval = 45;
         bool attackEnabled[5] = { true,true,true,true,true }; // Press,Shot,Rush,Top,YoYo
         float startOffsetX[5] = {};
         float startOffsetY[5] = {};
@@ -36,6 +54,15 @@ namespace BossCombatEditor {
     inline bool Enabled(int attack) { return attack >= 0 && attack < 5 && values.attackEnabled[attack]; }
     inline void Clamp() {
         auto& v = values;
+        for (auto& stage : v.attacks) {
+            stage.shot.bullets = std::clamp(stage.shot.bullets, 1, 6);
+            stage.shot.volleys = std::clamp(stage.shot.volleys, 1, 8);
+            stage.shot.interval = std::clamp(stage.shot.interval, 1, 180);
+            for (int& wait : stage.rest) wait = std::clamp(wait, kUseDefaultRest, kMaxRestFrames);
+        }
+        v.stage2MissileCount = std::clamp(v.stage2MissileCount, 0, 4);
+        v.stage2CutterCount = std::clamp(v.stage2CutterCount, 1, 4);
+        v.stage2CutterInterval = std::clamp(v.stage2CutterInterval, 1, 180);
         v.missileOffsetX = std::clamp(v.missileOffsetX, -400.0f, 400.0f);
         v.missileOffsetY = std::clamp(v.missileOffsetY, -300.0f, 300.0f);
         v.cutterOffsetX = std::clamp(v.cutterOffsetX, -400.0f, 400.0f);
@@ -86,6 +113,13 @@ namespace BossCombatEditor {
         std::fprintf(f, "ARMOR_ROUTES_V4 %d %.6f %d\n",
             values.loosenAutoPeelEnabled ? 1 : 0,
             values.loosenAutoPeelThreshold, values.twoGripPeelEnabled ? 1 : 0);
+        std::fprintf(f, "ATTACK_TIMING_V5 %d %d %d\n",
+            values.stage2MissileCount, values.stage2CutterCount, values.stage2CutterInterval);
+        for (const auto& stage : values.attacks) {
+            std::fprintf(f, "%d %d %d", stage.shot.bullets, stage.shot.volleys, stage.shot.interval);
+            for (int wait : stage.rest) std::fprintf(f, " %d", wait);
+            std::fprintf(f, "\n");
+        }
         bool ok = !std::ferror(f);ok = std::fclose(f) == 0 && ok;std::snprintf(status, sizeof(status), ok ? "Saved" : "Save failed");return ok;
     }
     inline bool Load(const char* file) {
@@ -136,6 +170,15 @@ namespace BossCombatEditor {
                     v.loosenAutoPeelEnabled = autoPeel != 0;
                     v.loosenAutoPeelThreshold = threshold;
                     v.twoGripPeelEnabled = twoGrip != 0;
+                }
+            }
+            else if (std::strcmp(routeTag, "ATTACK_TIMING_V5") == 0) {
+                ok = ok && fscanf_s(f, "%d %d %d", &v.stage2MissileCount,
+                    &v.stage2CutterCount, &v.stage2CutterInterval) == 3;
+                for (auto& stage : v.attacks) {
+                    ok = ok && fscanf_s(f, "%d %d %d", &stage.shot.bullets,
+                        &stage.shot.volleys, &stage.shot.interval) == 3;
+                    for (int& wait : stage.rest) ok = ok && fscanf_s(f, "%d", &wait) == 1;
                 }
                 break;
             }

@@ -41,7 +41,7 @@ public:
             specialMode_ = testMissileOnce_ ? 1 : 2;
             ++cycleFrame_;
             specialFrame_ = cycleFrame_;
-            if (cycleFrame_ >= (specialMode_ == 1 ? 200 : 40 + Stage2Tuning::values.cutterDuration + 25)) {
+            if (cycleFrame_ >= (specialMode_ == 1 ? Stage2Tuning::MissileAttackFrames(BossCombatEditor::values.stage2MissileCount) : 40 + Stage2Tuning::values.cutterDuration + 25)) {
                 testMissileOnce_ = testCutterOnce_ = false;
                 specialMode_ = 0;
             }
@@ -60,8 +60,10 @@ public:
         // Grip near boss alone no longer counts as screw damage.
         // ArmorTensionSystem owns screw-by-screw loosening.
         if (specialMode_ == 1 && boss.x > 50.0f && boss.x < 1230.0f &&
-            boss.y > 30.0f && boss.y < 690.0f && specialFrame_ >= 32 && specialFrame_ <= 142 &&
-            (specialFrame_ - 32) % (std::max)(20, Stage2Tuning::values.missileInterval) == 0) {
+            boss.y > 30.0f && boss.y < 690.0f &&
+            specialFrame_ >= Stage2Tuning::kMissileFirstShot &&
+            specialFrame_ <= Stage2Tuning::MissileLastShot(BossCombatEditor::values.stage2MissileCount) &&
+            (specialFrame_ - Stage2Tuning::kMissileFirstShot) % Stage2Tuning::values.missileInterval == 0) {
             for (int i = 0; i < 4; ++i) if (!missiles_[i].active) {
                 // Bullet-Bill style: large missile exits from the aircraft,
                 // curves toward the player briefly, then flies straight.

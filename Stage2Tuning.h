@@ -44,6 +44,11 @@ namespace Stage2Tuning {
 
     };
     inline Settings values{};
+    inline constexpr int kMissileFirstShot = 32;
+    inline int MissileLastShot(int count) {
+        return count > 0 ? kMissileFirstShot + (count - 1) * values.missileInterval : 142;
+    }
+    inline int MissileAttackFrames(int count) { return MissileLastShot(count) + 58; }
     inline float DiveScreenAngle() { return -values.verticalDiveAngleDeg * 0.017453292519943295f; }
     inline char status[256] = "Stage2: default settings";
     inline void ClampValues(Settings& v) {

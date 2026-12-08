@@ -333,7 +333,7 @@ namespace {
         return { (art.left + art.width * 0.5f - 256.0f) * kArtScale,
                 (256.0f - art.top - art.height * 0.5f) * kArtScale };
     }
-    void DrawImagePart(const BossPartArt& art, Vector2 base, float angle, int& handle) {
+    void DrawImagePart(const BossPartArt& art, Vector2 base, float angle, int& handle, bool drawFallback = true) {
         if (!RenderCamera::Visible())return;
         if (handle == -2) handle = Novice::LoadTexture(art.path);
         if (std::strcmp(art.path, "./resources/texture/boss/form1/boss_body.png") == 0)
@@ -356,7 +356,7 @@ namespace {
             GameViewport::DrawSprite(screen.x - w / 2, screen.y - h / 2,
                 handle, drawScale, drawScale, -angle, 0xFFFFFFFF);
         }
-        else {
+        else if (drawFallback) {
             // 画像を見つけられない場合でもゲームを止めず、目印のBOXを表示する。
             PortalDraw::Box(center, 22.0f, 22.0f, 0xA9ACC6FF);
         }
@@ -387,7 +387,7 @@ void Boss::DrawCopterArt(float bodyLean) const {
             angle = t * (i % 2 == 0 ? -0.05f : 0.05f);
             if (center.y < -180.0f) continue;
         }
-        DrawImagePart(kAccessoryArt[i], center, angle, extraHandles[i]);
+        DrawImagePart(kAccessoryArt[i], center, angle, extraHandles[i], accessoryAttached_[i]);
     }
 
     //パーツ(Propeller)の描画
@@ -403,7 +403,7 @@ void Boss::DrawCopterArt(float bodyLean) const {
             angle = t * (i % 2 == 0 ? -0.045f : 0.045f);
             if (center.y < -180.0f) continue;
         }
-        DrawImagePart(kBreakArt[i], center, angle, breakHandles[i]);
+        DrawImagePart(kBreakArt[i], center, angle, breakHandles[i], armorAttached_[i]);
     }
 
     //本体の描画

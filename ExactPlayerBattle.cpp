@@ -2469,13 +2469,6 @@ namespace ExactPlayerMotion {
 				}
 
 				camera.Set(RenderCamera::Hud);
-				// 左下に触手の操作ボタンを表示する。
-				ExactPlayerBattle::worldDraw = false;
-				for (int hand = 0; hand < 2; ++hand) {
-					const float hudY = static_cast<float>(720 - 58 + hand * 30);
-					DrawLRBadge(hand, 22.0f, hudY + 12.0f, 24.0f, kTentColor[hand]);
-				}
-				ExactPlayerBattle::worldDraw = true;
 
 
 				///

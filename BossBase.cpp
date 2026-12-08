@@ -154,6 +154,7 @@ void Boss::Initialize(Vector2 spawnPos) {
 	hp_ = GetMaxHp();
 	coasterStage_ = false; armorRebuilt_ = rebuildOnWake_ = false; mashCount_ = 0; armorFallVelocity_ = 0.0f;
 	stage2SpecialMode_ = 0;
+	attackRestFrames_ = BossCombatEditor::kUseDefaultRest;
 	flybyStyle_ = 0; forcedFlybyStyle_ = -1; flybyStartY_ = 0.0f;
 	flybyProgress_ = 0.0f; flybySequence_ = 0; stage2FacingLeft_ = true; stage2LastSlot_ = -1;
 
@@ -506,7 +507,7 @@ void Boss::UpdatePress() {
 	if (coasterStage_) UpdatePressStage2();
 	else UpdatePressStage1();
 }
-void Boss::Shoot(int spreadIndex) {
+void Boss::Shoot(float spreadIndex) {
 	Bullet& b = bullets_[nextBulletIndex_];
 	nextBulletIndex_ = (nextBulletIndex_ + 1) % kMaxBullets;
 	b = {};b.active = true;b.life = 96;
@@ -707,8 +708,9 @@ void Boss::Update() {
 			(position_.x > 210.0f && position_.x < 1070.0f &&
 				position_.y > 190.0f && position_.y < 630.0f);
 		// 画面外で攻撃の選択を始めない。再進入から一定時間の隙も作る。
-		if (stage2Ready && stateFrame_ >= (coasterStage_ ? 65 :
-			(IsEnraged() ? 24 : battleSettings_.idleFrames))) {
+		const int rest = attackRestFrames_ >= 0 ? attackRestFrames_ :
+			(coasterStage_ ? 65 : (IsEnraged() ? 24 : battleSettings_.idleFrames));
+		if (stage2Ready && stateFrame_ >= rest) {
 			const bool anyAttack = BossCombatEditor::AnyAttackEnabled() ||
 				(coasterStage_ && (BossCombatEditor::values.missileEnabled || BossCombatEditor::values.cutterEnabled));
 
@@ -1001,6 +1003,18 @@ void Boss::Update() {
 		break;
 	case BossState::Press: UpdatePress(); break;
 	case BossState::Shot: {
+		const int firstShot = coasterStage_ ? 12 : 9;
+		const int elapsed = stateFrame_ - firstShot;
+		const int lastShot = firstShot + (shotPattern_.volleys - 1) * shotPattern_.interval;
+		const bool fire = elapsed >= 0 && stateFrame_ <= lastShot && elapsed % shotPattern_.interval == 0;
+		const auto shootVolley = [&] {
+			for (int bullet = 0; bullet < shotPattern_.bullets; ++bullet) {
+				const float spread = shotPattern_.bullets == 1 ? 0.0f :
+					2.0f * static_cast<float>(bullet) / static_cast<float>(shotPattern_.bullets - 1) - 1.0f;
+				Shoot(spread);
+			}
+			ShakeCamera(1.8f, 3);
+			};
 		if (coasterStage_) {
 			// ステージ2専用：画面内で減速し、約1.5秒間に3回の射撃。
 			// 画面外へ抜ける突進と交互に出し、反撃できる時間を作る。
@@ -1008,24 +1022,19 @@ void Boss::Update() {
 			flightVelocity_.y *= 0.85f;
 			position_.x = Approach(position_.x, Clamp(position_.x, 280.0f, 1000.0f), 13.0f);
 			position_.y = Approach(position_.y, 425.0f, 9.0f);
-			if (stateFrame_ == 12 || stateFrame_ == 36 || stateFrame_ == 60) {
-				for (int i = -1; i <= 1; ++i) Shoot(i);
-				ShakeCamera(1.8f, 3);
-			}
-			if (stateFrame_ >= 90) ChangeState(BossState::Recovery);
+			if (fire) shootVolley();
+			if (stateFrame_ >= lastShot + 30) ChangeState(BossState::Recovery);
 		}
 		else {
-			// ステージ1は従来通り、2回の3方向射撃。
-			if (stateFrame_ == 9 || stateFrame_ == 28) {
-				for (int i = -1; i <= 1; ++i) Shoot(i);
-				ShakeCamera(1.8f, 3);
+			if (fire) {
+				shootVolley();
 				position_.x -= rushDirection_ * 16.0f;
 			}
-			else if (stateFrame_ > 9 && stateFrame_ < 42) {
+			else if (stateFrame_ > firstShot && stateFrame_ < lastShot + 14) {
 				flightVelocity_.x *= 0.88f;
 				position_.x = Clamp(position_.x + flightVelocity_.x, 225.0f, 1055.0f);
 			}
-			if (stateFrame_ >= 48) ChangeState(BossState::Idle);
+			if (stateFrame_ >= lastShot + 20) ChangeState(BossState::Idle);
 		}
 		break;
 	}
@@ -1109,6 +1118,13 @@ void Boss::ChangeState(BossState next) {
 						// 呼び動作初期処理
 						//===================
 	case BossState::Warning: {
+		using namespace BossCombatEditor;
+		int timing = static_cast<int>(nextAttack_);
+		if (nextAttack_ == BossAttack::TackleHorizonForm2) timing = RushTiming;
+		else if (nextAttack_ == BossAttack::TackleVerticalForm2) timing = PressTiming;
+		else if (nextAttack_ == BossAttack::BreakCoaster) timing = BreakTiming;
+		attackRestFrames_ = timing >= 0 && timing < TimingCount ?
+			values.attacks[coasterStage_ ? 1 : 0].rest[timing] : kUseDefaultRest;
 		// プレス予兆は最初に標的を決め、攻撃直前には追尾しない。
 		pressTargetX_ = (targetPosition_ ? targetPosition_->x : position_.x) + BossCombatEditor::values.startOffsetX[int(BossAttack::Press)];
 		// 【床上の突進】プレイヤーが空中にいても、高さを追尾しない。
@@ -1200,6 +1216,8 @@ void Boss::ChangeState(BossState next) {
 	case BossState::Stage2Special:
 		// 特殊攻撃では実行中に別の攻撃を選ばない。
 		nextAttack_ = BossAttack::None;
+		attackRestFrames_ = BossCombatEditor::values.attacks[1].rest[
+			stage2SpecialMode_ == 1 ? BossCombatEditor::MissileTiming : BossCombatEditor::CutterTiming];
 
 		flightVelocity_ = {};
 		visual_.SetMode(BossVfxMode::Warning);
@@ -1307,7 +1325,10 @@ void Boss::ChangeState(BossState next) {
 		// 予兆途中に固定したX座標をそのまま使う。急降下の直前に追尾しない。
 		ChangePressPhase(PressPhase::Align);
 		break;
-	case BossState::Shot: visual_.SetMode(BossVfxMode::Shot); break;
+	case BossState::Shot:
+		shotPattern_ = BossCombatEditor::values.attacks[coasterStage_ ? 1 : 0].shot;
+		visual_.SetMode(BossVfxMode::Shot);
+		break;
 
 
 	case BossState::Toy: {
