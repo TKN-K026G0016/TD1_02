@@ -157,6 +157,7 @@ void Boss::ChooseAttackStage2() {
 		nextAttack_ = BossAttack::TackleVerticalForm2;
 	}
 	else if (randomNum == 2) {
+		attackRestFrames_ = BossCombatEditor::values.attacks[1].rest[BossCombatEditor::CutterTiming];
 		ChangeState(BossState::BounceCutter);
 
 	}
@@ -434,7 +435,10 @@ void Boss::BreakCoaster(void) {
 #pragma region 関数: カッター関係
 
 void Boss::UpdateBounceCutter(void) {
-	if (stateFrame_ == dataBounceCutter.shootTime) {
+	const auto& config = BossCombatEditor::values;
+	const int elapsed = stateFrame_ - dataBounceCutter.shootTime;
+	const int lastShot = (config.stage2CutterCount - 1) * config.stage2CutterInterval;
+	if (elapsed >= 0 && elapsed <= lastShot && elapsed % config.stage2CutterInterval == 0) {
 		Vector2 shootVec = dataBounceCutter.shootVec;
 		if (dataHovering.hoveringSide != HoveringSide::Right) {
 			shootVec.x *= -1;
@@ -443,7 +447,7 @@ void Boss::UpdateBounceCutter(void) {
 		ShootBounceCutter(AddVector2(position_, dataBounceCutter.shootPos), { shootVec });
 	}
 
-	if (stateFrame_ >= dataBounceCutter.nextModeTime) {
+	if (stateFrame_ >= dataBounceCutter.nextModeTime + lastShot) {
 		stateFrame_ = 0;
 		ChangeState(BossState::Idle);
 	}
@@ -501,7 +505,8 @@ void Boss::UpdateStage2Special() {
 		stage2FacingLeft_ = targetPosition_->x < position_.x;
 	// 0〜30F: 予兆 / 30F以降: 武装使用 / 終了後: 復帰。
 	// ミサイル・カッターの生成/当たり判定はStage2Gimmicks側で同期更新。
-	const int total = stage2SpecialMode_ == 1 ? 200 :
+	const int total = stage2SpecialMode_ == 1 ?
+		Stage2Tuning::MissileAttackFrames(BossCombatEditor::values.stage2MissileCount) :
 		40 + Stage2Tuning::values.cutterDuration + 25;
 
 

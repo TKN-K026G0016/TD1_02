@@ -406,7 +406,6 @@
     <ClInclude Include="CreatorRuntimeData.h">
       <Filter>Tool</Filter>
     </ClInclude>
-    <ClInclude Include="Editor\stage01.stage.creator_runtime.h" />
     <ClInclude Include="Editor\StageEditor.h" />
     <ClInclude Include="ExactPlayerSample.h">
       <Filter>Player</Filter>
@@ -424,7 +423,6 @@
     <ClInclude Include="AssetEditor.h" />
     <ClInclude Include="FinalTuningEditor.h" />
     <ClInclude Include="MiniUnityEditor.h" />
-    <ClInclude Include="Stage2Tuning.h" />
     <ClInclude Include="CameraBackgroundTuning.h">
       <Filter>Camera</Filter>
     </ClInclude>
@@ -523,6 +521,12 @@
     </ClInclude>
     <ClInclude Include="Settings.h" />
     <ClInclude Include="GameViewport.h" />
+    <ClInclude Include="Editor\stage01.stage.creator_runtime.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Stage2Tuning.h">
+      <Filter>Stage</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="TD1_02.rc" />

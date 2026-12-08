@@ -10,6 +10,7 @@
 
 #include <Novice.h>
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 Texture textures[ToInt(TextureType::Count)] = {};
@@ -393,15 +394,24 @@ void DrawGaugeYAsObj(Texture texture, Vector2 centerPos, Vector2 size, float rat
 /// <param name="centerPos">中心座標</param>
 /// <param name="size">サイズ</param>
 /// <param name="rate">ゲージの割合</param>
-void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate) {
-	if (!RenderCamera::Visible() || !CanDrawTexture(texture))return;
-	if (rate <= 0.0f) return;
+void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate, int leftInset, int rightInset) {
+	if (!RenderCamera::Visible() || !CanDrawTexture(texture)) return;
+	if (rate <= 0.0f || !std::isfinite(rate) || size.x <= 0.0f) return;
 
-	//割合に補正を掛ける
-	rate = std::clamp(rate, 0.0f, 1.0f);
-	float gaugeWidth = size.x * rate;
-	int gaugeRefWidth = ToInt(texture.refSize.x * rate);
-	if (gaugeRefWidth <= 0) return;
+	const int refWidth = texture.refSize.x;
+	leftInset = std::clamp(leftInset, 0, refWidth - 1);
+	rightInset = std::clamp(rightInset, 0, refWidth - leftInset - 1);
+	const int visibleRefWidth = refWidth - leftInset - rightInset;
+	const float pixelScale = size.x / static_cast<float>(refWidth);
+	rate = (std::min)(rate, 1.0f);
+
+	// 透明な両端をゲージの割合から外し、残HPがあれば最小約2pxを残す。
+	const float visibleWidth = static_cast<float>(visibleRefWidth);
+	const float minRefWidth = (std::min)(visibleWidth, 2.0f / pixelScale);
+	const float filledRefWidth = (std::max)(visibleWidth * rate, minRefWidth);
+	const int gaugeRefWidth = static_cast<int>(std::ceil(filledRefWidth));
+	const float gaugeOffset = static_cast<float>(leftInset) * pixelScale;
+	const float gaugeWidth = filledRefWidth * pixelScale;
 
 	//ワールド行列作成
 	Matrix3x3 worldMatrix = MakeWorldMatrix({ 1.0f,1.0f }, 0.0f, centerPos);
@@ -411,7 +421,8 @@ void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate)
 	Vector2i vertexS[kVertexNum] = {};
 	//ローカル座標生成
 	SetVertex({ 0, 0 }, size, 0.0f, localVertex);
-	//右側の頂点をrateに合わせてx座標更新
+	localVertex[0].x += gaugeOffset;
+	localVertex[2].x += gaugeOffset;
 	localVertex[1].x = localVertex[0].x + gaugeWidth;
 	localVertex[3].x = localVertex[2].x + gaugeWidth;
 
@@ -427,7 +438,7 @@ void DrawGaugeAsUI(Texture texture, Vector2 centerPos, Vector2 size, float rate)
 		vertexS[1].x, vertexS[1].y,
 		vertexS[2].x, vertexS[2].y,
 		vertexS[3].x, vertexS[3].y,
-		texture.refSize.x * texture.animNum, 0, gaugeRefWidth, texture.refSize.y,
+		texture.refSize.x * texture.animNum + leftInset, 0, gaugeRefWidth, texture.refSize.y,
 		texture.tHandle, texture.color
 	);
 }

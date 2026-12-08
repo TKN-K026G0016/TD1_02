@@ -304,10 +304,12 @@ void PlayerHpGauge::Draw(void) {
 	DrawTextureAsUI(frameTexture_, pos_, size_, 0.0f);
 
 	//delayMeter
-	DrawGaugeAsUI(delayMeterTexture_, pos_, size_, delayMeterRate_);
+	// プレイヤー用のゲージ画像の左右にある透明な余白。
+	constexpr int kLeftInset = 112, kRightInset = 26;
+	DrawGaugeAsUI(delayMeterTexture_, pos_, size_, delayMeterRate_, kLeftInset, kRightInset);
 
 	//Meter
-	DrawGaugeAsUI(meterTexture_, pos_, size_, meterRate_);
+	DrawGaugeAsUI(meterTexture_, pos_, size_, meterRate_, kLeftInset, kRightInset);
 
 }
 
@@ -411,10 +413,12 @@ void BossHpGauge::Draw(void) {
 	DrawTextureAsUI(frameTexture_, pos_, size, 0.0f);
 
 	//delayMeter
-	DrawGaugeAsUI(delayMeterTexture_, pos_, size, delayMeterRate_);
+	// ボス用のゲージ画像の左右にある透明な余白。
+	constexpr int kLeftInset = 22, kRightInset = 8;
+	DrawGaugeAsUI(delayMeterTexture_, pos_, size, delayMeterRate_, kLeftInset, kRightInset);
 
 	//Meter
-	DrawGaugeAsUI(meterTexture_, pos_, size, meterRate_);
+	DrawGaugeAsUI(meterTexture_, pos_, size, meterRate_, kLeftInset, kRightInset);
 
 }
 

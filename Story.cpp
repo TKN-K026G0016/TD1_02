@@ -88,7 +88,7 @@ namespace {
         tex.stake = TP("chip_grip.png");
         tex.castle = TextureLoad::Optional("./resources/texture/stage/form4/background.png");   // 本番の背景があれば優先
         if (tex.castle < 0) tex.castle = T("castle_bg.png");                                    // なければ仮の背景
-        tex.weapon = TextureLoad::Optional("./resources/texture/boss/form4/boss_new.png");      // 古代兵器 = ボス4本体の絵(1500x900)
+        tex.weapon = TextureLoad::Optional("./resources/texture/boss/form4/boss_new.png");      // 古代兵器 = ボス4本体の絵
         tex.gate = TP("gate.png");
         // プレイヤーは本編と同じplayerIdle(AssetEditor経由)を、描く時に毎回取得する(playerIdle1.pngはもう使わない)
         tex.skipKey = TextureLoad::Optional("./resources/tutorial/ui/skip_key.png");
@@ -100,7 +100,9 @@ namespace {
     struct Smoke { Vector2 p = {}, v = {}; int life = 0, maxLife = 1; float size = 0; };
     struct Junk { Vector2 p0 = {}, p = {}, v = {}; float rot = 0, vr = 0, delay = 0; int cell = 0; bool on = false; };
     constexpr int kSmoke = 40, kJunk = 40;
-    constexpr Vector2 kWeaponPos = { 640.0f, 260.0f };      // 古代兵器の着地点(プレイヤーの背後)
+    constexpr int kWeaponSourceW = 3000, kWeaponSourceH = 1800;
+    constexpr float kWeaponScale = 0.35f; // 1280×720のカットシーン座標に合わせる。
+    constexpr Vector2 kWeaponPos = { 640.0f, 350.0f };      // 古代兵器の着地点(プレイヤーの背後)
     constexpr Vector2 kWeaponEyeOffset = { 0.0f, 5.0f };    // 本編の目は本体中心の少し下
     struct Band { float dx = 0, dy = 0, rot = 0, sc = 1, ext = 0, pull = 0, vx = 0, vy = 0, vr = 0; bool hit = false, gone = false; };
 
@@ -482,24 +484,24 @@ namespace {
         const Vector2 so = ShakeOff();
         DrawTex(tex.castle, { 640.0f + so.x, 360.0f + so.y }, 1310.0f, 750.0f, 0, 0, 0, 1280, 720, 0xFFFFFFFF, false, 0x26384AFF);
         if (w.weaponA > 0.01f) {
-            const float zoom = GetCameraZoom();
             const unsigned int a = (unsigned int)(255.0f * Clamp01(w.weaponA));
             const Vector2 pos = { w.weaponPos.x + so.x, w.weaponPos.y + so.y };
-            DrawTex(tex.weapon, pos, 1500.0f * zoom, 900.0f * zoom, 0, 0, 0, 1500, 900,
+            DrawTex(tex.weapon, pos, kWeaponSourceW * kWeaponScale, kWeaponSourceH * kWeaponScale,
+                0, 0, 0, kWeaponSourceW, kWeaponSourceH,
                 0x080B12u << 8 | a, false, 0x080B12FFu);
             if (w.weaponGlow > 0.01f) {
                 const float pulse = 0.8f + 0.3f * std::sin(w.animFrame * 0.25f);
-                const float ex = pos.x + kWeaponEyeOffset.x * zoom;
-                const float ey = pos.y + kWeaponEyeOffset.y * zoom;
+                const float ex = pos.x + kWeaponEyeOffset.x;
+                const float ey = pos.y + kWeaponEyeOffset.y;
                 const float radius[] = { 90.0f, 58.0f, 30.0f };
                 const unsigned int alpha[] = { 50, 110, 220 };
                 for (int i = 0; i < 3; ++i) {
-                    const int r = static_cast<int>(radius[i] * w.weaponGlow * pulse * zoom);
+                    const int r = static_cast<int>(radius[i] * w.weaponGlow * pulse);
                     GameViewport::DrawEllipse(static_cast<int>(ex), static_cast<int>(ey), r, r, 0.0f,
                         0xFF302000u | static_cast<unsigned int>(alpha[i] * w.weaponGlow), kFillModeSolid);
                 }
                 GameViewport::DrawEllipse(static_cast<int>(ex), static_cast<int>(ey),
-                    static_cast<int>(10.0f * w.weaponGlow * zoom), static_cast<int>(10.0f * w.weaponGlow * zoom),
+                    static_cast<int>(10.0f * w.weaponGlow), static_cast<int>(10.0f * w.weaponGlow),
                     0.0f, 0xFFE0D0FFu, kFillModeSolid);
             }
         }
@@ -1142,12 +1144,12 @@ namespace {
         s.Do([] { w.eyeOn = false; });
         s.Wait(20);
         // プレイヤーの背後へ古代兵器のシルエットが落下し、着地の衝撃で画面を揺らす
-        s.Do([] { w.weaponA = 0.0f; w.weaponPos = { 640.0f, -520.0f }; w.shakeAmp = 0.0f; PlaySe(kSeWarning); });
+        s.Do([] { w.weaponA = 0.0f; w.weaponPos = { kWeaponPos.x, -520.0f }; w.shakeAmp = 0.0f; PlaySe(kSeWarning); });
         s.Frames(42, [](float k) {
-            w.weaponPos.y = L(-520.0f, 260.0f, k);
+            w.weaponPos.y = L(-520.0f, kWeaponPos.y, k);
             w.weaponA = Clamp01(k * 2.0f);
             }, Ease::In);
-        s.Do([] { w.weaponPos.y = 260.0f; w.shakeAmp = 22.0f; PlaySe(kSeBoom); });
+        s.Do([] { w.weaponPos.y = kWeaponPos.y; w.shakeAmp = 22.0f; PlaySe(kSeBoom); });
         s.Do([] { PlaySe(kSeRumble); });
         s.Frames(30, [](float k) { w.shakeAmp = 22.0f * (1.0f - k); }, Ease::Out);
         s.Wait(15);
@@ -1156,8 +1158,7 @@ namespace {
         s.Do([] { w.eyeOn = true; w.eyeFloat = false; w.eyeScale = 0.9f; w.eye = { 1500.0f, 200.0f }; });
         s.Do([] { PlaySe(kSeWhoosh); });
         s.Frames(70, [](float k) {
-            const float zoom = GetCameraZoom();
-            const Vector2 target = { w.weaponPos.x + kWeaponEyeOffset.x * zoom, w.weaponPos.y + kWeaponEyeOffset.y * zoom };
+            const Vector2 target = { w.weaponPos.x + kWeaponEyeOffset.x, w.weaponPos.y + kWeaponEyeOffset.y };
             w.eye = { L(1500.0f, target.x, k), L(200.0f, target.y, k) };
             }, Ease::In);
         s.Frames(25, [](float k) { w.eyeScale = 0.9f * (1.0f - k); });

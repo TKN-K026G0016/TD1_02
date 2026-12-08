@@ -284,9 +284,10 @@ namespace GameHudEditor {
     }
     inline void DrawBar(int x, int y, int width, int current, int maximum, unsigned int color, float scale) {
         const int safeMax = (std::max)(maximum, 1);
-        const int drawnWidth = (std::max)(2, int(width * scale));
-        const int drawnHeight = (std::max)(2, int(15.0f * scale));
-        const int filled = Clamp(current, 0, safeMax) * (drawnWidth - 2) / safeMax;
+        const int drawnWidth = (std::max)(3, int(width * scale));
+        const int drawnHeight = (std::max)(3, int(15.0f * scale));
+        const int hp = Clamp(current, 0, safeMax);
+        const int filled = hp > 0 ? (std::max)(1, hp * (drawnWidth - 2) / safeMax) : 0;
         GameViewport::FillRect(x, y, drawnWidth, drawnHeight, 0x222735FF);
         GameViewport::FillRect(x + 1, y + 1, filled, (std::max)(1, drawnHeight - 2), color);
     }

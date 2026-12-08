@@ -42,6 +42,35 @@ using namespace StageBattleInternal;
 static char attackTestMessage[128] = "テスト待機中";
 static bool battleEditorDirty = false;
 // 軽量なボス戦デバッグ。1タブに攻撃ON/OFF・発射点・ネジ設定をまとめる。
+static void DrawBossFiringPanel() {
+    using namespace BossCombatEditor;
+    const bool stage2 = GetStageId() == StageId::Coaster;
+    auto& timing = values.attacks[stage2 ? 1 : 0];
+    auto& shot = timing.shot;
+    ImGui::TextUnformatted("待機は攻撃・復帰が終わってから。-1 は従来の待機時間。");
+    ImGui::SliderInt("縦突進後の待機(F)", &timing.rest[PressTiming], kUseDefaultRest, kMaxRestFrames);
+    ImGui::SliderInt("横突進後の待機(F)", &timing.rest[RushTiming], kUseDefaultRest, kMaxRestFrames);
+    if (stage2) {
+        ImGui::SliderInt("大型ミサイルの発射数（0で自動）", &values.stage2MissileCount, 0, 4);
+        ImGui::SliderInt("大型ミサイルの発射間隔(F)", &Stage2Tuning::values.missileInterval, 20, 180);
+        ImGui::SliderInt("大型ミサイル後の待機(F)", &timing.rest[MissileTiming], kUseDefaultRest, kMaxRestFrames);
+        ImGui::SliderInt("反射カッターの発射数", &values.stage2CutterCount, 1, 4);
+        ImGui::SliderInt("反射カッターの発射間隔(F)", &values.stage2CutterInterval, 1, 180);
+        ImGui::SliderInt("カッター後の待機(F)", &timing.rest[CutterTiming], kUseDefaultRest, kMaxRestFrames);
+        ImGui::SliderInt("機体分離後の待機(F)", &timing.rest[BreakTiming], kUseDefaultRest, kMaxRestFrames);
+    }
+    else {
+        ImGui::SliderInt("コマの後の待機(F)", &timing.rest[TopTiming], kUseDefaultRest, kMaxRestFrames);
+        ImGui::SliderInt("ヨーヨーの後の待機(F)", &timing.rest[YoYoTiming], kUseDefaultRest, kMaxRestFrames);
+    }
+    ImGui::Separator();
+    ImGui::TextUnformatted(stage2 ? "通常射撃（単独テスト用）" : "通常射撃");
+    ImGui::SliderInt("1回の射撃あたりの弾数", &shot.bullets, 1, 6);
+    ImGui::SliderInt("射撃回数", &shot.volleys, 1, 8);
+    ImGui::SliderInt("射撃と射撃の間隔(F)", &shot.interval, 1, 180);
+    ImGui::SliderInt("射撃後の待機(F)", &timing.rest[ShotTiming], kUseDefaultRest, kMaxRestFrames);
+}
+
 static void DrawBossCombatPanel() {
     auto& v = BossCombatEditor::values;
     const char* attackNames[5] = { "縦突進 (Press)","射撃 (Shot)","横突進 (Rush)","コマ (Top)","ヨーヨー (YoYo)" };
@@ -117,7 +146,6 @@ static void DrawStage2TrajectoryPanel() {
         ImGui::SliderFloat("加速", &v.missileAcceleration, 0.0f, 0.50f, "%.3f");
         ImGui::SliderFloat("追尾旋回角 (度/frame)", &v.missileTurnDeg, 0.0f, 12.0f, "%.2f");
         ImGui::SliderInt("追尾フレーム", &v.missileHomingFrames, 0, 160);
-        ImGui::SliderInt("発射間隔 (frame)", &v.missileInterval, 20, 180);
     }
     if (ImGui::CollapsingHeader("横突進・縦突進")) {
         ImGui::SliderFloat("横突進の高さ (世界Y)", &v.rushHeight, 180.0f, 650.0f, "%.0f");
@@ -453,6 +481,8 @@ void StageBattleEditor::Draw() {
                     if (form4) Stage4::DrawAttackPanel();
                     else if (cloud) DrawCloudAttackPanel();
                     else {
+                        if (ImGui::CollapsingHeader("弾数・発射間隔・攻撃後の待機", ImGuiTreeNodeFlags_DefaultOpen))
+                            DrawBossFiringPanel();
                         if (ImGui::CollapsingHeader("攻撃ON/OFF・開始位置・単独テスト", ImGuiTreeNodeFlags_DefaultOpen))
                             DrawBossCombatPanel();
                         if (GetStageId() == StageId::Coaster && ImGui::CollapsingHeader("ステージ2：飛行・軌道", ImGuiTreeNodeFlags_DefaultOpen)) {
