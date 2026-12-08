@@ -1,10 +1,10 @@
 AssetEditorV3
 0	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_00_000006.png
 1	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_01_000001.png
-2	64	96	1	1	1.0000	./resources/texture/editor_assets/slot_02_000002.png
+2	64	96	30	1	1.0000	./resources/texture/editor_assets/slot_02_000011.png
 3	64	96	1	1	1.0000	./resources/texture/editor_assets/slot_03_000003.png
-4	64	96	1	1	1.0000	./resources/texture/editor_assets/slot_04_000004.png
-5	64	96	1	1	1.0000	./resources/texture/editor_assets/slot_05_000005.png
+4	64	96	30	0	1.0000	./resources/texture/editor_assets/slot_04_000009.png
+5	64	96	30	1	1.0000	./resources/texture/editor_assets/slot_05_000010.png
 6	32	64	8	1	1.0000	./resources/texture/player/video_sample/tentacle.png
 7	64	192	8	1	1.0000	./resources/texture/player/video_sample/gate.png
 8	256	256	15	1	1.0000	./resources/texture/boss/form1/boss_body.png
