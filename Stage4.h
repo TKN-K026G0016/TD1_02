@@ -12,7 +12,6 @@ namespace Stage4 {
     PortalPlayer& GetPlayer();
     int GetBossHp();
     int GetBossMaxHp();
-    int& PlayerMaxHpSetting();
     float CutterSpeed();
     int NapalmFlameDamage();
     int NapalmBulletDamage();

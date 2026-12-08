@@ -290,8 +290,8 @@ namespace ExactPlayerMotion {
 	const PadButton kPadTentR = kPadButton9;         // R2
 	const PadButton kPadTentL2 = kPadButton14;       // 触手L用の予備ボタン
 	const PadButton kPadTentR2 = kPadButton15;       // 触手R用の予備ボタン
-	const PadButton kPadJump = kPadButton12;         // X
-	const PadButton kPadRelease = kPadButton10;      // A
+	const PadButton kPadJump = kPadButton10;         // A
+	const PadButton kPadRelease = kPadButton12;      // X
 	const float kStickYSign = 1.0f;                  // スティックを上に倒して狙いが下になるなら -1.0f
 	const float kStickDead = 0.25f;                  // スティックのデッドゾーン(0〜1)
 
