@@ -39,6 +39,22 @@ namespace {
 
 StageId GetStageId() { return currentStage; }
 
+namespace {
+    PortalPlayer& CurrentPlayer() {
+        switch (currentStage) {
+        case StageId::Cloud: return GetCloudPlayer();
+        case StageId::Form4: return Stage4::GetPlayer();
+        default: return StageBattleInternal::battleContext.arena.GetPlayer();
+        }
+    }
+
+    void AdvanceStage(StageId next, int remainingHp) {
+        ResetStageBattle(next);
+        CurrentPlayer().SetCurrentHp(remainingHp);
+    }
+}
+
+
 void ResetStageBattle(StageId stage) {
     const StageId prevStage = currentStage;   // 第三→第四の初回遷移だけ演出を入れる(リトライでは流さない)
     if (prevStage == StageId::Form4) TriggerFinishRushScreenEffect(false);
@@ -61,6 +77,7 @@ void ResetStageBattle(StageId stage) {
     case StageId::Cloud: InitCloudStage(); break;
     case StageId::Form4: Stage4::Init(); break;
     }
+    CurrentPlayer().SetMaxHp(StageBattleInternal::battleContext.liveBattleConfig.playerMaxHp);
     InitBossArms();
     InitPlayUi();
     // 戦闘開始前の演出
@@ -145,21 +162,21 @@ void UpdateStage() {
         // 撃破演出の待機中にボスが落下しているため、イベント開始直前の位置を渡す。
         const auto& bc = StageBattleInternal::battleContext;
         Story::SetActors(bc.arena.GetPlayerPosition(), bc.boss.GetPosition());
-        Story::StartBoss2Post([] { ResetStageBattle(StageId::Cloud); });
+        Story::StartBoss2Post([hp = CurrentPlayer().GetHp()] { AdvanceStage(StageId::Cloud, hp); });
         return;
     }
     if (clearNext && currentStage == StageId::Copter) {
         // 撃破演出の待機中にボスが落下しているため、イベント開始直前の位置を渡す。
         const auto& bc = StageBattleInternal::battleContext;
         Story::SetActors(bc.arena.GetPlayerPosition(), bc.boss.GetPosition());
-        Story::StartBoss1Post([] { ResetStageBattle(StageId::Coaster); });
+        Story::StartBoss1Post([hp = CurrentPlayer().GetHp()] { AdvanceStage(StageId::Coaster, hp); });
         return;
     }
     if (nextStage) {
         switch (currentStage) {
-        case StageId::Copter: ResetStageBattle(StageId::Coaster); break;
-        case StageId::Coaster: ResetStageBattle(StageId::Cloud); break;
-        case StageId::Cloud: ResetStageBattle(StageId::Form4); break;
+        case StageId::Copter: AdvanceStage(StageId::Coaster, CurrentPlayer().GetHp()); break;
+        case StageId::Coaster: AdvanceStage(StageId::Cloud, CurrentPlayer().GetHp()); break;
+        case StageId::Cloud: AdvanceStage(StageId::Form4, CurrentPlayer().GetHp()); break;
         case StageId::Form4: ResetStageBattle(StageId::Copter); break;
         }
         return;
@@ -180,7 +197,7 @@ void UpdateStage() {
     case StageId::Cloud:
         UpdateCloudStage();
         // 第三ボス撃破 → 雲ステージ側のフェードアウトが終わったら、第四ステージへ(第四側はフェードインで始まる)
-        if (IsCloudStageEnded()) ResetStageBattle(StageId::Form4);
+        if (IsCloudStageEnded()) AdvanceStage(StageId::Form4, CurrentPlayer().GetHp());
         break;
     case StageId::Form4: Stage4::Update(); break;
     }
