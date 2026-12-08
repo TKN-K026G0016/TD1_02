@@ -53,7 +53,10 @@ namespace AssetEditor {
         "./resources/texture/player/video_sample/gate.png",
         "./resources/texture/boss/form1/boss_body.png",
         "./resources/texture/boss/form2/boss_body.png",
-        "./resources/texture/stage/mapchip.png", "", "", "", "",
+        "./resources/texture/stage/mapchip.png", 
+        "./resources/texture/stage/form2/background_2.png", 
+        "./resources/texture/stage/form2/background_3.png", 
+        "", "",
         "./resources/texture/boss/form2/missile_1.png", "", "", "", "", "", ""
     };
     inline bool opened = false; // 統合画面の画像タブでのみプレビュー
