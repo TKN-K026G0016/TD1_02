@@ -227,6 +227,10 @@ void DrawStage() {
     ScoreSystem::SetHudEvent(Story::IsPlaying() || (currentStage == StageId::Form4 && Stage4::IsEnding()));   // 演出中はスコアをフェードアウト
     ScoreSystem::DrawPopups();
     ScoreSystem::DrawHud();
+
+    // 戦闘画面に開始演出と会話を重ね、最後にストーリーの暗転・白フェードを描く。
+    RoundIntro::Draw();
+    Story::DrawOverlay();
 }
 
 Vector2 GetGravityScale() { return kGravityScale; }
