@@ -97,12 +97,15 @@ constexpr int kDefaultExplosionShotLimit = 40;
 constexpr int kMaxExplosionShotLimit = 40;
 struct DataAttackExplosionBullet {
 	int shootTimeMax = 60;
-	int shootTimeMin = 10;
+	int shootTimeMin = 8;
 	int shootTime = shootTimeMax;
 	int reduceShootTimeValue = 8;
 
 	int shootBulletCount = 0;
+
 	int shootBulletLimit = kDefaultExplosionShotLimit;
+
+
 };
 
 //ナパーム弾射出用のデータ

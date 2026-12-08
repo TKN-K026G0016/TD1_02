@@ -99,6 +99,7 @@ public:
 
 	void Trigger(bool enable, Vector2 pos);
 	bool GetIsShoot(void) const { return isShoot_; }
+	Vector2 GetPos(void) const { return pos_; }
 
 };
 static ExplosionBulletSight explosionBulletSight;
@@ -630,10 +631,7 @@ static void DrawExplosionBullet(void) {
 /// </summary>
 /// <param name="shootPos">射撃座標</param>
 void ShootExplosionBullet(Vector2 shootPos) {
-	const Vector2 target = GetPlayerDamageTargetStage4(shootPos);
-	// 発射した瞬間の被弾判定を着弾点として固定し、予兆の照準もそこへ合わせる。
-	explosionBulletSight.Trigger(true, target);
-	explosionBullets.emplace_back(shootPos, target);
+	explosionBullets.emplace_back(shootPos, explosionBulletSight.GetPos());
 
 	PlaySe(SeType::ShootObj);
 }
