@@ -70,10 +70,11 @@ public:
         if (wasFull) hp_ = maxHp_;
         else if (hp_ > maxHp_) hp_ = maxHp_;
     }
-    void SetCurrentHpForEditor(int value) {
+    void SetCurrentHp(int value) {
         if (value < 0) value = 0;
         hp_ = value > maxHp_ ? maxHp_ : value;
     }
+    void SetCurrentHpForEditor(int value) { SetCurrentHp(value); }
     bool IsDefeated() const { return hp_ <= 0; }
 
 private:

@@ -416,11 +416,11 @@ void StageBattleEditor::Draw() {
                 else if (player.HurtFramesLeft() > 0) ImGui::Text("被弾なし（無敵 残り%dF）", player.HurtFramesLeft());
                 else ImGui::TextUnformatted("被弾あり（戦闘中）");
             }
-            if (!cloud && ImGui::CollapsingHeader("HP・耐久力", ImGuiTreeNodeFlags_DefaultOpen)) {
-                int& maxHp = form4 ? Stage4::PlayerMaxHpSetting() : battleContext.liveBattleConfig.playerMaxHp;
-                if (ImGui::SliderInt("最大HP", &maxHp, 1, 1000, "%d", ImGuiSliderFlags_AlwaysClamp)) {
+            if (ImGui::CollapsingHeader("HP・耐久力", ImGuiTreeNodeFlags_DefaultOpen)) {
+                int& maxHp = battleContext.liveBattleConfig.playerMaxHp;
+                if (ImGui::SliderInt("最大HP（全ステージ共通）", &maxHp, 1, 1000, "%d", ImGuiSliderFlags_AlwaysClamp)) {
                     player.SetMaxHp(maxHp);
-                    if (!form4) battleEditorDirty = true;
+                    battleEditorDirty = true;
                 }
                 int currentHp = player.GetHp();
                 ImGui::Text("現在のHP  %d / %d", currentHp, player.GetMaxHp());

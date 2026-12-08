@@ -273,7 +273,7 @@ namespace {
     const PadLayout kPadLayout[5] = {
         { "L", kKeyTentL, 8 }, { "R", kKeyTentR, 9 },
         { "STICK", kKeyLeft | kKeyRight | kKeyUp | kKeyDown, -1 },
-        { "A", kKeyRelease, 10 }, { "X", kKeyJump, 12 },
+        { "A", kKeyJump, 10 }, { "X", kKeyRelease, 12 },
     };
     const int kLabelMask[4] = { kKeyTentL | kKeyTentR, kKeyLeft | kKeyRight | kKeyUp | kKeyDown, kKeyJump, kKeyRelease };
 
@@ -1293,9 +1293,9 @@ namespace {
         const float tentLabelCy = float(kBoardY + kBoardPad + kBoardLabelH / 2);
         const float moveLabelCy = float(ctrlTop + 135 + 8 + kBoardLabelH / 2);
         const float sideLabelCx = float(padBoardX + 222) + 95.0f;
-        // 本編のボタン配置に合わせ、解除=A(下側)、ジャンプ=X(上側)にする。
-        const float jumpLabelCy = float(ctrlTop) + 22.0f;
-        const float releaseLabelCy = float(ctrlTop) + 70.0f;
+        // 本編のボタン配置に合わせ、解除=X(上側)、ジャンプ=A(下側)にする。
+        const float jumpLabelCy = float(ctrlTop) + 70.0f;
+        const float releaseLabelCy = float(ctrlTop) + 22.0f;
         if (hasTent) {
             DrawSpr(labelTex[1][0], cpCx, tentLabelCy, kBoardLabelW, kBoardLabelH, 1.0f, 1.0f, 0xFFFFFF00u | padLabelA);
             for (int i = 0; i < 2; ++i) {
@@ -1308,15 +1308,15 @@ namespace {
             GameViewport::DrawStrip(RoundPx(btnX[2]), RoundPx(moveLabelCy) - kBoardLabelH / 2, RoundPx(btnX[2]), RoundPx(btnY[2]) + 16, lineCol);
             GameViewport::DrawEllipse(RoundPx(btnX[2]), RoundPx(btnY[2]) + 16, 3, 3, 0.0f, lineCol, kFillModeSolid);
         }
-        if ((padUse & kKeyRelease) != 0) {             // A
+        if ((padUse & kKeyRelease) != 0) {             // X
             DrawSpr(labelTex[1][3], sideLabelCx, releaseLabelCy, kBoardLabelW, kBoardLabelH, 0.95f, 0.95f, 0xFFFFFF00u | padLabelA);
-            GameViewport::DrawStrip(RoundPx(btnX[3]) + 12, RoundPx(btnY[3]), RoundPx(sideLabelCx) - 95, RoundPx(releaseLabelCy), lineCol);
-            GameViewport::DrawEllipse(RoundPx(btnX[3]) + 12, RoundPx(btnY[3]), 3, 3, 0.0f, lineCol, kFillModeSolid);
-        }
-        if ((padUse & kKeyJump) != 0) {                // X
-            DrawSpr(labelTex[1][2], sideLabelCx, jumpLabelCy, kBoardLabelW, kBoardLabelH, 0.95f, 0.95f, 0xFFFFFF00u | padLabelA);
-            GameViewport::DrawStrip(RoundPx(btnX[4]) + 12, RoundPx(btnY[4]), RoundPx(sideLabelCx) - 95, RoundPx(jumpLabelCy), lineCol);
+            GameViewport::DrawStrip(RoundPx(btnX[4]) + 12, RoundPx(btnY[4]), RoundPx(sideLabelCx) - 95, RoundPx(releaseLabelCy), lineCol);
             GameViewport::DrawEllipse(RoundPx(btnX[4]) + 12, RoundPx(btnY[4]), 3, 3, 0.0f, lineCol, kFillModeSolid);
+        }
+        if ((padUse & kKeyJump) != 0) {                // A
+            DrawSpr(labelTex[1][2], sideLabelCx, jumpLabelCy, kBoardLabelW, kBoardLabelH, 0.95f, 0.95f, 0xFFFFFF00u | padLabelA);
+            GameViewport::DrawStrip(RoundPx(btnX[3]) + 12, RoundPx(btnY[3]), RoundPx(sideLabelCx) - 95, RoundPx(jumpLabelCy), lineCol);
+            GameViewport::DrawEllipse(RoundPx(btnX[3]) + 12, RoundPx(btnY[3]), 3, 3, 0.0f, lineCol, kFillModeSolid);
         }
         const float padWave = 0.5f + 0.5f * std::sin(frameCount * 0.25f);
         for (int i = 0; i < 5; ++i) {                  // 押すボタンを光らせる(手本=水色、自分=黄色)

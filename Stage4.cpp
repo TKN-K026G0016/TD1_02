@@ -97,15 +97,12 @@ constexpr int kDefaultExplosionShotLimit = 40;
 constexpr int kMaxExplosionShotLimit = 40;
 struct DataAttackExplosionBullet {
 	int shootTimeMax = 60;
-	int shootTimeMin = 8;
+	int shootTimeMin = 10;
 	int shootTime = shootTimeMax;
 	int reduceShootTimeValue = 8;
 
 	int shootBulletCount = 0;
-
 	int shootBulletLimit = kDefaultExplosionShotLimit;
-
-
 };
 
 //ナパーム弾射出用のデータ
@@ -179,7 +176,7 @@ namespace {
 
 	struct Tuning {
 		int restFrames = 65;
-		int playerMaxHp = 100;
+		int playerMaxHp = 100; // 旧ファイルとの互換用。戦闘HPは共通設定を使用。
 		float patrolSpeed = 3.2f;
 		float bulletSpeed = 19.0f;
 		float cutterSpeed = 13.0f;
@@ -672,7 +669,6 @@ void Stage4::Init() {
 	resetScrewsAndParts();
 	s.maxParts = remaining();
 	arena.Initialize();
-	arena.GetPlayer().SetMaxHp(tuning.playerMaxHp);
 	arena.ConfigureForm4(gpPos.data());
 	SyncTargets();
 
@@ -810,7 +806,6 @@ bool Stage4::LoadTuning() {
 PortalPlayer& Stage4::GetPlayer() { return arena.GetPlayer(); }
 int Stage4::GetBossHp() { return s.bossHp; }
 int Stage4::GetBossMaxHp() { return kBossMaxHp; }
-int& Stage4::PlayerMaxHpSetting() { return tuning.playerMaxHp; }
 float Stage4::CutterSpeed() { return tuning.cutterSpeed; }
 int Stage4::NapalmFlameDamage() { return tuning.flameDamage; }
 int Stage4::NapalmBulletDamage() { return tuning.napalmBulletDamage; }
