@@ -22,6 +22,9 @@
 #include <cstdio>
 #include <cstring>
 
+// 定義は ExactPlayerBattle.cpp
+namespace ExactPlayerBattle { float GetPeelNeedLen(int index); }
+
 // Camera.cpp 側の定義(Camera.h には宣言が無いのでここで宣言する)
 void SetCameraZoomOverride(float zoom);
 void SetLargeArenaCameraFree(bool enabled);
@@ -46,7 +49,6 @@ namespace {
     constexpr int kStakeRespawnWait = 180;       // 取れた杭が復活するまで(3秒)
     constexpr int kPeelRoundWait = kStakeRespawnWait;   // 成功してから次のラウンドが始まるまで(杭の復活と同時にやり直す)
     constexpr int kPeelPopLen = 50;              // 「お見事!」を出している長さ
-    constexpr float kPeelNeedPx = 400.0f;        // 引きはがしに必要な杭の距離(本編 kPeelNeedLen と同じ)
     constexpr float kLaunchGoalDist = 150.0f;    // 「飛び出し」で、この距離以上巻き取ってから離す
     constexpr int kReelGoalFrames = 30;          // 「巻き取り」で、巻き取り続けるフレーム数
     constexpr int kFreeTentMoveFrames = 20;      // 「自由練習」で、触手の巻き取りで動くフレーム数(合計)
@@ -56,7 +58,6 @@ namespace {
     constexpr int kHitBossFrames = 270;          // 横切る長さ(ゆっくり=突進ではない)
     constexpr float kHitBossFromX = 1600.0f, kHitBossToX = -250.0f;   // 全パーツが画面外から画面外へ
     constexpr int kHitNextT = 760;               // ボスが通り抜けるのを見てから「次へ」を出す
-    constexpr float kPeelRingMinRatio = 0.35f;   // 耐久が尽きる直前の円の大きさ(最初の半径に対する割合)
     constexpr float kPeelGuideEase = 0.08f;      // 円が広がる速さ(Play_Ui の PeelOffGuide と同じ)
     constexpr int kAutoNextFrames = 420;         // 「OK!」から自動で進むまで(60fpsで7秒)
     constexpr int kAutoNextGaugeStart = 30;      // 自動で進むゲージを出し始める(OK!から)フレーム
@@ -477,7 +478,6 @@ namespace {
     // ネジの円(手ごと)。t: 0=閉じている 1=広がり切った
     float peelRingT[2] = { 0.0f, 0.0f };
     Vector2 peelRingPos[2] = {};      // 画面座標
-    float stakeWear[kAnchorSlots] = {};   // 杭の消耗(0=新品 1=耐久切れ)
     int peelRingStake[2] = { -1, -1 };    // 円の中心にしている杭
 
     Vector2 ToScr(Vector2 w) { return { w.x, 720.0f - w.y }; }
@@ -727,7 +727,6 @@ namespace {
         for (int i = 0; i < kAnchorSlots; ++i) stakeRespawnT[i] = -1;
         peelRingT[0] = peelRingT[1] = 0.0f;
         peelRingStake[0] = peelRingStake[1] = -1;
-        for (int i = 0; i < kAnchorSlots; ++i) stakeWear[i] = 0.0f;
 
         const StepDef& d = kSteps[s];
         ExactPlayerBattle::SetStartX(d.startX);        // 開始位置
@@ -745,7 +744,7 @@ namespace {
         ExactPlayerBattle::SetStartX(kSteps[kStepPeel].startX);
         ExactPlayerBattle::Reset();                    // プレイヤー・触手・杭の耐久/外れ状態を最初に戻す
         for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasReeling[h] = false; heldIdx[h] = -1; }
-        for (int i = 0; i < kAnchorSlots; ++i) { stakeRespawnT[i] = -1; stakeWear[i] = 0.0f; }
+        for (int i = 0; i < kAnchorSlots; ++i) stakeRespawnT[i] = -1;
     }
 
     // スナップショットから達成状況を調べる(tentHold: 各触手のボタンを押しているか)
@@ -1172,7 +1171,8 @@ namespace {
         if (holdA && holdB) {                          // 両方掴んでいる: 線と距離
             const float dx = pa.x - pb.x, dy = pa.y - pb.y;
             const float ld = std::sqrt(dx * dx + dy * dy);
-            const bool ok = ld >= kPeelNeedPx;
+            const int olderHand = grabOrder[0] < grabOrder[1] ? 0 : 1;
+            const bool ok = ld >= ExactPlayerBattle::GetPeelNeedLen(heldIdx[olderHand]);
             GameViewport::DrawStrip(RoundPx(pa.x), RoundPx(pa.y), RoundPx(pb.x), RoundPx(pb.y), ok ? 0x60FF60FF : 0xFF6060FF);
             // 距離(px)の数値表示は出さない。線の色(赤→緑)だけで知らせる
         }
@@ -1215,22 +1215,9 @@ namespace {
     }
 
     // ---- ネジを掴んだ時の円(本編の PeelOffGuide と同じ画像・色・広がり方) ----
-    // 耐久の減り具合を数える(巻き取っている間だけ減る)
-    void UpdateStakeWear(const ExactPlayerBattle::Snapshot& snap) {
-        for (int h = 0; h < 2; ++h) {
-            const int idx = snap.handGripIndex[h];
-            if (idx < 0 || idx >= kAnchorSlots) continue;
-            float delta = 0.0f;
-            if (snap.loosenTarget[h] == idx) delta = snap.loosenDelta[h];
-            if (delta <= 0.0f && snap.handPulling[h]) delta = PlayerTuning::LoosenPerFrame();
-            stakeWear[idx] = Clamp01(stakeWear[idx] + delta);
-        }
-    }
-
     // いまの耐久に合わせた円の半径
     float PeelRadius(int stake) {
-        const float wear = (stake >= 0 && stake < kAnchorSlots) ? stakeWear[stake] : 0.0f;
-        return kPeelNeedPx * Lerpf(1.0f, kPeelRingMinRatio, wear);
+        return ExactPlayerBattle::GetPeelNeedLen(stake);   // 本体の判定と同じ値
     }
 
     void UpdatePeelRings() {
@@ -1578,7 +1565,7 @@ namespace Tutorial {
             stakeRespawnT[pi] = kStakeRespawnWait;
         }
         for (int i = 0; i < kAnchorSlots; ++i)
-            if (stakeRespawnT[i] >= 0 && --stakeRespawnT[i] < 0) { ExactPlayerBattle::RequestResetStake(i); stakeWear[i] = 0.0f; }
+            if (stakeRespawnT[i] >= 0 && --stakeRespawnT[i] < 0) ExactPlayerBattle::RequestResetStake(i);
         ExactPlayerBattle::SetDrawHidden(step == kStepHit || phase == kEnd);   // デモ・終了メッセージ中は本体を出さない
 
         // ---- 引きはがしの練習: 成功したら数え、少し待ってから最初の状態に戻して繰り返す ----
@@ -1610,7 +1597,6 @@ namespace Tutorial {
             curKeys[DIK_Q] || curKeys[DIK_J] || Novice::IsPressButton(0, kPadButton8) || Novice::IsPressButton(0, kPadButton14),
             curKeys[DIK_E] || curKeys[DIK_K] || Novice::IsPressButton(0, kPadButton9) || Novice::IsPressButton(0, kPadButton15) };
         EvaluateEvents(snap, tentHold);
-        UpdateStakeWear(snap);
         UpdatePeelRings();
         if (priPopT >= 0 && ++priPopT > kPeelPopLen) priPopT = -1;
 
