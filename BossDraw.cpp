@@ -385,21 +385,21 @@ void Boss::Draw(const PortalArena& arena) const {
 	//ネジの描画
 	DrawBolts(arena);
 
-	// 【連打演出】本体の白BOXを再利用。色を重ねるだけで追加描画は最大1BOX。
-	// 256x256の大きさは変えず、連打で一瞬赤く点滅する。
-	if (state_ == BossState::ArmorStun && mashCount_ > 0 && stateFrame_ % 6 < 2) {
-		PortalDraw::Box(position_, 256.0f, 256.0f, 0xFF45664B);
-	}
-	// 【外装シート】256x256の本体1倍はそのまま。上に薄い外装BOXを1枚重ねる。
-	// ネジ4つを外すと、板が下端を支点に回転してペロッとめくれる。
-	if (state_ == BossState::ArmorCurl) {
-		const float t = state_ == BossState::ArmorCurl ?
-			Clamp(stateFrame_ / static_cast<float>(BossStage1::kArmorCurlFrames), 0.0f, 1.0f) : 0.0f;
-		const float angle = t * t * 1.45f;
-		const Vector2 shellCenter = { position_.x + std::sin(angle) * 70.0f,
-			position_.y - 85.0f + std::cos(angle) * 84.0f };
-		PortalDraw::RotatedBox(shellCenter, 226.0f, 22.0f, angle, 0xB7C4D1CC);
-	}
+	//// 【連打演出】本体の白BOXを再利用。色を重ねるだけで追加描画は最大1BOX。
+	//// 256x256の大きさは変えず、連打で一瞬赤く点滅する。
+	//if (state_ == BossState::ArmorStun && mashCount_ > 0 && stateFrame_ % 6 < 2) {
+	//	PortalDraw::Box(position_, 256.0f, 256.0f, 0xFF45664B);
+	//}
+	//// 【外装シート】256x256の本体1倍はそのまま。上に薄い外装BOXを1枚重ねる。
+	//// ネジ4つを外すと、板が下端を支点に回転してペロッとめくれる。
+	//if (state_ == BossState::ArmorCurl) {
+	//	const float t = state_ == BossState::ArmorCurl ?
+	//		Clamp(stateFrame_ / static_cast<float>(BossStage1::kArmorCurlFrames), 0.0f, 1.0f) : 0.0f;
+	//	const float angle = t * t * 1.45f;
+	//	const Vector2 shellCenter = { position_.x + std::sin(angle) * 70.0f,
+	//		position_.y - 85.0f + std::cos(angle) * 84.0f };
+	//	PortalDraw::RotatedBox(shellCenter, 226.0f, 22.0f, angle, 0xB7C4D1CC);
+	//}
 
 
 

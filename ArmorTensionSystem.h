@@ -24,7 +24,18 @@ static constexpr int kBreakPeelOffShakeGamepadTime = 30;
 
 #pragma endregion
 
+#pragma region データ: PieceEffect
+
 static Timer createPieceTimer{ 7 };
+
+static constexpr unsigned int kPieceColor[3] = {
+	0x584f55FF,
+	0x7c3434FF,
+	0x494e1fFF
+};
+
+#pragma endregion
+
 
 // Boss-side armor mechanics. The sample player remains responsible for
 // physics, two-arm grappling and its 96-segment tentacle rendering.
@@ -61,6 +72,20 @@ public:
 
 
 
+	}
+
+	unsigned int GetPieceColor(void) const {
+		switch (form_) {
+			//form1
+		case 0: 
+			return kPieceColor[0];
+		case 1:
+			return kPieceColor[1];
+		case 3:
+			return kPieceColor[2];
+		}
+
+		return WHITE;
 	}
 
 	/// <summary>
@@ -113,7 +138,7 @@ public:
 				Vector2 screwPosition = gripPoints[grip];
 				CreateWindScrewEffect(screwPosition, TypeDrawEffect::UI);
 				for (int i = 0; i < 2; i++) {
-					CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+					CreatePieceEffect(screwPosition, GetPieceColor(), TypePieceEffect::S, TypeDrawEffect::Obj);
 				}
 
 				//Se
@@ -202,9 +227,9 @@ public:
 
 			CreatePeelOffEffect(point, TypeDrawEffect::Obj);
 			CreatePeelOffBackground();
-			CreatePieceEffect(point, WHITE, TypePieceEffect::L, TypeDrawEffect::Obj);
+			CreatePieceEffect(point, GetPieceColor(), TypePieceEffect::L, TypeDrawEffect::Obj);
 			for (int i = 0; i < 3; i++) {
-				CreatePieceEffect(point, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+				CreatePieceEffect(point, GetPieceColor(), TypePieceEffect::S, TypeDrawEffect::Obj);
 			}
 
 			ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
@@ -273,7 +298,7 @@ private:
 
 				Vector2 pos = gripPoints[gripIdx];
 				for (int j = 0; j < 2; ++j) {
-					CreatePieceEffect(pos, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+					CreatePieceEffect(pos, GetPieceColor(), TypePieceEffect::S, TypeDrawEffect::Obj);
 				}
 				PlaySe(SeType::BreakPartsByWing);
 
@@ -310,9 +335,9 @@ private:
 				Vector2 screwPosition = gripPoints[snap.yankTarget];
 				CreatePeelOffEffect(screwPosition, TypeDrawEffect::Obj);
 				CreatePeelOffBackground();
-				CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::L, TypeDrawEffect::Obj);
+				CreatePieceEffect(screwPosition, GetPieceColor(), TypePieceEffect::L, TypeDrawEffect::Obj);
 				for (int i = 0; i < 3; i++) {
-					CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+					CreatePieceEffect(screwPosition, GetPieceColor(), TypePieceEffect::S, TypeDrawEffect::Obj);
 				}
 
 				CreateCircleEffect(screwPosition, kPeelOffShockRadius, 0.05f, RED, TypeDrawEffect::Obj);
@@ -348,10 +373,10 @@ private:
 
 							//Effect
 
-							CreatePieceEffect(screwPosition, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+							CreatePieceEffect(screwPosition, GetPieceColor(), TypePieceEffect::S, TypeDrawEffect::Obj);
 							//}
 
-							CreatePieceEffect(gripPoints[gripIdx], WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+							CreatePieceEffect(gripPoints[gripIdx], GetPieceColor(), TypePieceEffect::S, TypeDrawEffect::Obj);
 							CreateCircleEffect(gripPoints[gripIdx], kPeelOffShockRadius, 0.05f, RED, TypeDrawEffect::Obj);
 
 
@@ -386,3 +411,4 @@ private:
 
 	bool pendingChainBreak_[kMaxParts] = {};
 };
+

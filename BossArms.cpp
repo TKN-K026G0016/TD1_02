@@ -857,8 +857,6 @@ void NapalmFlame::Update(void) {
 
 void NapalmFlame::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, size_, 0.0f, false);
-
-	DrawHitCircle(pos_, hitRadius_, RED, true);
 }
 
 #pragma endregion

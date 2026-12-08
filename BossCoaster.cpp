@@ -36,7 +36,7 @@ static constexpr float kPitHalfWidth = 200.0f;
 
 //コースター破壊時のエフェクトの位置
 static constexpr Vector2i kExplosionCreateRange = { 120, 30 };
-static constexpr unsigned int kPieceColor = 0x323255FF;
+static constexpr unsigned int kCoasterPieceColor = 0x323255FF;
 
 static constexpr float kBreakCoasterShakeCameraPow = 30.0f;
 static constexpr int kBreakCoasterShakeCameraTime = 30;
@@ -400,9 +400,9 @@ void Boss::BreakCoaster(void) {
 			pos.y += ToFloat(GetRand(-kExplosionCreateRange.y, kExplosionCreateRange.y));
 
 			CreateExplosionEffect(pos, TypeDrawEffect::Obj);
-			CreatePieceEffect(pos, kPieceColor, TypePieceEffect::L, TypeDrawEffect::Obj);
-			CreatePieceEffect(pos, kPieceColor, TypePieceEffect::M, TypeDrawEffect::Obj);
-			CreatePieceEffect(pos, kPieceColor, TypePieceEffect::S, TypeDrawEffect::Obj);
+			CreatePieceEffect(pos, kCoasterPieceColor, TypePieceEffect::L, TypeDrawEffect::Obj);
+			CreatePieceEffect(pos, kCoasterPieceColor, TypePieceEffect::M, TypeDrawEffect::Obj);
+			CreatePieceEffect(pos, kCoasterPieceColor, TypePieceEffect::S, TypeDrawEffect::Obj);
 		}
 
 		PlaySe(SeType::BreakPartsByPeelOff1);

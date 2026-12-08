@@ -1456,9 +1456,11 @@ void Boss::DamageByFinishRash(void) {
 		CreateFinishRushHitEffect(effectPos, TypeDrawEffect::Obj);
 		ScoreSystem::AddRush(ScoreSystem::kRushHit, position_.x, position_.y + 90.0f);   // 1発ごとに加点(表示はまとめて1つ)
 	}
-	CreatePieceEffect(position_, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);
+
+	const unsigned int pieceColor = kPieceColor[coasterStage_ ? 1 : 0];
+	CreatePieceEffect(position_, pieceColor, TypePieceEffect::M, TypeDrawEffect::Obj);
 	for (int i = 0; i < 2; i++) {
-		CreatePieceEffect(position_, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+		CreatePieceEffect(position_, pieceColor, TypePieceEffect::S, TypeDrawEffect::Obj);
 	}
 
 	PlaySe(SeType::HitFinishRush);
