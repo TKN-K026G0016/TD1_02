@@ -5,6 +5,7 @@
 #include <algorithm>
 namespace BossCombatEditor {
     constexpr int kUseDefaultRest = -1, kMaxRestFrames = 600;
+    constexpr int kBoss1OpeningExtraDefault = 120;
     enum AttackTiming {
         PressTiming, ShotTiming, RushTiming, TopTiming, YoYoTiming,
         CutterTiming, MissileTiming, BreakTiming, TimingCount
@@ -19,6 +20,7 @@ namespace BossCombatEditor {
         int rest[TimingCount] = { -1, -1, -1, -1, -1, -1, -1, -1 };
     };
     struct Settings {
+        int boss1OpeningExtraFrames = kBoss1OpeningExtraDefault;
         AttackSettings attacks[2] = { {}, { { 3, 3, 24 } } };
         int stage2MissileCount = 0; // 0は従来の射撃時間内で発射
         int stage2CutterCount = 1;
@@ -54,6 +56,7 @@ namespace BossCombatEditor {
     inline bool Enabled(int attack) { return attack >= 0 && attack < 5 && values.attackEnabled[attack]; }
     inline void Clamp() {
         auto& v = values;
+        v.boss1OpeningExtraFrames = (std::clamp)(v.boss1OpeningExtraFrames, 0, kMaxRestFrames);
         for (auto& stage : v.attacks) {
             stage.shot.bullets = std::clamp(stage.shot.bullets, 1, 6);
             stage.shot.volleys = std::clamp(stage.shot.volleys, 1, 8);
@@ -120,6 +123,7 @@ namespace BossCombatEditor {
             for (int wait : stage.rest) std::fprintf(f, " %d", wait);
             std::fprintf(f, "\n");
         }
+        std::fprintf(f, "BOSS1_OPENING_V6 %d\n", values.boss1OpeningExtraFrames);
         bool ok = !std::ferror(f);ok = std::fclose(f) == 0 && ok;std::snprintf(status, sizeof(status), ok ? "Saved" : "Save failed");return ok;
     }
     inline bool Load(const char* file) {
@@ -180,7 +184,11 @@ namespace BossCombatEditor {
                         &stage.shot.volleys, &stage.shot.interval) == 3;
                     for (int& wait : stage.rest) ok = ok && fscanf_s(f, "%d", &wait) == 1;
                 }
-                break;
+                if (!ok) break;
+            }
+            else if (std::strcmp(routeTag, "BOSS1_OPENING_V6") == 0) {
+                ok = ok && fscanf_s(f, "%d", &v.boss1OpeningExtraFrames) == 1;
+                if (!ok) break;
             }
         }
         std::fclose(f);if (ok) { values = v;Clamp(); }

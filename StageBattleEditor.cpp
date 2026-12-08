@@ -481,6 +481,14 @@ void StageBattleEditor::Draw() {
                     if (form4) Stage4::DrawAttackPanel();
                     else if (cloud) DrawCloudAttackPanel();
                     else {
+                        if (GetStageId() == StageId::Copter &&
+                            ImGui::CollapsingHeader("開幕：初回攻撃までの猶予", ImGuiTreeNodeFlags_DefaultOpen)) {
+                            int& extra = BossCombatEditor::values.boss1OpeningExtraFrames;
+                            ImGui::SliderInt("初回だけ追加する待機", &extra, 0, BossCombatEditor::kMaxRestFrames,
+                                "%d F", ImGuiSliderFlags_AlwaysClamp);
+                            ImGui::Text("追加 %.2f 秒（60 FPS）", extra / 60.0f);
+                            if (ImGui::SmallButton("初期値の2秒に戻す")) extra = BossCombatEditor::kBoss1OpeningExtraDefault;
+                        }
                         if (ImGui::CollapsingHeader("弾数・発射間隔・攻撃後の待機", ImGuiTreeNodeFlags_DefaultOpen))
                             DrawBossFiringPanel();
                         if (ImGui::CollapsingHeader("攻撃ON/OFF・開始位置・単独テスト", ImGuiTreeNodeFlags_DefaultOpen))

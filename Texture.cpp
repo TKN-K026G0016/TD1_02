@@ -51,8 +51,6 @@ void InitTexture(void) {
 		//Play
 		//===============
 		//Player
-		{ Novice::LoadTexture("./resources/texture/player/player_idle.png"), { 32, 64 }, {0}, 0, 0, WHITE },
-		{ Novice::LoadTexture("./resources/texture/player/player_arm.png"), { 64, 64 }, {0}, 0, 0, WHITE },
 
 		//Enemy
 
