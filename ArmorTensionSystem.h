@@ -8,13 +8,14 @@
 #include "Se.h"
 #include "Input.h"
 #include "Camera.h"
+#include "Timer.h"
 
 #pragma region データ: 振動演出
 
 static constexpr float kBreakWindScrewShakeCameraPow = 10.0f;
-//緩めで破壊時のコントローラ振動量
-static constexpr float kBreakWindScrewShakeGamepadPow = 0.3f;
-static constexpr int kBreakWindScrewShakeGamepadTime = 10;
+//緩め中のコントローラ振動量
+static constexpr float kWindScrewShakeGamepadPow = 0.1f;
+static constexpr int kWindScrewShakeGamepadTime = 2;
 
 //引き剝がしで破壊時のコントローラ振動量
 static constexpr float kBreakPeelOffShakeCameraPow = 30.0f;
@@ -22,6 +23,8 @@ static constexpr float kBreakPeelOffShakeGamepadPow = 0.7f;
 static constexpr int kBreakPeelOffShakeGamepadTime = 30;
 
 #pragma endregion
+
+static Timer createPieceTimer{ 7 };
 
 // Boss-side armor mechanics. The sample player remains responsible for
 // physics, two-arm grappling and its 96-segment tentacle rendering.
@@ -136,8 +139,8 @@ public:
 					//Se
 					PlaySe(SeType::BreakPartsByWing);
 
-					ShakeCamera(kBreakWindScrewShakeCameraPow, kBreakWindScrewShakeGamepadTime);
-					StartVibration(kBreakWindScrewShakeGamepadPow, kBreakWindScrewShakeGamepadTime);
+					ShakeCamera(kBreakWindScrewShakeCameraPow, kWindScrewShakeGamepadTime);
+					StartVibration(kWindScrewShakeGamepadPow, kWindScrewShakeGamepadTime);
 
 					return part;
 				}
@@ -151,18 +154,38 @@ public:
 	int UpdateWhileHeld(const ExactPlayerBattle::Snapshot& snap, int fixedCount,
 		const Vector2* gripPoints, int gripPointCount, int(&peeled)[2], bool* firstWasYank = nullptr) {
 		if (resultFrames_ > 0) --resultFrames_;
-		const auto valid = [&](int index) {
-			const int part = index - fixedCount;
-			return part > 0 && part < kMaxParts && part != 9 && gripPoints &&
-				index < gripPointCount && gripPoints[index].x < 10000.0f;
+		const auto valid = [&](int index)
+			{
+				const int part = index - fixedCount;
+				return part > 0 && part < kMaxParts && part != 9 && gripPoints &&
+					index < gripPointCount && gripPoints[index].x < 10000.0f;
 			};
 		for (int hand = 0; hand < 2; ++hand) {
 			const int index = snap.loosenTarget[hand];
 			if (!valid(index)) continue;
 			const int part = index - fixedCount;
+
+			//ゆるみ度の加算
 			const float next = loosen_[part] + snap.loosenDelta[hand] / PeelEditor::Resistance(form_, part);
 			loosen_[part] = next >= 0.99999f ? 1.0f : Clamp01(next);
 			displayTarget_ = part;
+
+			//Seの再生
+			if (!CheckIsPlayingSe(SeType::WingScrew)) {
+				PlaySe(SeType::WingScrew);
+			}
+
+			//破片の生成
+			createPieceTimer.CountUp();
+			if (createPieceTimer.IsReady()) {
+				createPieceTimer.Reset();
+				Vector2 screwPosition = gripPoints[index];
+				CreateFallPieceEffect(screwPosition, 0x76682DFF, TypePieceEffect::XS, TypeDrawEffect::Obj);
+
+			}
+			//振動処理
+			StartVibration(kWindScrewShakeGamepadPow, kWindScrewShakeGamepadTime);
+
 		}
 		const int yanked = TryYank(snap, fixedCount, kMaxParts, gripPoints, gripPointCount);
 		if (firstWasYank) *firstWasYank = yanked >= 0;
@@ -335,8 +358,7 @@ private:
 							const float threshold = BossCombatEditor::values.loosenAutoPeelThreshold;
 							if (loosen_[i] >= threshold || loosen_[i] >= 1.0f) {
 								pendingChainBreak_[i] = true;
-							}
-							else {
+							} else {
 								CreateWindScrewEffect(gripPoints[gripIdx], TypeDrawEffect::UI);
 							}
 						}

@@ -214,13 +214,14 @@ enum class TypePieceEffect {
 	L,
 	M,
 	S,
+	XS,
 
 	Count
 };
 
 class PieceEffect {
 public:
-	PieceEffect(Vector2 pos, TypePieceEffect typePiece, unsigned int color, TypeDrawEffect typeDraw);
+	PieceEffect(Vector2 pos, TypePieceEffect typePiece, unsigned int color, bool firstSpeedSwitch, TypeDrawEffect typeDraw);
 
 	void Update(void);
 	void Draw(void);
@@ -267,6 +268,8 @@ void TriggerFinishRushScreenEffect(bool enable);
 
 
 void CreatePieceEffect(Vector2 pos, unsigned int color, TypePieceEffect typePiece, TypeDrawEffect typeDraw);
+void CreateFallPieceEffect(Vector2 pos, unsigned int color, TypePieceEffect typePiece, TypeDrawEffect typeDraw);
+
 void TriggerHitStopEffect(int time);
 bool GetIsHitStop(void);
 
