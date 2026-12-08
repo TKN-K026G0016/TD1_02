@@ -7,6 +7,7 @@
 #include "StageBattle.h"
 #include "CloudStage.h"
 #include "Stage4.h"
+#include "GameHudEditor.h"
 
 #include "Tool.h"
 #include "Input.h"
@@ -87,7 +88,7 @@ private:
 	Vector2 standbyPos_ = { pos_ };
 	Vector2 focusPos_ = { 900, 600 };
 
-	float focusEasingT_ = 0.0f;
+	float focusEasingT_ = 1.0f; // 初期位置は待機位置。拡縮は演出開始時に進める
 	float focusEasingSpeed_ = 0.08f;
 	EasingMode focusEasingMode_ = EasingMode::EaseInOut;
 
@@ -205,6 +206,7 @@ void InitPlayUi(void) {
 	finishRushGuide.Init();
 	controllerGuide.Init();
 	for (int i = 0; i < kPeelOffGuideLimit; i++) {
+		peelOffGuide[i] = PeelOffGuide{};
 		peelOffGuide[i].ChangeColor(kPeelOffGuideColor[i]);
 		peelOffGuide[i].Init();
 	}
@@ -224,7 +226,9 @@ void UpdatePlayUi(void) {
 
 void DrawPlayUi(void) {
 	finishRushGuide.Draw();
-	playerHpGauge.Draw();
+	RenderCamera::Scope camera(RenderCamera::Hud);
+	// 雲ステージは独自のHP制。ほかのステージでは時間制のみの時にプレイヤーHPを隠す。
+	if (GetStageId() == StageId::Cloud || GameHudEditor::UsesHp()) playerHpGauge.Draw();
 	bossHpGauge.Draw();
 	controllerGuide.Draw();
 }
