@@ -81,13 +81,6 @@ namespace {
         RenderCamera::Scope camera(RenderCamera::Background);
         if (!DrawParallax(AssetEditor::Background2))
             PortalDraw::FillRect({ 640, 360 }, 1500, 800, 0x19364CFF);
-        const int farShift = (frame % 240) * 3;
-        for (int i = -1; i < 10; ++i) {
-            const float x = static_cast<float>(i * 240 - farShift);
-            const float height = 100.0f + ((i + 1) % 3) * 40.0f;
-            PortalDraw::Box({ x, 70.0f + height * 0.5f }, 160, height, 0x28526AFF);
-        }
-
 
         camera.Set(RenderCamera::Floor);
 
