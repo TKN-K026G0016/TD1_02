@@ -731,7 +731,7 @@ void Boss::Update() {
 			if (anyAttack) {
 				ChooseAttack();
 				// ChooseAttack() 内で既に Stage2Special などへ遷移していなければ次へ進む
-				if (state_ == BossState::Idle) {
+				if (state_ == BossState::Idle && nextAttack_ != BossAttack::None) {
 					// タックル攻撃が選ばれた場合、まずはFrameOut処理へ
 					if (nextAttack_ == BossAttack::TackleHorizonForm2 || nextAttack_ == BossAttack::TackleVerticalForm2 || nextAttack_ == BossAttack::BreakCoaster) {
 						ChangeState(BossState::FrameOutForm2);

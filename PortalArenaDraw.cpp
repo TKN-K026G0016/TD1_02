@@ -130,10 +130,10 @@ void PortalArena::DrawWorld() const {
         if (!DrawParallax(AssetEditor::Background1, &bgForm1Texture))
             PortalDraw::FillRect({ 640.0f,360.0f }, 1500.0f, 800.0f, 0xAECBD7FF);
         camera.Set(RenderCamera::Floor);
-        if (!AssetEditor::DrawImageRect(AssetEditor::Floor1, 0, 656, 1280, 64))
-            PortalDraw::FillRect({ 640.0f,26.0f }, 1270.0f, 76.0f, 0x31364EFF);
-
-        PortalDraw::Box({ 640.0f,64.0f }, 1270.0f, 5.0f, 0xA2A8C4FF);
+        if (!AssetEditor::DrawImageRect(AssetEditor::Floor1, 0, 656, 1280, 64)) {
+            //PortalDraw::FillRect({ 640.0f,26.0f }, 1270.0f, 76.0f, 0x31364EFF);
+        }
+        //PortalDraw::Box({ 640.0f,64.0f }, 1270.0f, 5.0f, 0xA2A8C4FF);
     }
 
     DrawPlayUiAsBackground();

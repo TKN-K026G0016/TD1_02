@@ -17,8 +17,19 @@ using PortalMath::Abs;
 using PortalMath::Dist2;
 using PortalMath::Approach;
 
+
+
 // このステージ専用のボスAI（共通Bossクラスのメンバー関数）。
 void Boss::ChooseAttackStage1() {
+
+    //体力が半分以上であれば何もしない
+    if (hp_ >= GetMaxHp() / 2 + 1) {
+
+        nextAttack_ = BossAttack::None;
+
+        return;
+    }
+
     // 【重要】攻撃種類は従来の5種類のまま。
     // 毎回固定の並びにせず、プレイヤーの位置・動き・ワイヤー使用を採点する。
     // 直前と2回前の攻撃にはペナルティを付けて単調な繰り返しを防ぐ。
