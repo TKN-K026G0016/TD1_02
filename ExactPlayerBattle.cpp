@@ -1532,6 +1532,7 @@ namespace ExactPlayerMotion {
 							if (index >= ExactPlayerBattle::BossAnchorStart()) {
 								snapshot.yankTarget = index;
 								snapshot.yankGap = gap;
+								peeled = (gap >= kPeelNeedLen * 0.75f);   // ボスの引きはがしも、杭と同じ強い振動
 							}
 							else if (gap >= kPeelNeedLen && stakes[index].goneFrames == 0) {
 								peeled = true;

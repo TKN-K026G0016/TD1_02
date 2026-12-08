@@ -4,6 +4,11 @@
 void InitCamera(void);
 void UpdateCamera(void);
 
+// ラウンド開始演出の間だけ、カメラを等倍・画面中央に固定する(ステージ4の大型アリーナは対象外)。
+void HoldCameraNeutral(bool enabled);
+// いまの倍率・位置から、通常のプレイ画面の倍率・位置へ frames フレームかけてなめらかに移る。
+void BlendCameraToGoal(int frames);
+
 float GetCameraZoom(void);
 
 Matrix3x3 GetWorldToScreenMatrix(void);

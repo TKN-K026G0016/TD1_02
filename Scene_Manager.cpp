@@ -145,6 +145,12 @@ static void MoveFadePanel(void) {
 					UpdateCamera();
 
 					ChangeSceneImmediate(Scene::Play);
+
+					// やり直しは真っ暗な状態から始めて、ゲーム画面へ明けていく。
+					// (Standbyのまま始めると、暗転が明けた直後に画面が急に切り替わって見える)
+					fadePanel.fadeAlpha = alphaMax;
+					fadePanel.nowFadeMode = ModeFade::FadeIn;
+					fadePanel.preFadeMode = ModeFade::FadeIn;   // 初期化(alphaMaxへ戻す処理)を二重に走らせない
 					break;
 				}
 			}

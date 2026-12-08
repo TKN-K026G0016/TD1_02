@@ -172,6 +172,7 @@ namespace {
     bool lingerBlack = false;
     std::function<void()> afterFade;   // 黒フェードが明けてから呼ぶ(ROUND演出の開始)
     std::function<void()> afterBlinds; // 星型ブラインドが開ききってから呼ぶ
+    std::function<void()> afterWhite;  // 白フェードが明けてから呼ぶ(第一ボスのROUND演出の開始。黒フェード側のafterFadeと同じ流れにそろえる)
     bool holdPlayer = false;   // 第一ボス前の演出のあと、戦闘の最初の1フレームまで、演出側のプレイヤー絵を出し続ける(本物の位置が決まるまでの間)
     bool overlay = false, lingerWhite = false, lingerBlinds = false, pendingPre = false, pendingPre2 = false, pendingPre3 = false;
     Vector2 gPlayerScreen = { 420.0f, 610.0f }, gBossScreen = { 860.0f, 210.0f };
@@ -900,7 +901,7 @@ namespace {
             // 本物のプレイヤーを、演出で着地した場所にそろえる(初期位置とのずれ防止)
             if (gPlayerWorld.x != 0.0f || gPlayerWorld.y != 0.0f) ExactPlayerBattle::SetPlayerPose(gPlayerWorld, { 0.0f, 0.0f }, false);
             lingerWhite = true;   // 白から戦闘へフェードイン
-            if (fin) fin();
+            afterWhite = fin;     // ROUND演出は白が明けきってから(それまで戦闘は止めたまま)
             });
     }
 
@@ -1197,6 +1198,7 @@ namespace {
         lingerWhite = lingerBlinds = lingerBlack = false;
         afterFade = nullptr;
         afterBlinds = nullptr;
+        afterWhite = nullptr;
         BubbleReset();
         ResetInput();
     }
@@ -1247,6 +1249,7 @@ void DrawStory(void) {
     DrawCurtain(w.curtain);
     BubbleDraw();
     if (!w.tutorial) DrawEventHint();   // 早送り・スキップの案内は常時(チュートリアル中はTutorial側)
+    DrawSkipHint();   // ボタンを押したら左下に出す「SKIP: TAB / START」
     DrawFade(0x000000, w.black);
     DrawFade(0xFFFFFF, w.white);
     DrawFade(0x000000, skipFade);
@@ -1312,6 +1315,7 @@ namespace Story {
         pendingPre = pendingPre2 = pendingPre3 = false;
         afterFade = nullptr;
         afterBlinds = nullptr;
+        afterWhite = nullptr;
         skipOut = false;
         skipFade = 0.0f;
         BubbleReset();
@@ -1342,6 +1346,13 @@ namespace Story {
             return true;
         }
         if (lingerWhite) { w.white -= 0.025f; if (w.white <= 0.0f) { w.white = 0.0f; lingerWhite = false; } }
+        if (afterWhite) {     // 第一ボス: 白が明けきるまで戦闘は止め、ゲーム開始直後の画面で止めたままROUND演出へ
+            if (lingerWhite) return true;
+            std::function<void()> f = std::move(afterWhite);
+            afterWhite = nullptr;
+            if (f) f();
+            return true;
+        }
         if (lingerBlinds) {
             w.blinds -= w.blindsFadeSpeed;
             if (w.blinds <= 0.0f) { w.blinds = 0.0f; lingerBlinds = false; }
@@ -1366,6 +1377,7 @@ namespace Story {
         DrawBlinds(w.blinds);
         BubbleDraw();
         if (!w.tutorial) DrawEventHint();   // 早送り・スキップの案内は常時(チュートリアル中はTutorial側)
+        DrawSkipHint();   // ボタンを押したら左下に出す「SKIP: TAB / START」
         DrawFade(0x000000, w.black);
         DrawFade(0xFFFFFF, w.white);
         DrawFade(0x000000, skipFade);
