@@ -20,7 +20,7 @@ namespace PlayerTuning {
         float gripReachSpeed = 45.0f;
         float gripPullSpeed = 10.0f;
         float gripLaunchSpeed = 26.0f;
-        int gripLoosenFrames = 90;
+        int gripLoosenFrames = 135; // 全ステージ共通のGP耐久（巻き取りフレーム数）
         float damageRadius = 24.0f;
     };
     inline Settings values{};
@@ -79,6 +79,11 @@ namespace PlayerTuning {
 #ifdef USE_IMGUI
     inline void DrawPanel(bool supportsDamage) {
         ImGui::TextUnformatted("変更した数値はその場で反映されます。");
+        if (ImGui::CollapsingHeader("GP耐久", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::SliderInt("巻き取り耐久（全ステージ共通）", &values.gripLoosenFrames,
+                15, 600, "%d F", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::TextWrapped("背景の杭とボスGPの巻き取りに適用。数値が大きいほど緩むまで時間がかかります。");
+        }
         if (ImGui::CollapsingHeader("移動・ジャンプ", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::SliderFloat("左右移動速度", &values.moveSpeed, 0.0f, 30.0f, "%.1f px/f");
             ImGui::SliderFloat("重力", &values.gravity, 0.0f, 3.0f, "%.2f");
@@ -90,7 +95,6 @@ namespace PlayerTuning {
             ImGui::SliderFloat("GPの自動照準距離", &values.lockRange, 50.0f, 1000.0f, "%.0f px");
             ImGui::SliderFloat("触手を伸ばす速さ", &values.gripReachSpeed, 1.0f, 120.0f, "%.1f px/f");
             ImGui::SliderFloat("巻き取り速度", &values.gripPullSpeed, 1.0f, 80.0f, "%.1f px/f");
-            ImGui::SliderInt("GPが100%緩むまで (F)", &values.gripLoosenFrames, 15, 600);
             ImGui::SliderFloat("離脱時の飛び出し速度", &values.gripLaunchSpeed, 1.0f, 80.0f, "%.1f px/f");
         }
         Clamp();

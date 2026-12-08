@@ -224,7 +224,9 @@ void DrawStage() {
     case StageId::Cloud: DrawCloudStage(); break;
     case StageId::Form4: Stage4::Draw(); break;
     }
-    ScoreSystem::SetHudEvent(Story::IsPlaying() || (currentStage == StageId::Form4 && Stage4::IsEnding()));   // 演出中はスコアをフェードアウト
+    const bool storyActive = Story::IsPlaying() || (currentStage == StageId::Form4 && Stage4::IsEnding());
+    if (!storyActive) DrawPlayUi();
+    ScoreSystem::SetHudEvent(storyActive);   // 演出中はスコアをフェードアウト
     ScoreSystem::DrawPopups();
     ScoreSystem::DrawHud();
 
