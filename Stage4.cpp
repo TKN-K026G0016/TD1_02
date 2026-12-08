@@ -94,12 +94,12 @@ struct DataForm4Return {
 //連射炸裂弾のデータ
 struct DataAttackExplosionBullet {
 	int shootTimeMax = 60;
-	int shootTimeMin = 10;
+	int shootTimeMin = 8;
 	int shootTime = shootTimeMax;
 	int reduceShootTimeValue = 8;
 
 	int shootBulletCount = 0;
-	int shootBulletLimit = 40;
+	int shootBulletLimit = 35;
 };
 
 //ナパーム弾射出用のデータ
