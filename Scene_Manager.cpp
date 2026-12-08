@@ -1,7 +1,7 @@
 // シーン遷移を管理する。
 
 #include "Scene_Manager.h"
-#include "Texture.h"
+#include "GameViewport.h"
 #include "Tool.h"
 #include "Common.h"
 
@@ -73,10 +73,6 @@ static Scene nowScene = Scene::Story;   // 起動したらまずOPを流し、�
 #pragma region データ: フェード関係
 
 struct FadePanel {
-	Vector2 pos = kWindowCenter;
-
-	Vector2 size = ConvertVector2(kWindowSize);
-
 	//透明度
 	int fadeAlpha = 0;
 
@@ -87,7 +83,6 @@ struct FadePanel {
 	FadeTarget fadeTarget = FadeTarget::Title;
 };
 FadePanel fadePanel;
-Texture fadePanelTexture = {};
 
 //フェードの速度
 int fadeSpeed = 7;
@@ -102,17 +97,6 @@ Timer waitChangeSceneTimer{ 60 };
 #pragma endregion
 
 #pragma region 関数: フェード関係
-
-// ------------------------------------------------------------------------
-// 【関数】GetTextureFadePanel()
-//  現在の状態や計算結果を返すための問い合わせ関数。
-// 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
-// ------------------------------------------------------------------------
-static void GetTextureFadePanel(void) {
-	if (fadePanelTexture.tHandle == -1) {
-		fadePanelTexture = GetTexture(TextureType::White1x1);
-	}
-}
 
 // ------------------------------------------------------------------------
 // 【関数】MoveFadePanel()
@@ -166,9 +150,6 @@ static void MoveFadePanel(void) {
 			}
 		}
 
-		//アルファ値に合わせてColorを変更
-		fadePanelTexture.color = (0x00000000 | fadePanel.fadeAlpha);
-
 		break;
 	}
 	case ModeFade::FadeIn: {
@@ -181,7 +162,7 @@ static void MoveFadePanel(void) {
 		}
 
 		fadePanel.fadeAlpha -= fadeSpeed;
-		if (fadePanel.fadeAlpha >= alphaMin) {
+		if (fadePanel.fadeAlpha <= alphaMin) {
 			fadePanel.fadeAlpha = alphaMin;
 			fadePanel.nowFadeMode = ModeFade::Standby;
 		}
@@ -201,10 +182,9 @@ static void DrawFadePanel(void) {
 		return;
 	}
 
-	//アルファ値に合わせてColorを変更
-	fadePanelTexture.color = (0x00000000 | fadePanel.fadeAlpha);
-
-	DrawTextureAsUI(fadePanelTexture, fadePanel.pos, fadePanel.size, 0.0f);
+	// シーンとゲームUIの上から画面全体を覆う。
+	GameViewport::FillRect(0, 0, kWindowSize.x, kWindowSize.y,
+		static_cast<unsigned int>(fadePanel.fadeAlpha));
 }
 
 #pragma endregion
@@ -215,8 +195,6 @@ static void DrawFadePanel(void) {
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void InitScene(void) {
-	GetTextureFadePanel();
-
 	InitFuncs[ToInt(nowScene)]();
 }
 

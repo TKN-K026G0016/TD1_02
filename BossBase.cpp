@@ -568,8 +568,9 @@ int Boss::TryHitPlayer(std::span<const Vector2> playerPositions, float playerRad
 		};
 	const auto touchesBox = [&](float halfW, float halfH) {
 		return std::any_of(playerPositions.begin(), playerPositions.end(), [&](Vector2 point) {
-			return Abs(point.x - position_.x) <= halfW + playerRadius &&
-				Abs(point.y - position_.y) <= halfH + playerRadius;
+			const float dx = (std::max)(0.0f, Abs(point.x - position_.x) - halfW);
+			const float dy = (std::max)(0.0f, Abs(point.y - position_.y) - halfH);
+			return dx * dx + dy * dy <= playerRadius * playerRadius;
 			});
 		};
 	for (auto& b : bullets_) if (b.active) {
@@ -598,7 +599,7 @@ int Boss::TryHitPlayer(std::span<const Vector2> playerPositions, float playerRad
 
 #pragma region 突進(Old)
 	if (coasterStage_ && state_ == BossState::Rush) {
-		if (touchesBox(BossStage1::kBossWidth * 0.5f, kHitRadius)) {
+		if (touchesBox(kStage2TackleHalfLength, kStage2TackleHalfThickness)) {
 			rushHitPlayer_ = true;
 			if (hitSource) *hitSource = position_;
 
@@ -613,8 +614,9 @@ int Boss::TryHitPlayer(std::span<const Vector2> playerPositions, float playerRad
 
 	if (state_ == BossState::TackleHorizonForm2 || state_ == BossState::TackleVerticalForm2 || state_ == BossState::BreakCoaster) {
 		// 横タックルは横長、縦タックルは縦長で判定
-		const float halfW = (state_ == BossState::TackleHorizonForm2) ? BossStage1::kBossWidth * 0.5f : kHitRadius;
-		const float halfH = (state_ == BossState::TackleHorizonForm2) ? kHitRadius : BossStage1::kBossWidth * 0.5f;
+		const bool horizontal = state_ == BossState::TackleHorizonForm2;
+		const float halfW = horizontal ? kStage2TackleHalfLength : kStage2TackleHalfThickness;
+		const float halfH = horizontal ? kStage2TackleHalfThickness : kStage2TackleHalfLength;
 
 		if (touchesBox(halfW, halfH)) {
 			if (hitSource) *hitSource = position_;
@@ -628,6 +630,14 @@ int Boss::TryHitPlayer(std::span<const Vector2> playerPositions, float playerRad
 	const int cutterDamage = TryHitBounceCutter(playerPositions, playerRadius, hitSource);
 	if (cutterDamage > 0) {
 		return cutterDamage;
+	}
+
+	// 第2ステージの旧プレスも、画面下に向く機体の胴体だけに判定を出す。
+	if (coasterStage_ && state_ == BossState::Press) {
+		if (pressPhase_ != PressPhase::Dive || !touchesBox(kStage2TackleHalfThickness, kStage2TackleHalfLength))
+			return 0;
+		if (hitSource) *hitSource = position_;
+		return 24;
 	}
 
 	const bool dangerous = state_ == BossState::Rush ||

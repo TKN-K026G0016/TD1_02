@@ -217,7 +217,7 @@ void Boss::Draw(const PortalArena& arena) const {
 			if (coasterStage_) {
 				// 縦突進: 実際に固定したX座標を画面全体へ予告する。
 				// 攻撃の中心線と当たり判定幅を別々に示す。
-				PortalDraw::WarningBox({ pressTargetX_, 360.0f }, BossStage1::kBossWidth + 35.0f, 720.0f, 0xF15D5828);
+				PortalDraw::WarningBox({ pressTargetX_, 360.0f }, kStage2TackleHalfThickness * 2.0f, 720.0f, 0xF15D5828);
 				PortalDraw::DrawStrip({ pressTargetX_, 0.0f }, { pressTargetX_, 720.0f }, color);
 			}
 			else {
@@ -247,7 +247,7 @@ void Boss::Draw(const PortalArena& arena) const {
 			//座標をセット
 			Vector2* tacklePos = GetTackleForm2StartPos();
 			float tacklePosY = tacklePos[ToInt(GetTackleForm2Side())].y;
-			float hitBoxHeight = kHitRadius + 100.0f;
+			const float hitBoxHeight = kStage2TackleHalfThickness * 2.0f;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
 			PortalDraw::WarningBox({ 640, tacklePosY }, 1400, hitBoxHeight, viewColor);
@@ -259,7 +259,7 @@ void Boss::Draw(const PortalArena& arena) const {
 
 			Vector2* tacklePos = GetTackleForm2StartPos();
 			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
-			float hitBoxWidth = kHitRadius + 100.0f;
+			const float hitBoxWidth = kStage2TackleHalfThickness * 2.0f;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
 			PortalDraw::WarningBox({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
@@ -271,7 +271,7 @@ void Boss::Draw(const PortalArena& arena) const {
 
 			Vector2* tacklePos = GetTackleForm2StartPos();
 			float tacklePosX = tacklePos[ToInt(GetTackleForm2Side())].x;
-			float hitBoxWidth = kHitRadius + 100.0f;
+			const float hitBoxWidth = kStage2TackleHalfThickness * 2.0f;
 			//色
 			unsigned int viewColor = (color & 0xFFFFFF00) | dataWarningArea.alpha;
 			PortalDraw::WarningBox({ tacklePosX, 360 }, hitBoxWidth, 800, viewColor);
@@ -282,7 +282,11 @@ void Boss::Draw(const PortalArena& arena) const {
 
 		}
 	}
-	if (fullyOutside) return;
+	if (fullyOutside) {
+		// 機体が退場しても発射済みの弾は表示する。
+		for (const auto& b : bullets_) if (b.active) visual_.DrawBullet(b.position, b.velocity);
+		return;
+	}
 	// 第2ステージでは第1形態の装飾/尻尾VFXを出さない。
 	camera.Set(RenderCamera::Effect);
 	if (!coasterStage_) visual_.DrawBehind(position_);
@@ -344,11 +348,9 @@ void Boss::Draw(const PortalArena& arena) const {
 #pragma region 回転処理
 
 		float angle = 0.0f;
-		if (coasterStage_) {
-			if (state_ == BossState::TackleVerticalForm2 || state_ == BossState::BreakCoaster) {
-				flip = false;
-				angle = 90.0f;
-			}
+		if (IsForm2Diving()) {
+			flip = false;
+			angle = 90.0f;
 		}
 
 #pragma endregion
@@ -373,8 +375,7 @@ void Boss::Draw(const PortalArena& arena) const {
 		DrawCopterArt(bodyLean);
 	}
 	else {
-		const bool dive = state_ == BossState::TackleVerticalForm2 ||
-			(state_ == BossState::Press && pressPhase_ == PressPhase::Dive);
+		const bool dive = IsForm2Diving();
 		PortalDraw::RotatedBox(position_, 145.0f, 52.0f,
 			dive ? -Stage2Tuning::DiveScreenAngle() + bodyLean : 0.0f, 0xC8D7E8FF);
 	}

@@ -350,7 +350,7 @@ namespace BossPartsEditor {
     // 破壊済みパーツは呼び出し側のisLinkedVisibleで判定ごと消える。
     template<class IsLinkedVisible>
     inline int CollectColliders(int form, Vector2 bossPosition,
-        StageCollision::Rect* output, int capacity, IsLinkedVisible isLinkedVisible) {
+        StageCollision::Rect* output, int capacity, IsLinkedVisible isLinkedVisible, bool flipX = false, bool quarterTurn = false) {
         if (!output || capacity <= 0 || !Active(form)) return 0;
         int n = 0;
         for (const auto& p : profiles[form].parts) {
@@ -359,10 +359,15 @@ namespace BossPartsEditor {
             if (n >= capacity) break;
             const float halfW = CellWidth(p, GetClip(p, worldMode)) * p.scale * p.colliderScale * .5f;
             const float halfH = CellHeight(p, GetClip(p, worldMode)) * p.scale * p.colliderScale * .5f;
-            const float cx = bossPosition.x + p.x, cy = bossPosition.y + p.y;
+            // 第2形態の描画と同じ反転・90度回転をパーツの位置と矩形に適用する。
+            const float x = flipX ? -p.x : p.x;
+            const float cx = bossPosition.x + (quarterTurn ? -p.y : x);
+            const float cy = bossPosition.y + (quarterTurn ? x : p.y);
+            const float width = quarterTurn ? halfH : halfW;
+            const float height = quarterTurn ? halfW : halfH;
             StageCollision::Rect r;
-            r.left = cx - halfW; r.right = cx + halfW;
-            r.bottom = cy - halfH; r.top = cy + halfH;
+            r.left = cx - width; r.right = cx + width;
+            r.bottom = cy - height; r.top = cy + height;
             r.type = static_cast<StageCollision::Type>(p.collisionType);
             r.damage = p.contactDamage;
             output[n++] = r;

@@ -35,6 +35,7 @@
 #include "ScoreSystem.h"
 #include "Story.h"
 #include "Play_Ui.h"
+#include "BossArms.h"
 
 #include "Effect.h"
 
@@ -170,6 +171,8 @@ void StageBattle::Update(const char* liveKeys) {
     battleContext.arena.SetBossOutsideScreen(bossOffscreen);
     // Update前の位置を衝突判定に渡し、ワイヤー移動中の床・壁へのめり込みを防ぐ。
     const Vector2 beforeMove = battleContext.arena.GetPlayer().GetPosition();
+    const bool bossDiving = battleContext.boss.IsForm2Diving();
+    const bool bossFlipped = !bossDiving && battleContext.boss.GetIsForm2Flipped();
     if (battleContext.arena.Update()) {
         RetryStage();
         return;
@@ -198,7 +201,7 @@ void StageBattle::Update(const char* liveKeys) {
                 if (link >= 0 && link < BossStage1::kArmorPlates) return battleContext.boss.IsArmorAttached(link);
                 if (link >= 10 && link < 10 + Boss::kAccessoryGripCount) return battleContext.boss.IsAccessoryGripEnabled(link - 10);
                 return true;
-            });
+            }, bossFlipped, bossDiving);
         used += additional;
         battleContext.arena.GetPlayer().ResolveStageColliders(beforeMove, worldColliders, used);
     }
@@ -232,7 +235,7 @@ void StageBattle::Update(const char* liveKeys) {
                 if (link >= 0 && link < BossStage1::kArmorPlates) return battleContext.boss.IsArmorAttached(link);
                 if (link >= 10 && link < 10 + Boss::kAccessoryGripCount) return battleContext.boss.IsAccessoryGripEnabled(link - 10);
                 return true;
-            });
+            }, bossFlipped, bossDiving);
         const float radius = PortalPlayer::DamageRadius();
         for (int i = 0; i < n && player.CanTakeDamage(); ++i) {
             const auto& r = partRects[i];
@@ -314,6 +317,8 @@ void StageBattle::Update(const char* liveKeys) {
         SyncBossGripTargets(false);
         if (battleContext.boss.IsCoasterStage()) {
             Stage2::UpdateGimmicks(battleContext.arena, battleContext.boss);
+            // カッターを進めてから、同じ座標でプレイヤーとの当たり判定を取る。
+            UpdateBossArms();
             // No automatic counter damage: stage 2 now shares the
             // same loosen -> two-arm peel progression as stage 1.
         }

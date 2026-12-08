@@ -96,9 +96,9 @@ struct DataForm4Return {
 constexpr int kDefaultExplosionShotLimit = 40;
 constexpr int kMaxExplosionShotLimit = 40;
 struct DataAttackExplosionBullet {
-	int shootTimeMax = 60;
+	int nextShotAge = 0;
 	int shootTimeMin = 10;
-	int shootTime = shootTimeMax;
+	int shootInterval = 60;
 	int reduceShootTimeValue = 8;
 
 	int shootBulletCount = 0;
@@ -107,9 +107,7 @@ struct DataAttackExplosionBullet {
 
 //ナパーム弾射出用のデータ
 struct DataAttackNapalmBullet {
-	int shootTime = 120;
-
-	int finishTime = 250;
+	int afterLastShot = 130;
 };
 static DataAttackNapalmBullet dataAttackNapalmBullet;
 
@@ -1220,19 +1218,17 @@ void Stage4::Update() {
 				//最初のみ
 				if (s.age == 1) {
 					burst.shootBulletLimit = tuning.explosionShotLimit;
+					burst.nextShotAge = s.warning;
 					TriggerExplosionBulletSight(true, emitter(3));
 				}
 
-				// 初弾までの予兆を残し、固定間隔は2発目から使用する。
-				const int sinceFirst = s.age - burst.shootTimeMax;
-				const bool fire = p.explosionInterval > 0 ?
-					sinceFirst >= 0 && sinceFirst % p.explosionInterval == 0 :
-					s.age % burst.shootTime == 0;
-				if (fire) {
+				// 初弾は予兆の終了時。以降は直前の発射時点から次の間隔を数える。
+				if (s.age >= burst.nextShotAge) {
 					ShootExplosionBullet(emitter(3));
 					if (p.explosionInterval == 0) {
-						burst.shootTime = (std::max)(burst.shootTimeMin, burst.shootTime - burst.reduceShootTimeValue);
+						burst.shootInterval = (std::max)(burst.shootTimeMin, burst.shootInterval - burst.reduceShootTimeValue);
 					}
+					burst.nextShotAge = s.age + (p.explosionInterval > 0 ? p.explosionInterval : burst.shootInterval);
 					if (++burst.shootBulletCount >= burst.shootBulletLimit) endAttack();
 
 				}
@@ -1242,7 +1238,7 @@ void Stage4::Update() {
 			}
 				  //ナパーム弾
 			case 5: {
-				const int sinceFirst = s.age - dataAttackNapalmBullet.shootTime;
+				const int sinceFirst = elapsed;
 				const int lastShot = (p.napalmShots - 1) * p.napalmInterval;
 				if (sinceFirst >= 0 && sinceFirst <= lastShot && sinceFirst % p.napalmInterval == 0) {
 					const Vector2 originPos = emitter(0);
@@ -1252,7 +1248,7 @@ void Stage4::Update() {
 					ShootNapalmBullet(originPos, shootTheta);
 				}
 
-				if (s.age >= dataAttackNapalmBullet.finishTime + lastShot) {
+				if (sinceFirst >= lastShot + dataAttackNapalmBullet.afterLastShot) {
 					endAttack();
 				}
 
@@ -1262,6 +1258,7 @@ void Stage4::Update() {
 			}
 		}
 		updateShots();
+		UpdateBossArms();
 
 #pragma endregion
 
@@ -1440,7 +1437,7 @@ void Stage4::Draw() {
 
 	camera.Set(RenderCamera::Attack);
 	// 常時照準は描画しない。攻撃固有の予兆だけを表示する。
-	if (s.attack == 0 && s.age < s.warning) circle(emitter(0), 24.0f + s.age * 0.4f, 0xFA986CFF, false);
+	if ((s.attack == 0 || s.attack == 5) && s.age < s.warning) circle(emitter(0), 24.0f + s.age * 0.4f, 0xFA986CFF, false);
 	if (s.attack == 0)for (int i = 0;i < s.firing.napalmStrikes;++i) {
 		const int t = s.age - s.warning - i * s.firing.napalmStrikeInterval; const float x = napalmX(i);
 		if (t < 0) { warningBox({ x,Floor + 5.0f }, NapalmHalfWidth * 2.0f, 10.0f, 0xF4C85AFF);warningBox({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xF4C85A66, false); }
@@ -1471,6 +1468,7 @@ void Stage4::Draw() {
 		if (b.cutter) { const float a = static_cast<float>(s.frame) * 0.25f;for (int i = 0;i < 8;++i) { const float q = a + static_cast<float>(i) * 0.78539816f;drawAttackStrip(b.p, { b.p.x + std::cos(q) * 48.0f,b.p.y + std::sin(q) * 48.0f }, 0xFFFFFFFF); } }
 		else circle(b.p, 4.0f, 0xFFF4C8FF);
 	}
+	if (s.formState == BossForm4State::Battle && !s.cleared) DrawBossArms();
 	camera.Set(RenderCamera::None);
 	// 黒丸(撃破後)。K.O.中だけは背景1枚の手前に出すため、呼ぶ位置を変えられるようにしている
 	auto drawOrb = [&]()
@@ -1595,7 +1593,11 @@ void Stage4::Draw() {
 			const float sp = kSpeedLineFromScale + (1.25f - kSpeedLineFromScale) * le;
 			float la = static_cast<float>(s.endT) / 5.0f;
 			if (la > 1.0f) la = 1.0f;
-			Cutscene::DrawTex(fxSpeedTex, { 640.0f, 360.0f }, 1280.0f * sp, 720.0f * sp, 0.0f, 0, 0, 1280, 720,
+			// 集中線の中心を、画面中央ではなく叫んでいる主人公に合わせる。
+			const float cover = (std::max)(1.0f + std::fabs(pc.x - 640.0f) / 640.0f,
+				1.0f + std::fabs(pc.y - 360.0f) / 360.0f);
+			const float scale = (std::max)(sp, cover);
+			Cutscene::DrawTex(fxSpeedTex, pc, 1280.0f * scale, 720.0f * scale, 0.0f, 0, 0, 1280, 720,
 				0xFFFFFF00u | static_cast<unsigned int>(200.0f * la), false, 0);
 		}
 
@@ -1648,9 +1650,12 @@ void Stage4::Draw() {
 		}
 		if (s.end >= 3 && s.end <= 5) Cutscene::DrawEventHint();   // 長押し:早送り / Tab:スキップ(常時)
 		Cutscene::BubbleDraw();
-		if (s.white > 0.0f) GameViewport::FillRect(0, 0, 1280, 720, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * s.white));
 	}
-	// ゲームオーバー幕はUIの上に描画する
+}
+
+void Stage4::DrawScreenFade() {
+	if (s.end == 6 && s.white > 0.0f)
+		Cutscene::DrawFade(0xFFFFFF, s.white);
 }
 
 #ifdef USE_IMGUI

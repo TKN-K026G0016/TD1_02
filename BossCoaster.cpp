@@ -536,6 +536,11 @@ void Boss::UpdateRushStage2() {
 	}
 }
 
+bool Boss::IsForm2Diving() const {
+	return coasterStage_ && (state_ == BossState::TackleVerticalForm2 ||
+		state_ == BossState::BreakCoaster || (state_ == BossState::Press && pressPhase_ == PressPhase::Dive));
+}
+
 void Boss::DrawCoasterArt(float bodyLean) const {
 	const auto& a = AssetEditor::assets[AssetEditor::BossForm2];
 	const float scale = GetCameraZoom() * AssetEditor::Scale(AssetEditor::BossForm2);
@@ -551,8 +556,7 @@ void Boss::DrawCoasterArt(float bodyLean) const {
 	// 戦闘機らしい機体の傾きは見た目のみ。ネジ/GPの座標はそのまま。
 	// 画像は左向きが基準。進行方向と機首の向きを一致させる。
 	// ステージ2で縦急降下中は必ず機首を真下へ向ける。
-	const bool dive = (state_ == BossState::Press && pressPhase_ == PressPhase::Dive)
-		|| (state_ == BossState::TackleVerticalForm2) || (state_ == BossState::BreakCoaster);
+	const bool dive = IsForm2Diving();
 	const bool faceLeft = dive ? true :
 		(state_ == BossState::Rush ? rushDirection_ < 0 : stage2FacingLeft_);
 	if (dive) {

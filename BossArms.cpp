@@ -5,6 +5,7 @@
 #include "Input.h"
 #include "Se.h"
 #include "Camera.h"
+#include "RenderCamera.h"
 #include "ExactPlayerBattle.h"
 
 #include "Texture.h"
@@ -353,6 +354,9 @@ void UpdateBossArms(void) {
 }
 
 void DrawBossArms(void) {
+	RenderCamera::Scope camera(RenderCamera::Attack);
+	if (!RenderCamera::Visible()) return;
+
 	DrawNapalmFlame();
 	DrawNapalmBullet();
 
@@ -642,6 +646,7 @@ ExplosionBullet::ExplosionBullet(Vector2 pos, Vector2 target) {
 	pos_ = pos;
 
 	targetPos_ = target;
+	texture_ = dataExplosionBullet.texture;
 }
 
 void ExplosionBullet::Update(void) {
@@ -675,7 +680,7 @@ void ExplosionBullet::Draw(void) {
 	Vector2 diff = { targetPos_.x - pos_.x, targetPos_.y - pos_.y };
 	float angle = atan2f(diff.y, diff.x);
 
-	DrawTextureAsObj(dataExplosionBullet.texture, pos_, dataExplosionBullet.size, angle, false);
+	DrawTextureAsObj(texture_, pos_, dataExplosionBullet.size, angle, false);
 
 	//爆発予告の表示
 	DrawHitCircle(targetPos_, dataExplosionBullet.hitRadius, RED, true);
@@ -847,12 +852,11 @@ void NapalmFlame::Update(void) {
 	TryDamagePlayerStage4(pos_, hitRadius_, Stage4::NapalmFlameDamage());
 
 	CreateEnemyAfterimage(pos_, texture_, size_, 0.0f, false);
+	UpdateAnimation(texture_);
 }
 
 void NapalmFlame::Draw(void) {
 	DrawTextureAsObj(texture_, pos_, size_, 0.0f, false);
-
-	UpdateAnimation(texture_);
 
 	DrawHitCircle(pos_, hitRadius_, RED, true);
 }

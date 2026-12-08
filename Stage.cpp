@@ -229,6 +229,7 @@ void DrawStage() {
     ScoreSystem::SetHudEvent(storyActive);   // 演出中はスコアをフェードアウト
     ScoreSystem::DrawPopups();
     ScoreSystem::DrawHud();
+    if (currentStage == StageId::Form4) Stage4::DrawScreenFade();
 
     // 戦闘画面に開始演出と会話を重ね、最後にストーリーの暗転・白フェードを描く。
     RoundIntro::Draw();

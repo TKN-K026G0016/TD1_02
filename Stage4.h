@@ -7,6 +7,7 @@ namespace Stage4 {
     void Init();
     void Update();
     void Draw();
+    void DrawScreenFade();
     bool SaveTuning();
     bool LoadTuning();
     PortalPlayer& GetPlayer();
