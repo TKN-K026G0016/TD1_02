@@ -1,5 +1,5 @@
 AssetEditorV3
-0	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_00_000006.png
+0	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_00_000007.png
 1	1280	720	8	1	1.0000	./resources/texture/editor_assets/slot_01_000001.png
 2	64	96	30	1	1.0000	./resources/texture/editor_assets/slot_02_000011.png
 3	64	96	30	1	1.0000	./resources/texture/editor_assets/slot_03_000002.png
