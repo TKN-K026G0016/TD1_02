@@ -749,6 +749,7 @@ void NapalmBullet::Move(void) {
 
 		//生成処理
 		CreateNapalmFlame(pos_);
+		PlaySe(SeType::NapalmFlame);
 	}
 
 

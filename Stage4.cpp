@@ -1024,6 +1024,11 @@ void Stage4::Update() {
 			}
 		} else if (s.end == 4) {
 			// ===== K.O.(拡大したまま見せる) =====
+
+			if (s.endT == 1) {
+				PlaySe(SeType::KnockOut);
+			}
+
 			camZ = 2.0f; camX = (s.playerP.x + s.orbP.x) * 0.5f; camY = GroundCamY(camZ, 520.0f);   // 主人公と黒丸の中間
 			if (s.endT >= 80 || (s.endT >= 30 && Cutscene::Fast())) {   // 撃墜: 黒丸が斜め上へ加速して飛んでいく
 				s.end = 5; s.endT = 0;
@@ -1197,7 +1202,10 @@ void Stage4::Update() {
 					if (burst <= lastShot && burst % p.rapidInterval == 0) {
 						const Vector2 origin = emitter(1);
 						const Vector2 u = unit(sub(s.locked, origin));
+
+						//発射処理
 						spawn(origin, { u.x * tuning.bulletSpeed,u.y * tuning.bulletSpeed }, false);
+						PlaySe(SeType::ShootBullet);
 					}
 				}
 				if (elapsed >= total) endAttack();

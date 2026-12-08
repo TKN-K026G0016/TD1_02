@@ -55,6 +55,9 @@ enum class SeType {
 	SearchAlarm,
 	Explosion,
 
+	NapalmFlame,
+	ShootBullet,
+
 	//Stage
 	Ready,
 	Go,
@@ -69,6 +72,7 @@ enum class SeType {
 	ShoutPlayer3,	//叫び3
 	FusionBossToObj,
 	WarningEventJingle,
+	KnockOut,
 
 	//Tutorial
 	WakabaCombine,

@@ -164,9 +164,9 @@ void UpdateStage() {
     }
 
 #ifndef PORTAL_RELEASE
-    //const bool f7Now = liveKeys[DIK_F7] != 0;
-    //const bool debugNext = f7Now && !f7Prev;
-    //f7Prev = f7Now;
+    const bool f7Now = liveKeys[DIK_F7] != 0;
+    const bool debugNext = f7Now && !f7Prev;
+    f7Prev = f7Now;
 #else
     constexpr bool debugNext = false;
 #endif
@@ -187,7 +187,7 @@ void UpdateStage() {
         clearWait = 0;
     }
     const bool clearNext = clearedNow && (spacePressed || clearWait >= 60);
-    const bool nextStage = /*debugNext ||*/ clearNext;
+    const bool nextStage = debugNext || clearNext;
     if (clearNext && currentStage == StageId::Coaster) {
         // 撃破演出の待機中にボスが落下しているため、イベント開始直前の位置を渡す。
         const auto& bc = StageBattleInternal::battleContext;

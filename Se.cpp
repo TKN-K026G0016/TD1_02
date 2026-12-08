@@ -62,6 +62,9 @@ void InitSe(void) {
 		{Novice::LoadAudio("./resources/audio/se/boss/search.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/boss/explosion.wav"), 1.0f},
 
+		{Novice::LoadAudio("./resources/audio/se/boss/napalm_flame.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/boss/shoot_bullet.wav"), 1.0f},
+
 		//Stage
 		{Novice::LoadAudio("./resources/audio/se/stage/ready.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/stage/go.wav"), 1.0f},
@@ -78,6 +81,8 @@ void InitSe(void) {
 
 		{Novice::LoadAudio("./resources/audio/se/event/fusion_obj.mp3"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/event/warning_jingle.wav"), 1.0f},
+
+		{Novice::LoadAudio("./resources/audio/se/event/knock_out.wav"), 1.0f},
 
 		//Tutorial
 		{Novice::LoadAudio("./resources/audio/se/tutorial/wakaba_combine.wav"), 1.0f},
