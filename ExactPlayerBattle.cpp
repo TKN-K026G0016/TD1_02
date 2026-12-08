@@ -118,6 +118,10 @@ namespace ExactPlayerBattle {
 	static unsigned int playerTint = 0xFFFFFFFF; // プレイヤー本体の描画色
 	static float playerShakeX = 0.0f; // プレイヤー本体の絵だけずらす量(ゲームオーバーの揺れ)
 	static float playerShakeY = 0.0f;
+	// 被弾演出
+	static const int kDamageFlashFrames = 24;       // 被弾演出の長さ(フレーム)
+	static int damageFlashFrames = 0;               // 残りフレーム(0=演出なし)
+	static bool damageRequested = false;            // 次の更新で演出を開始する
 	static bool drawHidden = false;   // trueならプレイヤーと触手を描かない
 	static int lastBodyTex = -1;      // 直前に描いたプレイヤー本体の絵(DrawPlayerBodyLast用)
 	static int lastBodyQuad[8] = {};  // その4頂点(左上・右上・左下・右下のx,y)
@@ -137,7 +141,15 @@ namespace ExactPlayerBattle {
 		const unsigned int r = static_cast<unsigned int>(static_cast<float>((playerTint >> 24) & 0xFF) * dim);
 		const unsigned int g = static_cast<unsigned int>(static_cast<float>((playerTint >> 16) & 0xFF) * dim);
 		const unsigned int b = static_cast<unsigned int>(static_cast<float>((playerTint >> 8) & 0xFF) * dim);
-		return (r << 24) | (g << 16) | (b << 8) | (playerTint & 0xFF);
+		unsigned int rr = r, gg = g, bb = b;
+		if (damageFlashFrames > 0 && (damageFlashFrames / 3) % 2 == 0) {
+			// 被弾中は3フレームごとに赤く点滅(時間とともに弱まる)
+			const float k = static_cast<float>(damageFlashFrames) / kDamageFlashFrames;
+			rr = r + static_cast<unsigned int>((255.0f - static_cast<float>(r)) * 0.8f * k);
+			gg = static_cast<unsigned int>(static_cast<float>(g) * (1.0f - 0.85f * k));
+			bb = static_cast<unsigned int>(static_cast<float>(b) * (1.0f - 0.85f * k));
+		}
+		return (rr << 24) | (gg << 16) | (bb << 8) | (playerTint & 0xFF);
 	}
 
 	// 白い外枠
@@ -264,7 +276,12 @@ namespace ExactPlayerMotion {
 		const auto sprite = ExactPlayerBattle::GetPlayerSprite(texture, animationFrame);
 		const auto& frame = sprite.frame;
 		const float sideX = (facingRight ? 1.0f : -1.0f) * sprite.width * 0.5f;
-		const float cx = position.x + ExactPlayerBattle::playerShakeX;
+		float damageShake = 0.0f;   // 被弾中の横揺れ(だんだん小さく)
+		if (ExactPlayerBattle::damageFlashFrames > 0) {
+			const float k = static_cast<float>(ExactPlayerBattle::damageFlashFrames) / ExactPlayerBattle::kDamageFlashFrames;
+			damageShake = ((ExactPlayerBattle::damageFlashFrames % 2) ? 1.0f : -1.0f) * 7.0f * k;
+		}
+		const float cx = position.x + ExactPlayerBattle::playerShakeX + damageShake;
 		const float bottomY = position.y + kPlayerHalfH + ExactPlayerBattle::playerShakeY;
 		const float topY = bottomY - sprite.height;
 		const int x0 = static_cast<int>(cx - sideX), x1 = static_cast<int>(cx + sideX);
@@ -804,6 +821,15 @@ namespace ExactPlayerMotion {
 		}
 		// 【雲ステージ用】位置・速度の強制変更と、杭の状態初期化。通常ステージでは何も起きない。
 		if (update) {
+			// 被弾演出:コントローラーを強く長めに振動させ、赤点滅+揺れを始める
+			if (ExactPlayerBattle::damageRequested) {
+				ExactPlayerBattle::damageRequested = false;
+				ExactPlayerBattle::damageFlashFrames = ExactPlayerBattle::kDamageFlashFrames;
+				StartVibration(0.9f, 20);
+			}
+			else if (ExactPlayerBattle::damageFlashFrames > 0) {
+				--ExactPlayerBattle::damageFlashFrames;
+			}
 			if (ExactPlayerBattle::posePending) {
 				player.pos = { ExactPlayerBattle::poseX, static_cast<float>(kWindowHeight) - ExactPlayerBattle::poseY };
 				player.Velocity = { ExactPlayerBattle::poseVX, -ExactPlayerBattle::poseVY };
@@ -1251,9 +1277,11 @@ namespace ExactPlayerMotion {
 							snapshot.releasedGrip[h] = idx;
 							if (idx < ExactPlayerBattle::BossAnchorStart() && stakes[idx].goneFrames == 0 &&
 								stakes[idx].hp <= 0.001f) {
-								SpawnPeel(ts.gripPos.x, ts.gripPos.y, 0.0f, -5.0f);
+								// 緩みはずし(耐久0):引き剥がしの演出(背景の剥がれ等)は出さず、
+								// 杭がポロっと小さく跳ねて、そのまま下へ落ちる。
+								const float dropVx = (rand() % 5 - 2) * 0.3f;   // -0.6 ~ +0.6 のわずかな横ずれ
+								SpawnPeel(ts.gripPos.x, ts.gripPos.y, dropVx, -2.0f);
 								RemoveStake(idx);
-								snapshot.peeledBackground[h] = idx;
 							}
 						}
 						ts.gripPhase = kGripUnwind;
@@ -2759,6 +2787,8 @@ namespace ExactPlayerBattle {
 		drawHidden = false;
 		lookBlend = 0.0f;
 		gripHitBlend[0] = gripHitBlend[1] = 0.0f;
+		damageFlashFrames = 0;
+		damageRequested = false;
 		SetIsFinishRush(false);
 		dataFinishRush = {};
 		dataFallInPit.centerPitEnabled = false;
@@ -2805,6 +2835,8 @@ namespace ExactPlayerBattle {
 	}
 	Snapshot GetSnapshot() { return current; }
 	void SetPlayerTint(unsigned int color) { playerTint = color; }
+	// コントローラー振動+赤点滅+揺れで、被弾を分かりやすくする。
+	void NotifyPlayerDamaged() { damageRequested = true; }
 	void SetPlayerShake(float x, float y) { playerShakeX = x; playerShakeY = y; }
 	void SetDrawHidden(bool hidden) { drawHidden = hidden; }
 	// 戦闘の見た目(暗い本体+白い外枠+判定の寄せ)の切り替え。falseにした瞬間に通常の見た目へ戻る(チュートリアル用)

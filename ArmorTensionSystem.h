@@ -22,6 +22,11 @@ static constexpr float kBreakPeelOffShakeCameraPow = 30.0f;
 static constexpr float kBreakPeelOffShakeGamepadPow = 0.7f;
 static constexpr int kBreakPeelOffShakeGamepadTime = 30;
 
+//緩みはずし時の揺れ・振動量
+static constexpr float kLoosenDropShakeCameraPow = 2.0f;
+static constexpr float kLoosenDropShakeGamepadPow = 0.15f;
+static constexpr int kLoosenDropShakeGamepadTime = 6;
+
 #pragma endregion
 
 static Timer createPieceTimer{ 7 };
@@ -200,18 +205,16 @@ public:
 			peeled[count++] = part;
 			const Vector2 point = gripPoints[index];
 
-			CreatePeelOffEffect(point, TypeDrawEffect::Obj);
-			CreatePeelOffBackground();
-			CreatePieceEffect(point, WHITE, TypePieceEffect::L, TypeDrawEffect::Obj);
-			for (int i = 0; i < 3; i++) {
-				CreatePieceEffect(point, WHITE, TypePieceEffect::S, TypeDrawEffect::Obj);
+			// 緩みはずし(ゆるみ100%で離した):引き剥がしの演出(背景の剥がれ・大きな破片・強い揺れ/SE)は出さず、
+			// ネジがポロっと外れて落ちるだけの小さな演出にする
+			for (int i = 0; i < 2; i++) {
+				CreateFallPieceEffect(point, 0x908144FF, TypePieceEffect::S, TypeDrawEffect::Obj);   // 真下へ落ちる破片
 			}
+			CreateFallPieceEffect(point, WHITE, TypePieceEffect::M, TypeDrawEffect::Obj);            // ネジ本体
+			ShakeCamera(kLoosenDropShakeCameraPow, kLoosenDropShakeGamepadTime);
+			StartVibration(kLoosenDropShakeGamepadPow, kLoosenDropShakeGamepadTime);
 
-			ShakeCamera(kBreakPeelOffShakeCameraPow, kBreakPeelOffShakeGamepadTime);
-			StartVibration(kBreakPeelOffShakeGamepadPow, kBreakPeelOffShakeGamepadTime);
-
-			PlaySe(SeType::BreakPartsByPeelOff1);
-			PlaySe(SeType::BreakPartsByPeelOff2);
+			PlaySe(SeType::BreakPartsByWing);
 			success_ = true;
 			resultFrames_ = 60;
 		}
