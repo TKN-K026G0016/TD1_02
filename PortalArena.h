@@ -12,6 +12,7 @@
 class PortalArena {
 public:
     void Initialize();
+    static constexpr int kForm4AnchorCount = 16;
     void ConfigureForm4(const Vector2* anchors);
     void RemoveForm4Grip(int index);
     bool IsForm4GripAvailable(int index) const { return form4_ && MovingGpAvailable(index); }
@@ -95,7 +96,7 @@ private:
     // ボスのネジGPはこの配列で管理しない。
     int movingGpRespawnAt_[kMaxAnchors] = {};
     bool MovingGpAvailable(int index) const {
-        if (form4_) return index >= 0 && index < anchorCount_ && !removedForm4_[index] && frame_ >= movingGpRespawnAt_[index];
+        if (form4_) return index >= 0 && index < anchorCount_ && anchors_[index].x < 100000.0f && !removedForm4_[index] && frame_ >= movingGpRespawnAt_[index];
         return !coasterStage_ || index < 0 || index >= kMaxAnchors ||
             frame_ >= movingGpRespawnAt_[index];
     }
