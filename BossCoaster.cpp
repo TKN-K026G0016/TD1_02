@@ -142,8 +142,8 @@ struct DataWarningEffect {
 	float sizeValueMax = 350.0f;
 	float easingSpeed = 0.04f;
 
-	unsigned int missileColor = 0xb4a835FF;
-	unsigned int cutterColor = 0xb73232FF;
+	unsigned int missileColor = 0x7c2727FF;
+	unsigned int cutterColor = 0x586062FF;
 };
 static DataWarningEffect dataWarningEffect;
 
@@ -469,7 +469,7 @@ void Boss::UpdateBounceCutter(void) {
 		if (stateFrame_ >= dataWarningEffect.nextChargeAge) {
 			Vector2 effectPos = AddVector2(position_, dataBounceCutter.shootPos);
 			CreateChargeEffect(effectPos, dataWarningEffect.sizeValueMax, dataWarningEffect.easingSpeed, dataWarningEffect.cutterColor);
-			PlaySe(SeType::FlyCutter);
+			PlaySe(SeType::ReadyCutter);
 
 			dataWarningEffect.nextChargeAge = stateFrame_ + dataWarningEffect.createChargeEffectTime;
 			if (dataWarningEffect.createChargeEffectTime > dataWarningEffect.createChargeEffectTimeMin) {

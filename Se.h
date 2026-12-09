@@ -57,6 +57,7 @@ enum class SeType {
 
 	NapalmFlame,
 	ShootBullet,
+	ReadyCutter,
 
 	//Stage
 	Ready,

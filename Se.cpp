@@ -64,6 +64,7 @@ void InitSe(void) {
 
 		{Novice::LoadAudio("./resources/audio/se/boss/napalm_flame.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/se/boss/shoot_bullet.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/se/boss/ready_cutter.wav"), 0.75f},
 
 		//Stage
 		{Novice::LoadAudio("./resources/audio/se/stage/ready.wav"), 1.0f},

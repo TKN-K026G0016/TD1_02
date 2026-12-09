@@ -108,11 +108,11 @@ void InitBgm(void) {
 		//sample
 		{Novice::LoadAudio("./resources/common/mokugyo.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/bgm/title.wav"), 1.0f},
-		{Novice::LoadAudio("./resources/audio/bgm/tutorial.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/tutorial.wav"), 0.8f},
 		{Novice::LoadAudio("./resources/audio/bgm/opening.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/bgm/opening_peel.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/bgm/opening_eye.wav"), 1.0f},
-		{Novice::LoadAudio("./resources/audio/bgm/stage.wav"), 1.0f},
+		{Novice::LoadAudio("./resources/audio/bgm/stage.wav"), 0.8f},
 		{Novice::LoadAudio("./resources/audio/bgm/result_drum.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/bgm/result_final.wav"), 1.0f},
 		{Novice::LoadAudio("./resources/audio/bgm/epilogue.wav"), 1.0f},

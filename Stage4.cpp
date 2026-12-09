@@ -1230,7 +1230,7 @@ void Stage4::Update() {
 							CreateChargeEffect(emitter(2), s.dataWarningEffect.sizeValueMax, s.dataWarningEffect.easingSpeed, s.dataWarningEffect.cutterColor);
 
 							// SE再生
-							PlaySe(SeType::FlyCutter);
+							PlaySe(SeType::ReadyCutter);
 
 							break;
 						case 5: // ナパーム弾
