@@ -365,6 +365,15 @@ namespace ExactPlayerMotion {
 	const float kStakeHpMax = 120.0f;                // 杭の耐久
 	const float kPeelNeedLen = 400.0f;               // 引きはがしに必要な2つの杭の距離
 	const float kPeelReadyPulse = 0.3f;               // 引きはがせる時の輪の脈動速度
+
+	// 「もう1本を！」ヒント
+	const int   kHintBigUntil = 2;       // 引きはがし成功回数がこれ未満 → 文字は最大サイズ
+	const int   kHintSmallFrom = 6;       // これ以上 → 最小サイズ(慣れたら控えめに)
+	const float kHintScaleMax = 1.5f;
+	const float kHintScaleMin = 0.7f;
+	const float kHintTextOffsetY = 34.0f;   // 杭マークの上へ離す距離
+	const int   kHintTexW = 320, kHintTexH = 64;   // hint_another.png のサイズ
+	static int  peelSuccessCount = 0;       // 引きはがし成功回数(リトライしても保持。リセットしない)
 	const float kPullBright = 0.35f;                 // 引っ張り中の触手の明るさ(白に寄せる割合)
 	const float kPullGlowSpeed = 0.3f;               // 引っ張り中の光の脈動速度
 	const float kPullGlowAlphaMin = 60.0f;           // 光の濃さの最小
@@ -687,6 +696,9 @@ namespace ExactPlayerMotion {
 		static int gripCandCount = 0;
 		static bool isGripLock = false;              // 狙ってる杭があるか
 		static int gripLockIdx = 0;                  // 狙ってる杭の番号
+		static bool  hintCand[kMaxGripCand] = {};    // gripCand[i] が「もう1本」で引きはがせる候補か
+		static int   hintTextIdx = -1;               // 「もう1本を！」の文字を出す杭の番号
+		static float hintAlpha = 0.0f;               // ヒントのフェード(0〜1)
 
 		//ラッシュ関係
 		static bool isDownBossLock = false;
@@ -1553,6 +1565,7 @@ namespace ExactPlayerMotion {
 						}
 						PlaySe(SeType::ReflectGyro);
 						StartVibration(peeled ? 0.5f : 0.35f, kGripSnapFrames);
+						if (peeled) ++peelSuccessCount;   // ヒントの大きさ調整用
 					}
 				}
 				else {
@@ -2158,6 +2171,39 @@ namespace ExactPlayerMotion {
 					}
 				}
 				float peelWave = 0.5f + 0.5f * sinf(frameCount * kPeelReadyPulse);
+
+				// ---- 「もう1本を！」判定 ----
+				// 条件1: いずれかの手が杭を掴んで巻いている / 条件2: もう片方の手が空いている(gripMarkSet>=0)
+				// 条件3: 狙える候補の杭が、引きはがし成立の距離にある
+				{
+					for (int i = 0; i < kMaxGripCand; i++) hintCand[i] = false;
+					hintTextIdx = -1;
+					bool anyHint = false;
+					if (gripMarkSet >= 0 && !GetIsFinishRush()) {
+						const TentacleSet& hs = sets[1 - gripMarkSet];
+						const int holdIdx = hs.gripIdx;
+						const bool pulling = hs.isActive && hs.state == kSetOut && hs.gripPhase == kGripPull;
+						if (pulling && holdIdx >= 0 && holdIdx < kStakeNum) {
+							float needLen = kPeelNeedLen;
+							if (holdIdx >= ExactPlayerBattle::BossAnchorStart()) needLen *= 0.75f;
+							else needLen *= ExactPlayerBattle::PeelNeedRatio(1.0f - stakes[holdIdx].hp / kStakeHpMax);
+							for (int i = 0; i < gripCandCount; i++) {
+								const int idx = gripCand[i];
+								if (idx < 0 || idx >= kStakeNum || idx == holdIdx) continue;
+								if (stakes[idx].goneFrames != 0) continue;
+								const float gx = stakes[idx].pos.x - hs.gripPos.x;
+								const float gy = stakes[idx].pos.y - hs.gripPos.y;
+								if (sqrtf(gx * gx + gy * gy) >= needLen) {
+									hintCand[i] = true;
+									anyHint = true;
+									if (isGripLock && idx == gripLockIdx) hintTextIdx = idx;   // エイム先が成立する時だけ文字
+								}
+							}
+						}
+					}
+					hintAlpha += anyHint ? 0.2f : -0.15f;
+					hintAlpha = (std::clamp)(hintAlpha, 0.0f, 1.0f);
+				}
 				for (int h = 0; h < 2; h++) {
 					float cr = static_cast<float>((kTentColor[h] >> 24) & 0xFF);
 					float cg = static_cast<float>((kTentColor[h] >> 16) & 0xFF);
@@ -2438,6 +2484,15 @@ namespace ExactPlayerMotion {
 					float mx = (gripCand[i] == -2) ? downBossScreenPos.x : stakes[gripCand[i]].pos.x;
 					float my = (gripCand[i] == -2) ? downBossScreenPos.y : stakes[gripCand[i]].pos.y;
 					float half = (isTarget ? kGripMarkSize : kGripMarkSizeSub) * 0.5f;
+					if (hintCand[i] && hintAlpha > 0.01f) {   // 「もう1本」候補は少し大きく、薄く光らせる
+						const float hPulse = 0.5f + 0.5f * sinf(frameCount * 0.2f);
+						half *= 1.0f + (0.15f + 0.15f * hPulse) * hintAlpha * (peelSuccessCount < kHintSmallFrom ? 1.0f : 0.6f);
+						Novice::SetBlendMode(kBlendModeAdd);
+						const int glowR = static_cast<int>(half * (1.2f + 0.3f * hPulse));
+						WorldEllipse(RoundPx(mx), RoundPx(my), glowR, glowR, 0.0f,
+							0xFFE04000u | static_cast<unsigned int>(70.0f * hintAlpha), kFillModeSolid);
+						Novice::SetBlendMode(kBlendModeNormal);
+					}
 
 					float ang = 0.0f;
 					unsigned int markBase = 0xFFFFFFFFu;
@@ -2467,6 +2522,46 @@ namespace ExactPlayerMotion {
 					else {
 						// 絵が無い時の仮のマーク(丸枠)
 						WorldEllipse(RoundPx(mx), RoundPx(my), static_cast<int>(half), static_cast<int>(half), 0.0f, markColor, kFillModeWireFrame);
+					}
+				}
+
+				// ---- 「もう1本を！」 ----
+				if (hintTextIdx >= 0 && hintAlpha > 0.01f) {
+					static const int hintTex = TextureLoad::Optional("./resources/texture/player/hint_another.png");
+					const float k = (std::clamp)((peelSuccessCount - kHintBigUntil) /
+						static_cast<float>(kHintSmallFrom - kHintBigUntil), 0.0f, 1.0f);   // 0=初心者 1=慣れた
+					const float tx = stakes[hintTextIdx].pos.x;
+					const float ty0 = stakes[hintTextIdx].pos.y;
+
+					// 触手の残像: 空いてる手の色の光の粒が、プレイヤーから杭へ流れる(慣れたら出さない)
+					if (peelSuccessCount < kHintSmallFrom) {
+						const unsigned int base = kTentColor[gripMarkSet] & 0xFFFFFF00u;
+						Novice::SetBlendMode(kBlendModeAdd);
+						for (int d = 0; d < 8; d++) {
+							const float t = fmodf(d / 8.0f + frameCount * 0.02f, 1.0f);
+							const float x = player.pos.x + (tx - player.pos.x) * t;
+							const float y = player.pos.y + (ty0 - player.pos.y) * t;
+							const float fade = sinf(t * 3.14159f);
+							WorldEllipse(RoundPx(x), RoundPx(y), 5, 5, 0.0f,
+								base | static_cast<unsigned int>(90.0f * fade * hintAlpha), kFillModeSolid);
+						}
+						Novice::SetBlendMode(kBlendModeNormal);
+					}
+
+					float scale = kHintScaleMax + (kHintScaleMin - kHintScaleMax) * k;
+					scale *= 0.8f + 0.2f * hintAlpha;                       // ぽんと出る
+					const float bob = sinf(frameCount * 0.15f) * 3.0f;
+					const float ty = ty0 - kGripMarkSize * 0.5f - kHintTextOffsetY * scale - bob;
+					const float hw = kHintTexW * scale * 0.5f, hh = kHintTexH * scale * 0.5f;
+					const unsigned int a = static_cast<unsigned int>((190.0f + 65.0f * (1.0f - k)) * hintAlpha);
+					if (hintTex >= 0) {
+						WorldQuad(RoundPx(tx - hw), RoundPx(ty - hh), RoundPx(tx + hw), RoundPx(ty - hh),
+							RoundPx(tx - hw), RoundPx(ty + hh), RoundPx(tx + hw), RoundPx(ty + hh),
+							0, 0, kHintTexW, kHintTexH, hintTex, 0xFFFFFF00u | a);
+					}
+					else if (RenderCamera::Visible()) {   // 画像が無い間の仮表示
+						const auto p = Screen(RoundPx(tx) - 50, RoundPx(ty) - 8);
+						GameViewport::ScreenPrintf(p.x, p.y, "ANOTHER ONE!");
 					}
 				}
 
