@@ -110,18 +110,15 @@ namespace ExactPlayerBattle {
 	static bool scriptedHoldL = false;
 	static bool stakeResetRequest[PeelEditor::kGripCapacity] = {}; // 杭の耐久・外れ状態の初期化要求
 	static float stakeWearRate[PeelEditor::kGripCapacity] = {};    // 杭の消耗(0=新品 1=耐久切れ)
-	static constexpr float kPeelNeedMinRatio = 0.35f;              // 耐久が尽きる直前の必要距離(新品に対する割合)
+	static constexpr float kPeelNeedMinRatio = 0.10f;              // 耐久が尽きる直前の必要距離(新品に対する割合)
 	// 消耗に応じた引きはがしの必要距離の倍率
 	static float PeelNeedRatio(float wear) {
 		return 1.0f + (kPeelNeedMinRatio - 1.0f) * (std::clamp)(wear, 0.0f, 1.0f);
 	}
+	static int damageFlashFrames = 0; // 被弾点滅の残り時間
 	static unsigned int playerTint = 0xFFFFFFFF; // プレイヤー本体の描画色
 	static float playerShakeX = 0.0f; // プレイヤー本体の絵だけずらす量(ゲームオーバーの揺れ)
 	static float playerShakeY = 0.0f;
-	// 被弾演出
-	static const int kDamageFlashFrames = 24;       // 被弾演出の長さ(フレーム)
-	static int damageFlashFrames = 0;               // 残りフレーム(0=演出なし)
-	static bool damageRequested = false;            // 次の更新で演出を開始する
 	static bool drawHidden = false;   // trueならプレイヤーと触手を描かない
 	static int lastBodyTex = -1;      // 直前に描いたプレイヤー本体の絵(DrawPlayerBodyLast用)
 	static int lastBodyQuad[8] = {};  // その4頂点(左上・右上・左下・右下のx,y)
@@ -137,19 +134,12 @@ namespace ExactPlayerBattle {
 	// 本体の描画色。ゲームオーバーの黒化(playerTint)にも掛け合わせて効く。
 	// 透明にはしない(透けると下の白い外枠が全身に見えてしまうため)。薄く見せるのは明るさで行う
 	static unsigned int BodyTint() {
+		if (damageFlashFrames > 0 && (damageFlashFrames / 3) % 2 == 0 && playerTint == 0xFFFFFFFF) return 0xFF5050FF;
 		const float dim = 1.0f - lookBlend * (1.0f - static_cast<float>(kBattleDim) / 255.0f);
 		const unsigned int r = static_cast<unsigned int>(static_cast<float>((playerTint >> 24) & 0xFF) * dim);
 		const unsigned int g = static_cast<unsigned int>(static_cast<float>((playerTint >> 16) & 0xFF) * dim);
 		const unsigned int b = static_cast<unsigned int>(static_cast<float>((playerTint >> 8) & 0xFF) * dim);
-		unsigned int rr = r, gg = g, bb = b;
-		if (damageFlashFrames > 0 && (damageFlashFrames / 3) % 2 == 0) {
-			// 被弾中は3フレームごとに赤く点滅(時間とともに弱まる)
-			const float k = static_cast<float>(damageFlashFrames) / kDamageFlashFrames;
-			rr = r + static_cast<unsigned int>((255.0f - static_cast<float>(r)) * 0.8f * k);
-			gg = static_cast<unsigned int>(static_cast<float>(g) * (1.0f - 0.85f * k));
-			bb = static_cast<unsigned int>(static_cast<float>(b) * (1.0f - 0.85f * k));
-		}
-		return (rr << 24) | (gg << 16) | (bb << 8) | (playerTint & 0xFF);
+		return (r << 24) | (g << 16) | (b << 8) | (playerTint & 0xFF);
 	}
 
 	// 白い外枠
@@ -276,12 +266,8 @@ namespace ExactPlayerMotion {
 		const auto sprite = ExactPlayerBattle::GetPlayerSprite(texture, animationFrame);
 		const auto& frame = sprite.frame;
 		const float sideX = (facingRight ? 1.0f : -1.0f) * sprite.width * 0.5f;
-		float damageShake = 0.0f;   // 被弾中の横揺れ(だんだん小さく)
-		if (ExactPlayerBattle::damageFlashFrames > 0) {
-			const float k = static_cast<float>(ExactPlayerBattle::damageFlashFrames) / ExactPlayerBattle::kDamageFlashFrames;
-			damageShake = ((ExactPlayerBattle::damageFlashFrames % 2) ? 1.0f : -1.0f) * 7.0f * k;
-		}
-		const float cx = position.x + ExactPlayerBattle::playerShakeX + damageShake;
+		const float hitShake = ExactPlayerBattle::damageFlashFrames > 12 && ExactPlayerBattle::playerTint == 0xFFFFFFFF ? ((ExactPlayerBattle::damageFlashFrames % 2) ? 3.0f : -3.0f) : 0.0f;
+		const float cx = position.x + ExactPlayerBattle::playerShakeX + hitShake;
 		const float bottomY = position.y + kPlayerHalfH + ExactPlayerBattle::playerShakeY;
 		const float topY = bottomY - sprite.height;
 		const int x0 = static_cast<int>(cx - sideX), x1 = static_cast<int>(cx + sideX);
@@ -381,10 +367,10 @@ namespace ExactPlayerMotion {
 	const float kPeelReadyPulse = 0.3f;               // 引きはがせる時の輪の脈動速度
 
 	// 「もう1本を！」ヒント
-	const int   kHintBigUntil    = 2;       // 引きはがし成功回数がこれ未満 → 文字は最大サイズ
-	const int   kHintSmallFrom   = 6;       // これ以上 → 最小サイズ(慣れたら控えめに)
-	const float kHintScaleMax    = 1.5f;
-	const float kHintScaleMin    = 0.7f;
+	const int   kHintBigUntil = 2;       // 引きはがし成功回数がこれ未満 → 文字は最大サイズ
+	const int   kHintSmallFrom = 6;       // これ以上 → 最小サイズ(慣れたら控えめに)
+	const float kHintScaleMax = 1.5f;
+	const float kHintScaleMin = 0.7f;
 	const float kHintTextOffsetY = 34.0f;   // 杭マークの上へ離す距離
 	const int   kHintTexW = 320, kHintTexH = 64;   // hint_another.png のサイズ
 	static int  peelSuccessCount = 0;       // 引きはがし成功回数(リトライしても保持。リセットしない)
@@ -821,15 +807,6 @@ namespace ExactPlayerMotion {
 		}
 		// 【雲ステージ用】位置・速度の強制変更と、杭の状態初期化。通常ステージでは何も起きない。
 		if (update) {
-			// 被弾演出:コントローラーを強く長めに振動させ、赤点滅+揺れを始める
-			if (ExactPlayerBattle::damageRequested) {
-				ExactPlayerBattle::damageRequested = false;
-				ExactPlayerBattle::damageFlashFrames = ExactPlayerBattle::kDamageFlashFrames;
-				StartVibration(0.9f, 20);
-			}
-			else if (ExactPlayerBattle::damageFlashFrames > 0) {
-				--ExactPlayerBattle::damageFlashFrames;
-			}
 			if (ExactPlayerBattle::posePending) {
 				player.pos = { ExactPlayerBattle::poseX, static_cast<float>(kWindowHeight) - ExactPlayerBattle::poseY };
 				player.Velocity = { ExactPlayerBattle::poseVX, -ExactPlayerBattle::poseVY };
@@ -1277,11 +1254,9 @@ namespace ExactPlayerMotion {
 							snapshot.releasedGrip[h] = idx;
 							if (idx < ExactPlayerBattle::BossAnchorStart() && stakes[idx].goneFrames == 0 &&
 								stakes[idx].hp <= 0.001f) {
-								// 緩みはずし(耐久0):引き剥がしの演出(背景の剥がれ等)は出さず、
-								// 杭がポロっと小さく跳ねて、そのまま下へ落ちる。
-								const float dropVx = (rand() % 5 - 2) * 0.3f;   // -0.6 ~ +0.6 のわずかな横ずれ
-								SpawnPeel(ts.gripPos.x, ts.gripPos.y, dropVx, -2.0f);
+								SpawnPeel(ts.gripPos.x, ts.gripPos.y, 0.0f, -5.0f);
 								RemoveStake(idx);
+								snapshot.peeledBackground[h] = idx;
 							}
 						}
 						ts.gripPhase = kGripUnwind;
@@ -1327,7 +1302,7 @@ namespace ExactPlayerMotion {
 							ExactPlayerBattle::dataFinishRush.isShoot &&
 							ExactPlayerBattle::dataFinishRush.hand == h;
 						// 遠い目を狙う場合も、飛行中の触手は連射で上書きしない。
-						if (/*ExactPlayerBattle::dataFinishRush.onHit &&*/
+						if (ExactPlayerBattle::dataFinishRush.onHit &&
 							sets[h].isActive && sets[h].gripPhase == kGripReach) {
 							doShoot = false;
 						}
@@ -2660,7 +2635,7 @@ namespace ExactPlayerMotion {
 			}
 		}
 		// 表示側(GetPeelNeedLen)用に、いまの杭の消耗を控える
-		for (int i = 0; i < kStakeNum && i < PeelEditor::kGripCapacity; ++i) {
+		for (int i = 0; i < kStakeNum; ++i) {
 			ExactPlayerBattle::stakeWearRate[i] = 1.0f - stakes[i].hp / kStakeHpMax;
 		}
 	}
@@ -2677,6 +2652,7 @@ namespace ExactPlayerBattle {
 	void RequestReleaseBossGrips() { releaseBossGripsRequested = true; }
 	// ラッシュ中は通常移動を止め、全GPを解除する。
 	void RequestReleaseAllGrips() { releaseAllGripsRequested = true; }
+	void NotifyPlayerDamaged() { damageFlashFrames = 24; }
 
 	/// <summary>
 	/// 生成されたボスを取得
@@ -2770,6 +2746,7 @@ namespace ExactPlayerBattle {
 		return ExactPlayerMotion::kPeelNeedLen * PeelNeedRatio(wear);
 	}
 	void Reset() {
+		damageFlashFrames = 0;
 		pendingReset = true;
 		lastBodyTex = -1;
 		current = {};
@@ -2787,8 +2764,6 @@ namespace ExactPlayerBattle {
 		drawHidden = false;
 		lookBlend = 0.0f;
 		gripHitBlend[0] = gripHitBlend[1] = 0.0f;
-		damageFlashFrames = 0;
-		damageRequested = false;
 		SetIsFinishRush(false);
 		dataFinishRush = {};
 		dataFallInPit.centerPitEnabled = false;
@@ -2815,6 +2790,7 @@ namespace ExactPlayerBattle {
 	}
 
 	void Update(const ::Vector2* anchors, int count) {
+		if (damageFlashFrames > 0) --damageFlashFrames;
 		count = (std::clamp)(count, 0, PeelEditor::kGripCapacity);
 		ExactPlayerMotion::Frame(true, false, pendingReset, anchors, count, current);
 		releaseBossGripsRequested = false;
@@ -2835,8 +2811,6 @@ namespace ExactPlayerBattle {
 	}
 	Snapshot GetSnapshot() { return current; }
 	void SetPlayerTint(unsigned int color) { playerTint = color; }
-	// コントローラー振動+赤点滅+揺れで、被弾を分かりやすくする。
-	void NotifyPlayerDamaged() { damageRequested = true; }
 	void SetPlayerShake(float x, float y) { playerShakeX = x; playerShakeY = y; }
 	void SetDrawHidden(bool hidden) { drawHidden = hidden; }
 	// 戦闘の見た目(暗い本体+白い外枠+判定の寄せ)の切り替え。falseにした瞬間に通常の見た目へ戻る(チュートリアル用)
