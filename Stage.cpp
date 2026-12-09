@@ -138,12 +138,16 @@ void InitStage() {
 
     blackPanel.texture = GetTexture(TextureType::White1x1);
     blackPanel.texture.color = blackPanel.color;
+
+    TriggerFinishRushScreenEffect(false);
 }
 
 void RetryStage(void) {
     Story::CancelBattleOverlay();
     InitCamera();
     ResetStageBattle(currentStage);
+
+    TriggerFinishRushScreenEffect(false);
 }
 
 void UpdateStage() {

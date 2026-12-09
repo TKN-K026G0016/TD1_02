@@ -507,6 +507,8 @@ void Boss::UpdateBounceCutter(void) {
 /// Form2の開始処理
 /// </summary>
 void Boss::StartCoasterStage() {
+	position_ = { 640, 900 };
+
 	coasterStage_ = true;
 	isBreakCoaster = false;
 
