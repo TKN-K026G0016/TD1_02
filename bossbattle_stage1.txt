@@ -1,8 +1,9 @@
 PORTAL_BOSS_BATTLE_V5
-anchors 3
+anchors 4
 anchor 155 320
 anchor 780 360
 anchor 1090 530
+anchor 300 600
 spawn 860 510
 hook -108 108
 hook 108 108
