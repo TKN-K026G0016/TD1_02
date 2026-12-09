@@ -1129,6 +1129,9 @@ namespace {
             w.playerOn = true; w.faceRight = true; w.player = { 140.0f, 820.0f }; w.pScale = 1.0f;
             w.eyeOn = true; w.eyeFloat = true; w.eyeScale = 0.9f; w.eye = { 900.0f, 300.0f };
             });
+
+        ChangeModeBgmFade(ModeBgmFade::FadeOut, 0.008f);
+
         s.Tween(&w.black, 0.0f, 30, Ease::Linear);
         s.Do([] { PlaySe(kSeJump); });
         s.Frames(45, [](float k) {
@@ -1178,6 +1181,10 @@ namespace {
             w.weaponA = 0.0f; w.weaponGlow = 0.0f;
             lingerBlack = true;       // 黒フェードを戦闘画面上で明け、ROUND演出へ
             afterFade = fin;
+
+            //長いSE止める
+            StopPlayingSe(SeType::WarningEventJingle);
+
             });
     }
 

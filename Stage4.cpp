@@ -153,7 +153,7 @@ namespace {
 	constexpr int NapalmBlast = 18, NapalmEnd = 80;
 	constexpr float NapalmHalfWidth = 122.5f, FlameHeight = 80.0f;
 	constexpr int kBossMaxHp = 300;
-	constexpr Vector2 kInitialBody = { 1340.0f, Floor + 438.0f };
+	constexpr Vector2 kInitialBody = { 700.0f, Floor + 438.0f };
 	constexpr Vector2 kEyeOffset = { 204.0f, -104.0f };
 	constexpr float kPatrolLeft = 800.0f, kPatrolRight = 1840.0f;
 	constexpr int kPeelStaggerFrames = 24;
@@ -757,9 +757,7 @@ void Stage4::Init() {
 
 	TriggerPeelOffGuide(0, false);
 	TriggerPeelOffGuide(1, false);
-
 	TriggerExplosionBulletSight(false, {});
-
 }
 // リザルトを閉じた後に呼ばれる(Result.cpp)。会話から再開する
 bool Stage4::IsEnding() { return s.end >= 1; }
@@ -1177,6 +1175,7 @@ void Stage4::Update() {
 	++s.formStateFrame;
 
 	switch (s.formState) {
+
 	case BossForm4State::Battle: {
 		// すべてのネジ・パーツが剥がれたら目玉落下へ遷移
 		if (remaining() == 0) {
