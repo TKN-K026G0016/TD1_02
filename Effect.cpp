@@ -312,6 +312,51 @@ static FlashPanel flashPanel;
 
 #pragma endregion
 
+#pragma region データ: ChargeEffect
+
+struct DataChargeEffect {
+	float easingSpeed = 0.05f;
+	float easingTStartFade = 0.4f;
+	EasingMode easingMode = EasingMode::EaseOut;
+
+	int alphaMax = 180;
+
+	Texture texture = {};
+};
+static DataChargeEffect dataChargeEffect;
+
+class ChargeEffect {
+private:
+	bool isShoot_ = false;
+
+	Vector2 pos_ = {};
+	
+	//<イージング用>
+	float easingT_ = 0.0f;
+	float easingSpeed_ = 0.0f;
+
+	//<サイズ関係>
+	float sizeValue_ = 0.0f;
+	float sizeValueMax_ = 0.0f;
+
+	//<透明度関係>
+	int alpha_ = kAlphaMin;
+
+	unsigned int color_ = {};
+
+public:
+	ChargeEffect(Vector2 pos, float scaleValueMax, float easingSpeed, unsigned int color);
+
+	void Update(void);
+	void Draw(void);
+
+	bool GetIsShoot(void) const { return isShoot_; }
+};
+static std::vector<ChargeEffect> chargeEffects;
+
+
+#pragma endregion
+
 #pragma region 宣言: 関数
 
 static void InitTriangleEffect(void);
@@ -362,6 +407,10 @@ static void InitAfterimageEffect(void);
 static void UpdateAfterimageEffect(void);
 static void DrawAfterimageEffect(void);
 
+static void InitChargeEffect(void);
+static void UpdateChargeEffect(void);
+static void DrawChargeEffect(void);
+
 #pragma endregion
 
 void InitEffect(void) {
@@ -386,6 +435,8 @@ void InitEffect(void) {
 
 	InitAfterimageEffect();
 	flashPanel.Init();
+
+	InitChargeEffect();
 }
 
 void UpdateEffect(void) {
@@ -404,6 +455,8 @@ void UpdateEffect(void) {
 
 	UpdateAfterimageEffect();
 	flashPanel.Update();
+
+	UpdateChargeEffect();
 }
 
 void DrawEffectAsBG(void) {
@@ -424,6 +477,8 @@ void DrawEffectAsObj(void) {
 
 	DrawAnimEffectAsObj();
 	DrawPieceEffect();
+
+	DrawChargeEffect();
 }
 
 void DrawEffectAsUI(void) {
@@ -1538,6 +1593,108 @@ void FlashPanel::Trigger(void) {
 
 void TriggerFlashPanel(void) {
 	flashPanel.Trigger();
+}
+
+#pragma endregion
+
+#pragma region 関数: ChargeEffect
+
+static void InitChargeEffect(void) {
+	chargeEffects.clear();
+
+	dataChargeEffect.texture = GetTexture(TextureType::ParticleCircle);
+}
+
+static void UpdateChargeEffect(void) {
+	for (std::size_t i = 0; i < chargeEffects.size();) {
+		if (!chargeEffects[i].GetIsShoot()) {
+			chargeEffects.erase(chargeEffects.begin() + i);
+			continue;
+		}
+
+		chargeEffects[i].Update();
+
+		i++;
+	}
+}
+
+static void DrawChargeEffect(void) {
+	for (std::size_t i = 0; i < chargeEffects.size();) {
+		chargeEffects[i].Draw();
+
+		i++;
+	}
+}
+
+/// <summary>
+/// チャージエフェクト(縮小する円)の生成処理
+/// </summary>
+/// <param name="pos">生成座標</param>
+/// <param name="sizeValueMax">最大時の大きさ</param>
+/// <param name="color">色</param>
+void CreateChargeEffect(Vector2 pos, float sizeValueMax, float easingSpeed, unsigned int color) {
+	chargeEffects.push_back(ChargeEffect(pos, sizeValueMax, easingSpeed, color));
+}
+
+ChargeEffect::ChargeEffect(Vector2 pos, float sizeValueMax, float easingSpeed, unsigned int color) {
+	isShoot_ = true;
+
+	pos_ = pos;
+	sizeValueMax_ = sizeValueMax;
+	sizeValue_ = sizeValueMax_;
+
+	if (easingSpeed > 0.0f) {
+		easingSpeed_ = easingSpeed;
+	}
+	else {
+		easingSpeed_ = dataChargeEffect.easingSpeed;
+	}
+
+	color_ = color;
+
+}
+
+void ChargeEffect::Update(void) {
+	easingT_ += easingSpeed_;
+	if (easingT_ >= 1.0f) {
+		easingT_ = 1.0f;
+		isShoot_ = false;
+	}
+
+#pragma region 透明度
+
+	//フェードイン
+	if (easingT_ < dataChargeEffect.easingTStartFade) {
+		float localT = easingT_ / dataChargeEffect.easingTStartFade;
+		float easedT = CreateEasedT(localT, dataChargeEffect.easingMode);
+		alpha_ = UpdateValueByEasing(kAlphaMin, dataChargeEffect.alphaMax, easedT);
+	}
+	//フェードアウト
+	else {
+		float localT = (easingT_ - dataChargeEffect.easingTStartFade) / (1.0f - dataChargeEffect.easingTStartFade);
+		float easedT = CreateEasedT(localT, dataChargeEffect.easingMode);
+		alpha_ = UpdateValueByEasing(dataChargeEffect.alphaMax, kAlphaMin, easedT);
+	}
+
+#pragma endregion
+
+
+#pragma region サイズ
+
+	float easedT = CreateEasedT(easingT_, dataChargeEffect.easingMode);
+	sizeValue_ = UpdateValueByEasing(sizeValueMax_, 0.0f, easedT);
+
+#pragma endregion
+
+}
+
+void ChargeEffect::Draw(void) {
+	Texture texture = dataChargeEffect.texture;
+	texture.color = (color_ & 0xFFFFFF00) | alpha_;
+
+	Vector2 size = { sizeValue_, sizeValue_ };
+
+	DrawTextureAsObj(texture, pos_, size, 0.0f, false);
 }
 
 #pragma endregion

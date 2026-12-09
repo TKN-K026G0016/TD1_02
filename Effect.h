@@ -275,3 +275,5 @@ bool GetIsHitStop(void);
 
 void CreateEnemyAfterimage(Vector2 pos, const Texture& texture, Vector2 size, float rotateTheta, bool isFlipX);
 void TriggerFlashPanel(void);
+
+void CreateChargeEffect(Vector2 pos, float sizeValueMax, float easingSpeed, unsigned int color);
