@@ -18,16 +18,16 @@ namespace ScoreSystem {
 
     // リザルトのボーナス
     constexpr int kBonusCount = 5;
-    constexpr int kBonusValue[kBonusCount] = { 3000, 1000, 1000, 1000, 1000 };
+    constexpr int kBonusValue[kBonusCount] = { 9000, 5000, 5000, 5000, 5000 };
     // 0:ノーダメージ 1:スピードクリア 2:引きはがし名人 3:コンティニューなし 4:HPキープ
-    constexpr int kSpeedClearFrames = 60 * 60 * 6;  // 合計6分以内
+    constexpr int kSpeedClearFrames = 60 * 60 * 8;  // 合計8分以内
     constexpr int kYankMasterCount  = 8;            // 引きはがし8回以上
     constexpr int kHpKeepPercent    = 50;           // 残りHPが50%以上
 
     // メダルが変わる点数(銅 / 銀 / 金 / プラチナ)
-    constexpr int kSilver   = 25000;
-    constexpr int kGold     = 33000;
-    constexpr int kPlatinum = 40000;
+    constexpr int kSilver   = 60000;
+    constexpr int kGold     = 90000;
+    constexpr int kPlatinum = 110000;
 
     struct ResultData {
         int baseScore = 0;                 // ボーナス前の合計
