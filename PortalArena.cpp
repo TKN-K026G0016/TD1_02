@@ -83,7 +83,7 @@ void PortalArena::SetBossExtraTargets(const Vector2 points[kExtraBossPoints], co
 // 読み方：引数を確認 → ifで早期終了する条件 → 最後に更新/戻り値を確認。
 // ------------------------------------------------------------------------
 void PortalArena::ConfigureForm4(const Vector2* anchors) {
-    form4_ = true; armorTension_.SetForm(3); anchorCount_ = 8;
+    form4_ = true; armorTension_.SetForm(3); anchorCount_ = kForm4AnchorCount;
     for (int i = 0;i < anchorCount_;++i) anchors_[i] = anchors[i];
 }
 void PortalArena::RemoveForm4Grip(int index) { if (form4_ && index >= 0 && index < anchorCount_) removedForm4_[index] = true; }

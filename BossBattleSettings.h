@@ -21,8 +21,8 @@ struct BossBattleSettings {
     static constexpr int kMaxAnchors = 30;
     static constexpr int kArmorHooks = 4;
     static constexpr const char* kFilename = "bossbattle_stage1.txt";
-    int anchorCount = 6;
-    std::array<BattlePoint, kMaxAnchors> anchors = { {{155.0f,320.0f},{450.0f,530.0f},{780.0f,360.0f},{1090.0f,530.0f},{270.0f,590.0f},{1180.0f,300.0f}} };
+    int anchorCount = 3;
+    std::array<BattlePoint, kMaxAnchors> anchors = { {{155.0f,320.0f},{650.0f,530.0f},{1090.0f,530.0f},{780.0f,360.0f},{270.0f,590.0f},{1180.0f,300.0f}} };
     BattlePoint bossSpawn = { 860.0f,510.0f };
     // 装甲フックはボス中心からの相対位置。ボスが動いても追従する。
     std::array<BattlePoint, kArmorHooks> armorHooks = { {{-108.0f,108.0f},{108.0f,108.0f},{-108.0f,-108.0f},{108.0f,-108.0f}} };

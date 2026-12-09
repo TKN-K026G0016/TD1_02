@@ -82,7 +82,7 @@ public:
 	unsigned int GetPieceColor(void) const {
 		switch (form_) {
 			//form1
-		case 0: 
+		case 0:
 			return kPieceColor[0];
 		case 1:
 			return kPieceColor[1];
@@ -260,8 +260,17 @@ public:
 	}
 
 	float RequiredTension(int index) const {
-		return (BossCombatEditor::values.requiredTensionFull -
-			(BossCombatEditor::values.requiredTensionFull - BossCombatEditor::values.requiredTensionLoose) * Loosen(index)) * PeelEditor::Resistance(form_, index);
+		const float wear = Loosen(index);
+		const float full = BossCombatEditor::values.requiredTensionFull;
+		const float loose = BossCombatEditor::values.requiredTensionLoose;
+		// 第4形態だけ距離条件を緩和。緩み90%以上では最大20pxまで下げる。
+		if (form_ == 3) {
+			const float high = full * 0.75f;
+			const float low = (std::min)(loose * 0.25f, high);
+			const float need = (high + (low - high) * wear) * PeelEditor::Resistance(form_, index);
+			return wear >= 0.9f ? (std::min)(need, 20.0f) : need;
+		}
+		return (full - (full - loose) * wear) * PeelEditor::Resistance(form_, index);
 	}
 
 	// 形態の復帰時にネジの緩み度を戻す。
@@ -387,7 +396,8 @@ private:
 							const float threshold = BossCombatEditor::values.loosenAutoPeelThreshold;
 							if (loosen_[i] >= threshold || loosen_[i] >= 1.0f) {
 								pendingChainBreak_[i] = true;
-							} else {
+							}
+							else {
 								CreateWindScrewEffect(gripPoints[gripIdx], TypeDrawEffect::UI);
 							}
 						}
