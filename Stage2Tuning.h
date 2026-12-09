@@ -44,7 +44,7 @@ namespace Stage2Tuning {
 
     };
     inline Settings values{};
-    inline constexpr int kMissileFirstShot = 32;
+    inline constexpr int kMissileFirstShot = 60;
     inline int MissileLastShot(int count) {
         return count > 0 ? kMissileFirstShot + (count - 1) * values.missileInterval : 142;
     }

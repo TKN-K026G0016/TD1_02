@@ -120,13 +120,37 @@ static int preAttackNum = -1;
 struct DataBounceCutter {
 	Vector2 shootPos = {};
 
-	int shootTime = 60;
+	int shootTime = 100;
 
-	int nextModeTime = 260;
+	int nextModeTime = 240;
 
 	Vector2 shootVec = { -1,1 };
 };
 static DataBounceCutter dataBounceCutter;
+
+#pragma endregion
+
+#pragma region データ: 攻撃予告
+
+struct DataWarningEffect {
+	int createChargeEffectTimeMax = 25;
+	int createChargeEffectTimeMin = 6;
+	int reduceShootTimeValue = 5;
+	int createChargeEffectTime = createChargeEffectTimeMax;
+	int nextChargeAge = 1;
+
+	float sizeValueMax = 350.0f;
+	float easingSpeed = 0.04f;
+
+	unsigned int missileColor = 0xb4a835FF;
+	unsigned int cutterColor = 0xb73232FF;
+};
+static DataWarningEffect dataWarningEffect;
+
+static void ResetWarningEffect() {
+	dataWarningEffect.createChargeEffectTime = dataWarningEffect.createChargeEffectTimeMax;
+	dataWarningEffect.nextChargeAge = 1;
+}
 
 #pragma endregion
 
@@ -435,6 +459,30 @@ void Boss::BreakCoaster(void) {
 #pragma region 関数: カッター関係
 
 void Boss::UpdateBounceCutter(void) {
+
+	if (stateFrame_ == 1) {
+		ResetWarningEffect();
+	}
+#pragma region 予告演出
+
+	if (stateFrame_ < dataBounceCutter.shootTime) {
+		if (stateFrame_ >= dataWarningEffect.nextChargeAge) {
+			Vector2 effectPos = AddVector2(position_, dataBounceCutter.shootPos);
+			CreateChargeEffect(effectPos, dataWarningEffect.sizeValueMax, dataWarningEffect.easingSpeed, dataWarningEffect.cutterColor);
+			PlaySe(SeType::FlyCutter);
+
+			dataWarningEffect.nextChargeAge = stateFrame_ + dataWarningEffect.createChargeEffectTime;
+			if (dataWarningEffect.createChargeEffectTime > dataWarningEffect.createChargeEffectTimeMin) {
+				dataWarningEffect.createChargeEffectTime = (std::max)(
+					dataWarningEffect.createChargeEffectTimeMin,
+					dataWarningEffect.createChargeEffectTime - dataWarningEffect.reduceShootTimeValue
+				);
+			}
+		}
+	}
+
+#pragma endregion
+
 	const auto& config = BossCombatEditor::values;
 	const int elapsed = stateFrame_ - dataBounceCutter.shootTime;
 	const int lastShot = (config.stage2CutterCount - 1) * config.stage2CutterInterval;
@@ -503,6 +551,30 @@ void Boss::UpdateStage2Special() {
 	// ミサイルは実際の機首側から出るよう、攻撃前に狙う方向へ向ける。
 	if (stage2SpecialMode_ == 1 && targetPosition_)
 		stage2FacingLeft_ = targetPosition_->x < position_.x;
+
+
+#pragma region 予告演出
+	if (stage2SpecialMode_ == 1) {
+		if (stateFrame_ == 1) {
+			ResetWarningEffect();
+		}
+		if (stateFrame_ < Stage2Tuning::kMissileFirstShot && stateFrame_ >= dataWarningEffect.nextChargeAge) {
+			CreateChargeEffect(position_, dataWarningEffect.sizeValueMax, dataWarningEffect.easingSpeed, dataWarningEffect.missileColor);
+			PlaySe(SeType::SearchAlarm);
+
+			dataWarningEffect.nextChargeAge = stateFrame_ + dataWarningEffect.createChargeEffectTime;
+			if (dataWarningEffect.createChargeEffectTime > dataWarningEffect.createChargeEffectTimeMin) {
+				dataWarningEffect.createChargeEffectTime = (std::max)(
+					dataWarningEffect.createChargeEffectTimeMin,
+					dataWarningEffect.createChargeEffectTime - dataWarningEffect.reduceShootTimeValue
+				);
+			}
+		}
+	}
+
+#pragma endregion
+
+
 	// 0〜30F: 予兆 / 30F以降: 武装使用 / 終了後: 復帰。
 	// ミサイル・カッターの生成/当たり判定はStage2Gimmicks側で同期更新。
 	const int total = stage2SpecialMode_ == 1 ?

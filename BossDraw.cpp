@@ -403,10 +403,10 @@ void Boss::Draw(const PortalArena& arena) const {
 
 
 
-	if (state_ == BossState::Dizzy || state_ == BossState::ArmorStun || state_ == BossState::ArmorImpact) {
-		// 回避成功の合図：本体の上に黄色BOXを1枚。新規パーティクル不要。
-		PortalDraw::Box({ position_.x,position_.y + 53.0f }, 49.0f, 7.0f, 0xFFEA73FF);
-	}
+	//if (state_ == BossState::Dizzy || state_ == BossState::ArmorStun || state_ == BossState::ArmorImpact) {
+	//	// 回避成功の合図：本体の上に黄色BOXを1枚。新規パーティクル不要。
+	//	PortalDraw::Box({ position_.x,position_.y + 53.0f }, 49.0f, 7.0f, 0xFFEA73FF);
+	//}
 	// コマ256px・ヨーヨー128pxの画像を使い、攻撃の差が一目で分かるようにする。
 	camera.Set(RenderCamera::Attack);
 	if (state_ == BossState::WakeBlast && stateFrame_ < 12) {
@@ -429,6 +429,6 @@ void Boss::Draw(const PortalArena& arena) const {
 	for (const auto& b : bullets_) if (b.active) visual_.DrawBullet(b.position, b.velocity);
 	camera.Set(RenderCamera::Effect);
 	if (!coasterStage_) visual_.DrawFront();
-	camera.Set(RenderCamera::Boss);
-	if (IsDefeated()) PortalDraw::Box(position_, 72.0f, 13.0f, 0x777777FF);
+	//camera.Set(RenderCamera::Boss);
+	//if (IsDefeated()) PortalDraw::Box(position_, 72.0f, 13.0f, 0x777777FF);
 }
