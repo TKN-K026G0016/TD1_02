@@ -389,7 +389,7 @@ bool CheckInputAction(InputAction action) {
 		}
 		//ゲームパッド
 		else {
-			if (Novice::IsTriggerButton(0, kGamePadAButton) || Novice::IsTriggerButton(0, kGamePadStartButton)) {
+			if (Novice::IsTriggerButton(0, kGamePadAButton)) {
 				return true;
 			}
 			else {
