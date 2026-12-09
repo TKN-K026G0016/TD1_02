@@ -38,6 +38,8 @@ enum class FadeTarget {
 	Story,
 	// コンティニュー
 	Continue,
+	//ゲーム終了
+	Exit,
 };
 
 /// <summary>
@@ -84,3 +86,8 @@ void ChangeModeFade(ModeFade mode);
 /// </summary>
 /// <param name="target">フェード先のシーン</param>
 void ChangeFadeTarget(FadeTarget target);
+
+// ゲーム終了をリクエストする
+void RequestGameExit(void);
+// ゲーム終了がリクエストされているか取得
+bool GetIsGameExitRequested(void);

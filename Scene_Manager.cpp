@@ -68,6 +68,9 @@ static_assert(sizeof(DrawFuncs) / sizeof(DrawFuncs[0]) == ToInt(Scene::Count), "
 //現在のシーン
 static Scene nowScene = Scene::Story;   // 起動したらまずOPを流し、終わったらタイトルへ
 
+//ゲーム終了フラグ
+static bool isGameExitRequested = false;
+
 #pragma endregion
 
 #pragma region データ: フェード関係
@@ -151,6 +154,10 @@ static void MoveFadePanel(void) {
 					fadePanel.fadeAlpha = alphaMax;
 					fadePanel.nowFadeMode = ModeFade::FadeIn;
 					fadePanel.preFadeMode = ModeFade::FadeIn;   // 初期化(alphaMaxへ戻す処理)を二重に走らせない
+					break;
+
+				case FadeTarget::Exit:
+					RequestGameExit();
 					break;
 				}
 			}
@@ -301,6 +308,14 @@ void ChangeModeFade(ModeFade mode) {
 // ------------------------------------------------------------------------
 void ChangeFadeTarget(FadeTarget target) {
 	fadePanel.fadeTarget = target;
+}
+
+void RequestGameExit(void) {
+	isGameExitRequested = true;
+}
+
+bool GetIsGameExitRequested(void) {
+	return isGameExitRequested;
 }
 
 #pragma endregion

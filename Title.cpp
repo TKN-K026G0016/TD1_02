@@ -806,6 +806,17 @@ namespace {
 		}
 		if (phase != Phase::Intro) { UpdateSwing(); }          // 板のハンガー揺れ
 		SyncOptionAnim(false);
+
+		//ゲーム終了処理
+		if (phase == Phase::Menu && GetNowModeFade() == ModeFade::Standby) {
+			if (CheckInputAction(InputAction::Pause)) {
+				ChangeFadeTarget(FadeTarget::Exit);
+				ChangeModeFade(ModeFade::FadeOut);
+
+				PlaySe(SeType::Cancel);
+			}
+		}
+
 	}
 
 	// 描画(パーツごと)

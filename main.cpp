@@ -87,6 +87,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// フレームの終了
 		Novice::EndFrame();
 
+		// 終了リクエストが来ていたらループを抜けて Novice::Finalize() へ進む
+		if (GetIsGameExitRequested()) {
+			break;
+		}
 
 		//// ESCキーが押されたらループを抜ける
 		//	break;
