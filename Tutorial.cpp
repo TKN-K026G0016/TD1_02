@@ -48,9 +48,10 @@ namespace {
     constexpr int kPeelPopLen = 50;              // 「お見事!」を出している長さ
     constexpr float kLaunchGoalDist = 150.0f;    // 「飛び出し」で、この距離以上巻き取ってから離す
     constexpr int kReelGoalFrames = 30;          // 「巻き取り」で、巻き取り続けるフレーム数
-    constexpr int kFreeTentMoveFrames = 20;      // 「自由練習」で、触手の巻き取りで動くフレーム数(合計)
+    constexpr int kFreeTentMoveFrames = 420;     // 「自由練習」で、触手の巻き取りで動くフレーム数(合計。60fpsで7秒ぶん飛び回ったら終了)
     constexpr int kOkOutFrames = 14;             // 「OK!」が縮んで消えるまで
     constexpr int kHitDemoLen = 840;             // 当たり判定デモ1周
+    constexpr int kHitDemoLoops = 3;             // この周数を見たら自動で終わる
     constexpr int kHitBossStart = 540;           // ボス本体が横切り始める
     constexpr int kHitBossFrames = 270;          // 横切る長さ(ゆっくり=突進ではない)
     constexpr float kHitBossFromX = 1600.0f, kHitBossToX = -250.0f;   // 全パーツが画面外から画面外へ
@@ -877,7 +878,7 @@ namespace {
     }
 
     void DrawConfirm() {
-        GameViewport::FillRect(0, 0, 1280, 720, 0x10142AFF);
+        GameViewport::FillRect(0, 0, 1280, 720, 0x000000FF);
         const float inT = Clamp01(static_cast<float>(cT) / kWakabaInFrames);
         const float inP = 1.0f - (1.0f - inT) * (1.0f - inT) * (1.0f - inT);
         float offX = (1.0f - inP) * (1280 * 0.5f + kWakabaW);
@@ -1285,8 +1286,7 @@ namespace {
         float s = EaseOutElastic(Clamp01(peelPopT / 18.0f));
         const int outStart = kPeelPopLen - 10;
         if (peelPopT >= outStart) { const float u = Clamp01(float(peelPopT - outStart) / 10.0f); s *= 1.0f - u * u; }
-        const float ang = std::sin(peelPopT * 0.35f) * 0.08f * (1.0f - Clamp01(peelPopT / 30.0f));
-        DrawRotSprite(texPeelNice, cx, cy, 300.0f * s, ang, 0, 0, 256, 256, 0xFFFFFFFF);
+        DrawRotSprite(texPeelNice, cx, cy, 300.0f * s, 0.0f, 0, 0, 256, 256, 0xFFFFFFFF);
     }
 
     // 目標達成の「OK!」: 控えめに。小さく弾んで現れ、少し待って縮んで消える(光・輪・きらめきは出さない)
@@ -1593,9 +1593,16 @@ namespace Tutorial {
             transT = 0; transNext = -1;
         }
         // 「OK!」から一定時間たったら自動で次へ
-        if (!finished && phase == kPractice && step != kStepFree && okT >= kAutoNextFrames && transT < 0) {   // 自由練習は自分で「次へ」
+        if (!finished && phase == kPractice && okT >= kAutoNextFrames && transT < 0) {
             transT = 0;
             transNext = (step + 1 < kStepNum) ? step + 1 : -1;
+        }
+
+        // 当たり判定デモは3周したら自動で終了(幕が閉じ切るのがちょうど3周目の終わりになるよう、幕の半分ぶん早く始める)
+        if (!finished && phase == kPractice && step == kStepHit && transT < 0 &&
+            practiceT >= kHitDemoLen * kHitDemoLoops - kTransHalf) {
+            transT = 0;
+            transNext = -1;                                        // -1=終了メッセージへ
         }
 
         if (!finished && nextPress && transT < 0) {
@@ -1673,9 +1680,9 @@ namespace Tutorial {
 
         // ステップ見出し
         if (phase == kTalk && step < kStepNum) {
-            float pop = EaseOutElastic(Clamp01(timer / 24.0f));
-            if (timer >= 170) pop *= Clamp01(1.0f - (timer - 170) / 14.0f);
-            DrawSpr(stepTex[step], 640.0f, 650.0f, 560, 84, 1.0f + 0.35f * (1.0f - pop), pop, 0xFFFFFFFF);
+            float a = Clamp01(timer / 10.0f);                              // 大きさは変えず、フェードだけで出し入れ
+            if (timer >= 170) a *= Clamp01(1.0f - (timer - 170) / 14.0f);
+            DrawSpr(stepTex[step], 640.0f, 650.0f, 560, 84, 1.0f, 1.0f, 0xFFFFFF00u | static_cast<unsigned int>(255.0f * a));
         }
         // 目標
         if (phase == kPractice && practiceT >= 8) {
@@ -1732,7 +1739,7 @@ namespace Tutorial {
             if (showNext) {
                 DrawSpr(nextTex, 1000.0f, 672.0f, 420, 50, 1.0f, 1.0f, 0xFFFFFFFF);   // 動かさない
                 // 自動で進むまでのゲージ(右下。だんだん埋まり、最後は点滅)
-                if (step != kStepFree && goalDone && okT >= kAutoNextGaugeStart) {
+                if (goalDone && okT >= kAutoNextGaugeStart) {
                     const float autoRate = Clamp01(float(okT - kAutoNextGaugeStart) / float(kAutoNextFrames - kAutoNextGaugeStart));
                     const int gaugeW = 360, gaugeH = 14;
                     const int gaugeX = 1000 - gaugeW / 2, gaugeY = 632;
