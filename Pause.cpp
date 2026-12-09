@@ -199,6 +199,7 @@ void UpdatePause(void) {
 				decided = true;
 				ChangeModeFade(ModeFade::FadeOut);
 				ChangeFadeTarget(FadeTarget::Continue);
+				ResumeBgm();
 
 				PlaySe(SeType::Confirm);
 			}
