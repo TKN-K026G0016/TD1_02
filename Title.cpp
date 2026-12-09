@@ -516,6 +516,13 @@ namespace {
 	Pose LogoPose(int i) {
 		Pose p = { PieceHomeX(i), kTitleY, 0.0f, 1.0f };
 		if (phase != Phase::Intro) { return p; }
+
+		// 1. 外装と同じタイミングで上から降りてきて、定位置(kTitleY)にとどまる
+		const float drop = Clamp01(static_cast<float>(introT) / kDropLen);
+		p.y -= 520.0f * (1.0f - EaseOutBack(drop));
+		p.ang = std::sin(introT * 0.15f + i) * 0.02f * (1.0f - drop);
+
+		// 2. 外装が剥がれる時の反動
 		const float k = KickCurve(introT - (kRipStart + i * kRipGap));
 		const float side = (i - (kLogoCount - 1) * 0.5f) / ((kLogoCount - 1) * 0.5f);   // 左端=-1 中央=0 右端=+1
 		p.x += side * kKickSideRatio * kKickDist * k;            // 外装が飛んでいく方向(上と、左右の文字は少し外側)
@@ -1074,7 +1081,7 @@ void DrawTitle(void) {
 		sheet.off = keep;
 	}
 	DrawSheetBackground();
-	if (!released && (phase != Phase::Intro || introT >= kRipStart)) { DrawTitleLogo(); }
+	if (!released/* && (phase != Phase::Intro || introT >= kRipStart)*/) { DrawTitleLogo(); }
 	DrawArmor();
 	Vector2 gpOnScreen = { 0.0f, 0.0f };               // 引っぱられている板のGPの、画面上の位置
 	if (phase == Phase::Menu || phase == Phase::Return || (phase == Phase::Pick && !released)) {
