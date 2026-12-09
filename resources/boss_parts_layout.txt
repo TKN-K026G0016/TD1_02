@@ -32,5 +32,5 @@ BOSS_PARTS_V1
 "左履帯" "./resources/texture/boss/form4/boss_caterpiller.png" -352 -356 1 0 9 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
 "右履帯" "./resources/texture/boss/form4/boss_caterpiller.png" 351 -356 1 0 10 -1 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
 "連射砲・下部" "./resources/texture/boss/form4/part_cannon.png" -338 -218 1 0 11 2 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
-"反射カッター" "./resources/texture/boss/form2/arms/cutter2.png" 535 -17 1.64999998 0 12 3 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
+"反射カッター" "./resources/texture/boss/editor_parts/boss4_part13_0002.png" 494 -12 1.64999998 0 12 3 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
 "目" "./resources/texture/boss/form4/boss_eye.png" 261 -83 1 0 13 11 1 0 1 5 0 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0 1 1 1 12 1 0
