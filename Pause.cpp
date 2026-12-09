@@ -5,6 +5,7 @@
 #include "Stage.h"
 #include "common.h"
 #include "Se.h"
+#include "Bgm.h"
 
 #include <Novice.h>
 #include <cmath>
@@ -146,8 +147,11 @@ void InitPause(void) {
 	cursorY = menuY[0] + 38.0f;
 	selPunch = 0.0f;
 
+	//Se
 	PlaySe(SeType::Pause);
 
+	//Bgm一時停止
+	PauseBgm();
 }
 
 
@@ -161,6 +165,9 @@ void UpdatePause(void) {
 	if (!decided && state != PauseMode::Closing && CheckInputAction(InputAction::Pause)) {
 		state = PauseMode::Closing;
 		stateTime = 0.0f;
+
+		PlaySe(SeType::Cancel);
+
 	}
 
 	// 選ぶ・決定
@@ -213,6 +220,9 @@ void UpdatePause(void) {
 	if (state == PauseMode::Closing && stateTime >= kCloseTime) {
 		// 閉じ終わったらゲームへ(Playの初期化は通さないので、止まっていた続きから動く)
 		ChangeSceneImmediate(Scene::Play);
+
+		ResumeBgm();
+
 		return;
 	}
 
