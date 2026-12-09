@@ -365,6 +365,18 @@ namespace ExactPlayerMotion {
 	const float kStakeHpMax = 120.0f;                // 杭の耐久
 	const float kPeelNeedLen = 400.0f;               // 引きはがしに必要な2つの杭の距離
 	const float kPeelReadyPulse = 0.3f;               // 引きはがせる時の輪の脈動速度
+
+
+	// 「もう1本を！」ヒント
+	const int   kHintBigUntil = 2;       // 引きはがし成功回数がこれ未満 → 文字は最大サイズ
+	const int   kHintSmallFrom = 6;       // これ以上 → 最小サイズ(慣れたら控えめに)
+	const float kHintScaleMax = 1.5f;
+	const float kHintScaleMin = 0.7f;
+	const float kHintTextOffsetY = 34.0f;   // 杭マークの上へ離す距離
+	const int   kHintTexW = 320, kHintTexH = 64;   // hint_another.png のサイズ
+	static int  peelSuccessCount = 0;       // 引きはがし成功回数(リトライしても保持。リセットしない)
+
+
 	const float kPullBright = 0.35f;                 // 引っ張り中の触手の明るさ(白に寄せる割合)
 	const float kPullGlowSpeed = 0.3f;               // 引っ張り中の光の脈動速度
 	const float kPullGlowAlphaMin = 60.0f;           // 光の濃さの最小
@@ -2540,7 +2552,7 @@ namespace ExactPlayerMotion {
 			}
 		}
 		// 表示側(GetPeelNeedLen)用に、いまの杭の消耗を控える
-		for (int i = 0; i < kStakeNum && i < PeelEditor::kGripCapacity; ++i) {
+		for (int i = 0; i < kStakeNum; ++i) {
 			ExactPlayerBattle::stakeWearRate[i] = 1.0f - stakes[i].hp / kStakeHpMax;
 		}
 	}
