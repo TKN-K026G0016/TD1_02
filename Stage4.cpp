@@ -113,6 +113,25 @@ static DataAttackNapalmBullet dataAttackNapalmBullet;
 
 #pragma endregion
 
+#pragma region データ: 攻撃予告
+
+struct DataWarningEffect {
+	int createChargeEffectTimeMax = 25;
+	int createChargeEffectTimeMin = 6;
+	int reduceShootTimeValue = 5;
+	int createChargeEffectTime = createChargeEffectTimeMax;
+	int nextChargeAge = 1;
+
+	float sizeValueMax = 500.0f;
+	float easingSpeed = 0.04f;
+	
+	unsigned int napalmColor = 0xb73232FF;
+	unsigned int bulletColor = 0xb4a835FF;
+	unsigned int cutterColor = 0xb73232FF;
+};
+
+#pragma endregion
+
 void SetCameraZoomOverride(float zoom);   // Camera.cpp: 演出でカメラを寄せる(0で解除)
 void SetLargeArenaCameraFree(bool enabled);   // Camera.cpp: trueでステージ外も映す(撃破後イベント)
 
@@ -187,7 +206,7 @@ namespace {
 
 		// 0=連続ナパーム、1=連射、2=カッター、3=旧GP抜き、4=炸裂弾、5=ナパーム弾。
 		std::array<bool, 6> enabled = { { false, true, true, true, true, true } };
-		std::array<int, 6> warning = { { 75, 45, 45, 75, 60, 45 } };
+		std::array<int, 6> warning = { { 75, 45, 45, 75, 60, 120 } };
 		std::array<int, 3> damage = { { 15, 8, 10 } };
 
 		bool Valid() const {
@@ -249,7 +268,10 @@ namespace {
 		std::array<Shot, 96> shots{}; int bossHp = kBossMaxHp, frame = 0, attack = -1, age = 0, next = 0, removed = -1;
 		int rest = 90, warning = 0, stagger = 0;
 		FiringPattern firing{};
+
 		DataAttackExplosionBullet explosionAttack{};
+		DataWarningEffect dataWarningEffect{};
+
 		int previousScrewGrip[2] = { -1, -1 };
 		bool rushing = false;
 		std::bitset<PeelEditor::kTargetCount> customScrews{};
@@ -269,6 +291,7 @@ namespace {
 		DataForm4FinishRush rushData{};
 		DataForm4BlowAway blowData{};
 		DataForm4Return returnData{};
+
 
 #pragma endregion
 
@@ -467,6 +490,7 @@ namespace {
 		s.attack = -1;
 		s.age = 0; s.removed = -1;
 		s.explosionAttack = {};
+		s.dataWarningEffect = {};
 
 		TriggerExplosionBulletSight(false, {});
 	}
@@ -1187,6 +1211,51 @@ void Stage4::Update() {
 		if (s.attack >= 0) {
 			++s.age;
 			if (s.age == 1) s.firing = tuning.firing;
+
+#pragma region 予告演出
+
+			if (s.age < s.warning) {
+				// 対象の攻撃（連射弾・カッター・ナパーム弾）のみ実行
+				if (s.attack == 1 || s.attack == 2 || s.attack == 5) {
+					if (s.age >= s.dataWarningEffect.nextChargeAge) {
+						switch (s.attack) {
+						case 1: // 連射弾
+							CreateChargeEffect(emitter(1), s.dataWarningEffect.sizeValueMax, s.dataWarningEffect.easingSpeed, s.dataWarningEffect.bulletColor);
+
+							// SE再生
+							PlaySe(SeType::ShootBullet);
+
+							break;
+						case 2: // カッター
+							CreateChargeEffect(emitter(2), s.dataWarningEffect.sizeValueMax, s.dataWarningEffect.easingSpeed, s.dataWarningEffect.cutterColor);
+
+							// SE再生
+							PlaySe(SeType::FlyCutter);
+
+							break;
+						case 5: // ナパーム弾
+							CreateChargeEffect(emitter(0), s.dataWarningEffect.sizeValueMax, s.dataWarningEffect.easingSpeed, s.dataWarningEffect.napalmColor);
+							// SE再生
+							PlaySe(SeType::NapalmFlame);
+
+							break;
+						}
+
+						// 次回発生フレームを更新してから間隔を短縮
+						s.dataWarningEffect.nextChargeAge = s.age + s.dataWarningEffect.createChargeEffectTime;
+
+						if (s.dataWarningEffect.createChargeEffectTime > s.dataWarningEffect.createChargeEffectTimeMin) {
+							s.dataWarningEffect.createChargeEffectTime = (std::max)(
+								s.dataWarningEffect.createChargeEffectTimeMin,
+								s.dataWarningEffect.createChargeEffectTime - s.dataWarningEffect.reduceShootTimeValue
+							);
+						}
+					}
+				}
+			}
+
+#pragma endregion
+
 			const auto& p = s.firing;
 			const int elapsed = s.age - s.warning;
 			switch (s.attack) {
@@ -1475,7 +1544,7 @@ void Stage4::Draw() {
 
 	camera.Set(RenderCamera::Attack);
 	// 常時照準は描画しない。攻撃固有の予兆だけを表示する。
-	if ((s.attack == 0 || s.attack == 5) && s.age < s.warning) circle(emitter(0), 24.0f + s.age * 0.4f, 0xFA986CFF, false);
+	//if ((s.attack == 0 || s.attack == 5) && s.age < s.warning) circle(emitter(0), 24.0f + s.age * 0.4f, 0xFA986CFF, false);
 	if (s.attack == 0)for (int i = 0;i < s.firing.napalmStrikes;++i) {
 		const int t = s.age - s.warning - i * s.firing.napalmStrikeInterval; const float x = napalmX(i);
 		if (t < 0) { warningBox({ x,Floor + 5.0f }, NapalmHalfWidth * 2.0f, 10.0f, 0xF4C85AFF);warningBox({ x,(H + Floor) / 2 }, NapalmHalfWidth * 2.0f, H - Floor, 0xF4C85A66, false); }
@@ -1486,8 +1555,12 @@ void Stage4::Draw() {
 		}
 		else if (t < NapalmEnd) { for (int j = 0;j < 7;++j) { float h = 60.0f + 20.0f * std::fabs(std::sin(static_cast<float>(s.frame) * 0.18f + static_cast<float>(j)));fillRect({ x - 105.0f + 35.0f * static_cast<float>(j),Floor + h / 2 }, 30.0f, h, 0xFF8035A0); } }
 	}
-	if (s.attack == 1) { const Vector2 p = emitter(1);if (s.age < s.warning)circle(p, 20.0f + static_cast<float>(s.age) * 0.7f, 0xFFCB65FF, false);else if ((s.age - s.warning) % 55 % 6 < 2 && (s.age - s.warning) % 55 < 36) { circle(p, 38.0f, 0xFFB54AFF);circle(p, 18.0f, 0xFFF1B0FF); } }
-	if (s.attack == 2 && s.age < s.warning)circle(emitter(2), 25.0f + static_cast<float>(s.age), 0xD8E5F0FF, false);
+	if (s.attack == 1) { 
+		const Vector2 p = emitter(1);
+		/*if (s.age < s.warning)circle(p, 20.0f + static_cast<float>(s.age) * 0.7f, 0xFFCB65FF, false);else */
+		if ((s.age - s.warning) % 55 % 6 < 2 && (s.age - s.warning) % 55 < 36) { circle(p, 38.0f, 0xFFB54AFF);circle(p, 18.0f, 0xFFF1B0FF); } //マズルフラッシュ
+	}
+	//if (s.attack == 2 && s.age < s.warning)circle(emitter(2), 25.0f + static_cast<float>(s.age), 0xD8E5F0FF, false);
 	if (s.attack == 3 && s.removed >= 0 && s.age < s.warning + 20) {
 		const Vector2 a = emitter(3), target = gpPos[s.removed];
 		if (s.age < s.warning) {
@@ -1738,6 +1811,7 @@ void Stage4::DrawAttackPanel() {
 	ImGui::SliderInt("連続ナパーム後の待機(F)", &tuning.restAfter[0], kDefaultAttackRest, kMaxAttackRest);
 	ImGui::Separator();
 	ImGui::Checkbox("ナパーム弾", &tuning.enabled[5]);
+	ImGui::SliderInt("ナパーム弾の予兆(F)", &tuning.warning[5], 1, 180);
 	ImGui::SliderInt("ナパーム弾の直撃ダメージ", &tuning.napalmBulletDamage, 0, 100);
 	ImGui::SliderInt("ナパーム弾の発射数", &p.napalmShots, 1, 4);
 	ImGui::SliderInt("ナパーム弾の発射間隔(F)", &p.napalmInterval, 1, 120);

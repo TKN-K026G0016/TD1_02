@@ -130,6 +130,8 @@ enum class TextureType {
 	PartsPieceM,
 	PartsPieceS,
 
+	ChargeEffect,
+
 	//UI
 	PlayerHpGaugeFrame,
 	PlayerHpGaugeMeter,

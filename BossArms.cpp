@@ -213,7 +213,7 @@ private:
 
 	float hitRadius_ = 0.0f;
 
-	Timer breakTimer_{ 180 };
+	Timer breakTimer_{ 240 };
 
 	float easingT_ = 0.0f;
 

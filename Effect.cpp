@@ -1602,7 +1602,7 @@ void TriggerFlashPanel(void) {
 static void InitChargeEffect(void) {
 	chargeEffects.clear();
 
-	dataChargeEffect.texture = GetTexture(TextureType::ParticleCircle);
+	dataChargeEffect.texture = GetTexture(TextureType::ChargeEffect);
 }
 
 static void UpdateChargeEffect(void) {
