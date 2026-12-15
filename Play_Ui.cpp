@@ -234,9 +234,9 @@ void DrawPlayUi(void) {
 }
 
 void DrawPlayUiAsBackground(void) {
-	for (int i = 0; i < kPeelOffGuideLimit; i++) {
-		peelOffGuide[i].Draw();
-	}
+	//for (int i = 0; i < kPeelOffGuideLimit; i++) {
+	//	peelOffGuide[i].Draw();
+	//}
 }
 
 #pragma region 関数: PlayerHpGauge
