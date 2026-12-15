@@ -139,7 +139,7 @@ bool PortalArena::Update() {
     const PortalCommands commands = input_.Read();
     connected_ = commands.connected;
     mashPulse_ = commands.mashTap;
-    if (commands.reset) return true;
+    //if (commands.reset) return true;
 
     Vector2 points[kMaxAnchors + kEditorGripCapacity + PeelEditor::kTargetCount] = {};
     const int anchorCount = ActiveAnchorCount();

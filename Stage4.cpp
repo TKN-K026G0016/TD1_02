@@ -1123,7 +1123,9 @@ void Stage4::Update() {
 		return;
 	}
 	SyncTargets();
-	if (arena.Update()) { RetryStage(); return; }
+	if (arena.Update()) { 
+		RetryStage(); return; 
+	}
 	auto& player = arena.GetPlayer();s.p = player.GetPosition();
 	updatePatrol();
 	SyncTargets();
