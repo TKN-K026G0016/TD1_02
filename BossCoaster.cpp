@@ -111,7 +111,7 @@ static TackleManager tackleManager;
 #pragma region データ: 攻撃選出
 
 //前回の攻撃(0:突進(ヨコ)　1:突進(タテ) 2:反射カッター 3: ミサイル)
-static int preAttackNum = -1;
+static int coolTime[4] = {0, 0, 0, 0};
 
 #pragma endregion
 
@@ -168,9 +168,13 @@ void Boss::ChooseAttackStage2() {
 	//同じのが抽選されたらもう一度
 	while (1) {
 		randomNum = GetRand(0, 3);
-		if (preAttackNum != randomNum) {
-			preAttackNum = randomNum;
+		if (coolTime[randomNum] <= 0) {
+			//クールタイムを下げる
+			for (int i = 0; i < 4; i++) {
+				coolTime[i]--;
+			}
 
+			coolTime[randomNum] = 2;
 			break;
 		}
 	}
@@ -519,7 +523,9 @@ void Boss::StartCoasterStage() {
 	armorPlates_ = 3;
 	for (int i = 1; i < BossStage1::kArmorPlates; ++i) armorAttached_[i] = true;
 
-	preAttackNum = -1;
+	for (int i = 0; i < 4; i++) {
+		coolTime[i] = 0;
+	}
 
 	//最初はFlameInから
 	ChangeState(BossState::FrameInForm2);
