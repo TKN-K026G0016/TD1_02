@@ -32,8 +32,7 @@ namespace {
     // 定数
     // ------------------------------------------------------------------
     constexpr float kPi = 3.14159265f;
-    constexpr int kStepNum = 6;                  // 0〜5
-    constexpr int kStepHit = 5;                  // 当たり判定デモ
+    constexpr int kStepNum = 4;                  // 0〜3(移動 → 巻き取り → 飛び出し → 引きはがし)
     constexpr int kLineMax = 3;                  // 1ステップのセリフ最大数
     constexpr int kLineRowH = 40;                // セリフ1行の高さ
     constexpr int kRevealSpeed = 22;             // 文字送りの速さ
@@ -41,24 +40,23 @@ namespace {
     constexpr int kLineX = 190, kLineY = 78, kLineW = 900;
     constexpr int kTransHalf = 26;               // 幕が閉じ切るまで
     constexpr int kTransLen = 52;                // 幕の転換の長さ
-    constexpr int kPriorityNeed = 2;             // 「後に出した触手が勝つ」を何回見せるか
-    constexpr int kPeelRounds = 6;               // 引きはがしを何回成功させるか(数をこなして覚えさせる)
-    constexpr int kStakeRespawnWait = 180;       // 取れた杭が復活するまで(3秒)
+    constexpr int kPeelRounds = 4;               // 引きはがしを何回成功させるか
+    constexpr int kStakeRespawnWait = 60;        // 取れた杭が復活するまで(1秒。旧3秒)
     constexpr int kPeelRoundWait = kStakeRespawnWait;   // 成功してから次のラウンドが始まるまで(杭の復活と同時にやり直す)
     constexpr int kPeelPopLen = 50;              // 「お見事!」を出している長さ
     constexpr float kLaunchGoalDist = 150.0f;    // 「飛び出し」で、この距離以上巻き取ってから離す
     constexpr int kReelGoalFrames = 30;          // 「巻き取り」で、巻き取り続けるフレーム数
-    constexpr int kFreeTentMoveFrames = 420;     // 「自由練習」で、触手の巻き取りで動くフレーム数(合計。60fpsで7秒ぶん飛び回ったら終了)
     constexpr int kOkOutFrames = 14;             // 「OK!」が縮んで消えるまで
-    constexpr int kHitDemoLen = 840;             // 当たり判定デモ1周
-    constexpr int kHitDemoLoops = 3;             // この周数を見たら自動で終わる
-    constexpr int kHitBossStart = 540;           // ボス本体が横切り始める
-    constexpr int kHitBossFrames = 270;          // 横切る長さ(ゆっくり=突進ではない)
+    constexpr int kHitBossFrames = 270;          // 横切る長さ
     constexpr float kHitBossFromX = 1600.0f, kHitBossToX = -250.0f;   // 全パーツが画面外から画面外へ
-    constexpr int kHitNextT = 760;               // ボスが通り抜けるのを見てから「次へ」を出す
-    constexpr float kPeelGuideEase = 0.08f;      // 円が広がる速さ(Play_Ui の PeelOffGuide と同じ)
     constexpr int kAutoNextFrames = 420;         // 「OK!」から自動で進むまで(60fpsで7秒)
     constexpr int kAutoNextGaugeStart = 30;      // 自動で進むゲージを出し始める(OK!から)フレーム
+    constexpr float kEndBossLift = 170.0f;       // 終了画面で、ボス本体をプレイヤーの体の高さより上へ上げる量
+    constexpr int kNextLockFrames = 180;         // 実践が始まってから(メッセージを抜けてから)、エンター/Bで次へ進められない長さ(3秒。OK!が出たら途中でも解除)
+    constexpr int kEndBossDelay = 40;            // ボスの場面で、ボス本体がゆっくり横切り始めるまで
+    constexpr int kBossSceneLen = kEndBossDelay + kHitBossFrames + 60;   // ボスの場面の長さ。終わったら終了メッセージ
+    constexpr int kStakeFadeFrames = 30;         // 杭がフェードで現れる長さ
+    constexpr int kStakeOutFrames = 24;          // 杭がフェードで消える長さ(ボスの場面・終了へ移る時)
     constexpr int kSkipKey = DIK_TAB;            // スキップのキー
     constexpr PadButton kPadSkip = kPadButton4;  // スキップのボタン(スタート)
 
@@ -67,10 +65,10 @@ namespace {
     constexpr int kTotal = kAnchorSlots + PeelEditor::kTargetCount;
 
     // 画像のファイル番号。最後の要素は終了メッセージ(旧チュートリアルの画像と混ざらないよう 31 から)
-    const int kFileNo[kStepNum + 1] = { 31, 32, 33, 35, 34, 36, 37 };   // 4番目(引きはがし)=35 / 5番目(自由練習)=34 の画像を使う
+    const int kFileNo[kStepNum + 1] = { 31, 32, 33, 35, 37 };   // 4番目(引きはがし)=35 / 最後は終了メッセージ=37
 
-    enum Phase { kTalk, kPractice, kEnd };
-    enum Step { kStepReel = 1, kStepLaunch = 2, kStepPeel = 3, kStepFree = 4 };
+    enum Phase { kTalk, kPractice, kBoss, kEnd };   // kBoss=ボス本体のすり抜けを見せる場面(セリフなし)
+    enum Step { kStepReel = 1, kStepLaunch = 2, kStepPeel = 3 };
 
     // 画面座標系(Y下向き)の寸法
     constexpr float kFloorY = 656.0f;
@@ -96,11 +94,6 @@ namespace {
     constexpr int kBoardLabelW = 200, kBoardLabelH = 40;
     constexpr int kFrameSize = 48, kFrameCorner = 12;
 
-    // 当たり判定デモ
-    constexpr float kDemoPlayerX = 300.0f, kDemoPlayerY = 436.0f, kDemoGpY = 240.0f, kDemoEnemyX = 1000.0f;
-    constexpr int kDemoEnemyW = 96, kDemoEnemyH = 128, kDemoBulletSprite = 24;
-    constexpr float kDemoBulletSpeed = 8.0f, kDemoBarrelDy = 6.0f, kDemoMuzzleDx = 56.0f;
-    constexpr float kBulletRadius = 12.0f;
 
     // 確認画面
     constexpr int kWakabaW = 130, kWakabaH = 290, kWakabaInFrames = 18;
@@ -112,25 +105,19 @@ namespace {
     constexpr int kKeyLeft = 1, kKeyRight = 2, kKeyUp = 4, kKeyDown = 8;
     constexpr int kKeyJump = 16, kKeyTentL = 32, kKeyTentR = 64, kKeyRelease = 128;
 
-    // ステップごとの配置(画面座標。Y下向き)
+    // ステップごとの配置(画面座標。Y下向き)。杭は固定位置
     constexpr Vector2 kGpReel = { 820.0f, 300.0f };        // 1 巻き取り
     constexpr Vector2 kGpLaunch = { 820.0f, 220.0f };      // 2 飛び出し
-    constexpr Vector2 kGpSwing1 = { 320.0f, 520.0f };      // 5 自由練習(優先ルール)
-    constexpr Vector2 kGpSwing2 = { 560.0f, 230.0f };
-    constexpr Vector2 kGpSwing3 = { 800.0f, 520.0f };
-    // 開始位置(x=560)から左右に等距離。2本の間は 480px(半径 400px の円からはっきり外に出る)にして、立ったまま両方に届くようにする
-    constexpr Vector2 kStakePeelA = { 800.0f, 520.0f };    // 4 引きはがし: 右の杭
-    constexpr Vector2 kStakePeelB = { 320.0f, 520.0f };    // 4 引きはがし: 左の杭(Aから480px=円の外)
+    // 2本の間は 480px にして、立ったまま両方に届くようにする
+    constexpr Vector2 kStakePeelA = { 800.0f, 520.0f };    // 3 引きはがし: 右の杭
+    constexpr Vector2 kStakePeelB = { 320.0f, 520.0f };    // 3 引きはがし: 左の杭
 
-    struct StepDef { float startX; int count; Vector2 gp[3]; };
-    constexpr Vector2 kNone = { 0.0f, 0.0f };
+    struct StepDef { float startX; int count; };               // startX は最初の1回の開始位置と、お手本の立ち位置
     const StepDef kSteps[kStepNum] = {
-        { 200.0f, 0, { kNone, kNone, kNone } },                              // 0 移動・ジャンプ
-        { 560.0f, 1, { kGpReel, kNone, kNone } },                            // 1 触手を撃って巻き取る
-        { 640.0f, 1, { kGpLaunch, kNone, kNone } },                          // 2 巻き取ってから離して飛び出す
-        { 560.0f, 2, { kStakePeelA, kStakePeelB, kNone } },                  // 3 引きはがし(数をこなす)
-        { 560.0f, 3, { kGpSwing1, kGpSwing2, kGpSwing3 } },                  // 4 自由に動き回る(後に出した触手が優先)
-        { 200.0f, 0, { kNone, kNone, kNone } },                              // 5 当たり判定デモ(本体は隠す)
+        { 200.0f, 0 },    // 0 移動・ジャンプ
+        { 560.0f, 1 },    // 1 触手を撃って巻き取る
+        { 640.0f, 1 },    // 2 巻き取ってから離して飛び出す
+        { 560.0f, 2 },    // 3 引きはがし(数をこなす)
     };
 
     // ------------------------------------------------------------------
@@ -145,14 +132,12 @@ namespace {
         float tentP[2];
         Vector2 tentTarget[2];
     };
-    const int kGhostLoop[kStepNum] = { 240, 240, 300, 280, 260, 1 };
+    const int kGhostLoop[kStepNum] = { 240, 240, 300, 280 };
     const int kStepKeyMask[kStepNum] = {
         kKeyLeft | kKeyRight | kKeyJump,
         kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
         kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
         kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
-        kKeyUp | kKeyDown | kKeyLeft | kKeyRight | kKeyTentL | kKeyTentR,
-        0,
     };
 
     float Clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
@@ -216,33 +201,6 @@ namespace {
             }
             Shot(1, kGpLaunch, t, 30, 82);
             break;
-        case kStepFree: {
-            // 左の杭→右の杭の順につかみ、両方押したまま引き合う。後に出した右が勝ち、先の左は外れる
-            const Vector2 s1 = kGpSwing1, s3 = kGpSwing3;
-            const Vector2 nearL = { s1.x + 130.0f, s1.y + 50.0f };
-            const Vector2 nearR = { s3.x - 130.0f, s3.y + 50.0f };
-            if (t >= 20 && t < 70) g.keys |= kKeyUp | kKeyLeft;
-            if (t >= 75 && t < 170) g.keys |= kKeyUp | kKeyRight;
-            if (t >= 20 && t < 170) g.keys |= kKeyTentL;
-            if (t >= 75 && t < 170) g.keys |= kKeyTentR;
-            if (t >= 30 && t < 75) {
-                const float p = Clamp01((t - 30) / 45.0f);
-                g.pos = { Lerpf(sx0, nearL.x, p), Lerpf(gy, nearL.y, p) };
-            }
-            else if (t >= 75 && t < 170) {
-                const float p = Clamp01((t - 90) / 80.0f);
-                g.pos = { Lerpf(nearL.x, nearR.x, p), Lerpf(nearL.y, nearR.y, p) };
-            }
-            else if (t >= 170) {
-                const float p = Clamp01((t - 190) / 60.0f);
-                g.pos = { Lerpf(nearR.x, sx0, p), Lerpf(nearR.y, gy, p) };
-                g.faceRight = false;
-            }
-            else g.pos = { sx0, gy };
-            Shot(0, s1, t, 20, 125);       // 先に出した左は途中で外れる
-            Shot(1, s3, t, 75, 175);
-            break;
-        }
         case kStepPeel: {
             // 立ったまま左右の杭を続けてつかみ、Bを巻き続ける。Aの縄が張って止まると、Aが抜ける
             const Vector2 pullP = { sx0 + (kStakePeelA.x - sx0) * 0.12f, gy + (kStakePeelA.y - gy) * 0.12f };
@@ -293,15 +251,12 @@ namespace {
     int texOk = -1, texNext = -1, texNextPad = -1, texTry = -1, texWipe = -1, texComplete = -1;
     int texSkipKey = -1, texSkipPad = -1, texBtnB = -1;
     int texFrame = -1, texArrow = -1, texPad = -1, texGhostLabel = -1;
-    int texHitBody = -1, texHitRing = -1, texBullet = -1, texEnemy = -1, texPopHit = -1, texPopThrough = -1;
+    int texPopThrough = -1;
     int texPeelNow = -1, texPeelNeed = -1, texPeelSlash = -1, texPeelPx = -1;
     int texWakabaL = -1, texWakabaR = -1, texConfirmText = -1, texChoiceYes = -1, texChoiceNo = -1, texCursor = -1;
     int texPeelNice = -1, texStampOn = -1, texStampOff = -1;   // 「OK!」演出・引きはがしの回数表示
-    int texBadgeFirst = -1, texBadgeSecond = -1;   // 優先ルール練習の表示
-    int freeHintTex[3] = { -1, -1, -1 };
     int texGripMark = -1, texLR = -1, texBlock = -1, texStake = -1, texNumber = -1;
-    int hitCapTex[3] = { -1, -1, -1 };
-    int texHitBossCap = -1, texPeelOutHint = -1, texPeelOutMark = -1, texGoalFree = -1;
+    int texHitBossCap = -1, texPeelFarHint = -1, texPeelFarMark = -1;
     int peelGuideTex[6] = { -1, -1, -1, -1, -1, -1 };
     int keyTex[8] = {};
     int padKeyTex[5] = {};
@@ -341,12 +296,6 @@ namespace {
         texPad = Tex("stage/stage_pad.png");
         texOk = Tex("ok_banner.png");                 // 256x256(中心に帯)
         texPeelNice = Tex("peel_nice.png");           // 256x256 「お見事!」
-        texBadgeFirst = Tex("ui/badge_first.png");    // 190x40 「先に出した触手」
-        texBadgeSecond = Tex("ui/badge_second.png");  // 190x40 「後に出した触手(優先)」
-        for (int i = 0; i < 3; ++i) {
-            char n[48];
-            std::snprintf(n, sizeof(n), "ui/free_hint_%d.png", i + 1); freeHintTex[i] = Tex(n);   // 460x40
-        }
         texStampOn = Tex("peel_stamp_on.png");        // 64x64 引きはがし成功の印
         texStampOff = Tex("peel_stamp_off.png");      // 64x64 まだの印
         texNext = Tex("prompt_next.png");
@@ -360,14 +309,8 @@ namespace {
         texGhostLabel = Tex("ghost_label.png");
         // 追加画像
         texHitBossCap = Tex("hit_cap_boss.png");           // 620x72
-        texPeelOutHint = Tex("ui/peel_outside_hint.png");  // 620x56
-        texPeelOutMark = Tex("ui/peel_outside_mark.png");  // 160x40
-        texGoalFree = Tex("goal_free_move.png");           // 640x52
-        texHitBody = Tex("hit_body.png");
-        texHitRing = Tex("hit_ring.png");
-        texBullet = Tex("hit_bullet.png");
-        texEnemy = Tex("hit_enemy.png");
-        texPopHit = Tex("hit_pop_hit.png");
+        texPeelFarHint = Tex("ui/peel_far_hint.png");      // 620x56
+        texPeelFarMark = Tex("ui/peel_far_mark.png");      // 160x40
         texPopThrough = Tex("hit_pop_through.png");
         texPeelNow = Tex("peel_now.png");
         texPeelNeed = Tex("peel_need.png");
@@ -382,7 +325,6 @@ namespace {
         const char* peelGuide[6] = { "ui/guide_peel_1.png", "ui/guide_peel_2_L.png", "ui/guide_peel_2_R.png",
                                      "ui/guide_peel_2_Q.png", "ui/guide_peel_2_E.png", "ui/guide_peel_3.png" };
         for (int i = 0; i < 6; ++i) peelGuideTex[i] = Tex(peelGuide[i]);
-        for (int i = 0; i < 3; ++i) { char n[32]; std::snprintf(n, sizeof(n), "hit_cap_%d.png", i + 1); hitCapTex[i] = Tex(n); }
         for (int i = 0; i < 8; ++i) { char n[48]; std::snprintf(n, sizeof(n), "key_%s.png", kKeyLayout[i].file); keyTex[i] = Tex(n); }
         for (int i = 0; i < 5; ++i) { char n[48]; std::snprintf(n, sizeof(n), "pad_%s.png", kPadLayout[i].file); padKeyTex[i] = Tex(n); }
         labelTex[0][0] = Tex("label_tent.png");  labelTex[0][1] = Tex("label_move.png");
@@ -450,28 +392,29 @@ namespace {
     int msgOpenT = 0, lineRevealT = 0, practiceT = 0, okT = -1;
     int transT = -1, transNext = 0;
     bool goalDone = false;
+    int stakeOutT[kAnchorSlots] = { -1, -1, -1 };        // 杭がフェードアウトしてからのフレーム(-1=していない)
+    float stakeOutA[kAnchorSlots] = {};                   // フェードアウト開始時の濃さ(0〜1)
+    int stakeFadeT[kAnchorSlots] = { kStakeFadeFrames, kStakeFadeFrames, kStakeFadeFrames };   // 杭が現れてからのフレーム(フェードイン)
+    // 終了画面(ボス本体はすり抜ける、の見せ場)
+    int endT = 0, endPassT = -1;
+    bool endPassed = false;            // ボスがプレイヤーを通り過ぎて「すり抜け」が出たか(出るまでスキップできない)
+    float endPlayerX = 560.0f, endBodyCy = 520.0f, endBossPrevX = kHitBossFromX;
+    float bossBaseCy = 0.0f;           // 立っている時の体の高さ(画面Y)。ボスはこの高さを基準にして、ジャンプしても動かさない
 
     // 達成イベント
     bool evMoved, evJumped, evReeled, evReelLaunch;
     int moveFrames = 0;
-    int tentMoveFrames = 0;            // 触手の巻き取りで動いたフレーム数
     int reelFrames = 0;                // 巻き取っているフレーム数
     float reelDist = 0.0f;             // いまの巻き取りで進んだ距離(目安)
     int peelCount = 0;                 // 引きはがしの成功回数
     int peelWait = 0;                  // 成功してから次のラウンドまでの待ち
     int peelPopT = -1;                 // 「お見事!」の経過フレーム(-1=出していない)
     int heldIdx[2] = { -1, -1 };       // 各手が掴んでいる杭(-1=なし)
-    int priorityCount = 0;             // 「後に出した触手が勝つ」を見た回数
-    int priPopT = -1;                  // 「後が勝ち!」の経過フレーム(-1=出していない)
     int grabOrder[2] = { 0, 0 };       // 掴んだ順(大きいほど後)
     int grabCounter = 0;
     int prevGrip[2] = { -1, -1 };
     bool wasReeling[2] = { false, false };
     const Vector2 kHidden = { 100000.0f, 100000.0f };
-    // ネジの円(手ごと)。t: 0=閉じている 1=広がり切った
-    float peelRingT[2] = { 0.0f, 0.0f };
-    Vector2 peelRingPos[2] = {};      // 画面座標
-    int peelRingStake[2] = { -1, -1 };    // 円の中心にしている杭
 
     Vector2 ToScr(Vector2 w) { return { w.x, 720.0f - w.y }; }
     int RoundPx(float v) { return static_cast<int>(std::floor(v + 0.5f)); }
@@ -709,51 +652,96 @@ namespace {
         ShakeCamera(9.0f, 13);
     }
 
-    void SetupStep(int s) {
+    // resetPlayer: 最初の1回だけ true(開始位置へ置く)。それ以外はプレイヤーを動かさず、杭だけ置き直す
+    void SetupStep(int s, bool resetPlayer = false) {
         step = s; phase = kTalk; line = 0; timer = 0; goalDone = false;
+        ExactPlayerBattle::SetScriptedInput(false, false);
         msgOpenT = 0; lineRevealT = 0; practiceT = 0; okT = -1;
         evMoved = evJumped = evReeled = evReelLaunch = false;
-        moveFrames = 0; tentMoveFrames = 0; reelFrames = 0; reelDist = 0.0f;
-        priorityCount = 0; priPopT = -1; grabOrder[0] = grabOrder[1] = 0; grabCounter = 0;
+        moveFrames = 0; reelFrames = 0; reelDist = 0.0f;
+        grabOrder[0] = grabOrder[1] = 0; grabCounter = 0;
         peelCount = 0; peelWait = 0; peelPopT = -1;
         for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasReeling[h] = false; heldIdx[h] = -1; }
-        for (int i = 0; i < kAnchorSlots; ++i) stakeRespawnT[i] = -1;
-        peelRingT[0] = peelRingT[1] = 0.0f;
-        peelRingStake[0] = peelRingStake[1] = -1;
+        for (int i = 0; i < kAnchorSlots; ++i) { stakeRespawnT[i] = -1; stakeOutT[i] = -1; }
 
         const StepDef& d = kSteps[s];
-        ExactPlayerBattle::SetStartX(d.startX);        // 開始位置
-        ExactPlayerBattle::Reset();
+        if (resetPlayer) {
+            ExactPlayerBattle::SetStartX(d.startX);    // 開始位置
+            bossBaseCy = 0.0f;
+            ExactPlayerBattle::Reset();
+        }
+        else {                                         // プレイヤーは動かさない。触手を離し、杭の状態だけ戻す
+            ExactPlayerBattle::RequestReleaseAllGrips();
+            for (int i = 0; i < kAnchorSlots; ++i) ExactPlayerBattle::RequestResetStake(i);
+        }
+        Vector2 gp[kAnchorSlots] = {};
+        if (s == kStepReel) gp[0] = kGpReel;
+        else if (s == kStepLaunch) gp[0] = kGpLaunch;
+        else if (s == kStepPeel) { gp[0] = kStakePeelA; gp[1] = kStakePeelB; }
 
         for (int i = 0; i < kAnchorSlots; ++i) anchorOn[i] = false;
         for (int i = 0; i < d.count && i < kAnchorSlots; ++i) {
-            anchors[i] = { d.gp[i].x, 720.0f - d.gp[i].y };   // 画面座標 → ワールド座標
+            anchors[i] = { gp[i].x, 720.0f - gp[i].y };   // 画面座標 → ワールド座標
             anchorOn[i] = true;
+            // フェードで現れる。幕の転換中は幕が開き切るまで待ってから始める(幕に隠れてフェードが見えなくなるのを防ぐ)
+            stakeFadeT[i] = (transT >= 0) ? -(kTransLen - kTransHalf) : 0;
         }
     }
 
-    // 引きはがしの練習: 1回成功したら最初の位置・杭の状態に戻して、もう一度
+    // 引きはがしの練習: 1回成功したら杭を復活させて、もう一度(プレイヤーは動かさない)
+    // つかんだままのボタンを離さない限り、触手は離さない(掴んでいる杭は触らず、掴みの記録もそのまま)
     void ResetPeelRound() {
-        ExactPlayerBattle::SetStartX(kSteps[kStepPeel].startX);
-        ExactPlayerBattle::Reset();                    // プレイヤー・触手・杭の耐久/外れ状態を最初に戻す
-        for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasReeling[h] = false; heldIdx[h] = -1; }
+        for (int i = 0; i < kAnchorSlots; ++i) {
+            if (heldIdx[0] == i || heldIdx[1] == i) continue;                            // 今つかんでいる杭は、そのまま
+            ExactPlayerBattle::RequestResetStake(i);                                     // 杭の耐久・外れ状態を最初に戻す
+        }
         for (int i = 0; i < kAnchorSlots; ++i) stakeRespawnT[i] = -1;
+    }
+
+    // 見えている杭をフェードアウトさせ始める(本物は消し、代わりに薄くなる絵を描く)。取れて待っている杭は対象外
+    void StartStakeFadeOut() {
+        for (int i = 0; i < kAnchorSlots; ++i) {
+            if (!anchorOn[i] || stakeRespawnT[i] >= 0) continue;
+            stakeOutT[i] = 0;
+            stakeOutA[i] = Clamp01(float(stakeFadeT[i]) / kStakeFadeFrames);
+        }
+    }
+
+    // ボス本体の場面へ。杭を消し、プレイヤーはその場のまま、ボスがゆっくり横切る(すり抜ける)
+    void EnterBoss() {
+        phase = kBoss; line = 0; msgOpenT = 0; lineRevealT = 0; practiceT = 0; okT = -1;
+        ExactPlayerBattle::SetScriptedInput(false, false);
+        endT = 0; endPassT = -1; endPassed = false; endBossPrevX = kHitBossFromX;
+        StartStakeFadeOut();
+        for (int i = 0; i < kAnchorSlots; ++i) { anchorOn[i] = false; stakeRespawnT[i] = -1; }
+        for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasReeling[h] = false; heldIdx[h] = -1; }
+        ExactPlayerBattle::RequestReleaseAllGrips();
+    }
+
+    // 終了メッセージへ(ボスの場面は終わり。杭を消してプレイヤーはそのまま)
+    void EnterEnd() {
+        phase = kEnd; line = 0; msgOpenT = 0; lineRevealT = 0; practiceT = 0; okT = -1;
+        ExactPlayerBattle::SetScriptedInput(false, false);
+        ExactPlayerBattle::SetPlayerShake(0.0f, 0.0f);
+        endPassT = -1;
+        StartStakeFadeOut();
+        for (int i = 0; i < kAnchorSlots; ++i) { anchorOn[i] = false; stakeRespawnT[i] = -1; }
+        for (int h = 0; h < 2; ++h) { prevGrip[h] = -1; wasReeling[h] = false; heldIdx[h] = -1; }
+        ExactPlayerBattle::RequestReleaseAllGrips();
+    }
+
+    // 次の場面へ。垂れ幕もフラッシュも使わず、プレイヤーはその場のまま始める
+    void GoNext() {
+        if (step + 1 < kStepNum) SetupStep(step + 1);
+        else EnterBoss();                              // 最後の練習のあとは、ボス本体の場面へ
     }
 
     // スナップショットから達成状況を調べる(tentHold: 各触手のボタンを押しているか)
     void EvaluateEvents(const ExactPlayerBattle::Snapshot& snap, const bool* tentHold) {
+        (void)tentHold;
         bool grip[2];
         bool anyPulling = false;
         for (int h = 0; h < 2; ++h) grip[h] = snap.handGripIndex[h] >= 0;
-
-        // 後に出した触手が勝つ: 前のフレームは両方掴んでいたのに、先に掛けた方だけが外れた(ボタンは押したまま)
-        if (prevGrip[0] >= 0 && prevGrip[1] >= 0) {
-            const int older = grabOrder[0] < grabOrder[1] ? 0 : 1, newer = 1 - older;
-            if (!grip[older] && grip[newer] && tentHold[older] && phase == kPractice) {
-                ++priorityCount;
-                priPopT = 0;
-            }
-        }
 
         for (int h = 0; h < 2; ++h) {
             const int idx = snap.handGripIndex[h];
@@ -779,15 +767,12 @@ namespace {
 
         if (std::fabs(snap.velocity.x) > 1.0f) ++moveFrames;
         if (moveFrames >= 40) evMoved = true;
-        // 歩き・ジャンプだけでは増えない。触手が巻き取っていて、実際に体が動いている時だけ数える
-        if (anyPulling && std::sqrt(snap.velocity.x * snap.velocity.x + snap.velocity.y * snap.velocity.y) > 1.0f) ++tentMoveFrames;
         if (snap.velocity.y > 10.0f) evJumped = true;                         // ワールドは上が+
 
         // 解説中の操作は数えない
         if (phase != kPractice) {
             evMoved = evJumped = evReeled = evReelLaunch = false;
-            moveFrames = 0; tentMoveFrames = 0; reelFrames = 0; reelDist = 0.0f;
-            priorityCount = 0;
+            moveFrames = 0; reelFrames = 0; reelDist = 0.0f;
         }
     }
 
@@ -1009,151 +994,11 @@ namespace {
         }
     }
 
-    void DrawHitDemo() {
-        const int dt = timer % kHitDemoLen;
-        const float dpx = kDemoPlayerX, dpy = kDemoPlayerY;
-        const Vector2 base = { dpx, dpy }, gpPos = { dpx, kDemoGpY };
-        const bool demoOut = dt >= 170 && dt < 420;
-        const bool bodyActive = dt < 170 || dt >= 420;
-        float ext = 0.0f;
-        if (dt >= 170 && dt < 410) ext = Clamp01((dt - 170) / 10.0f);     // 触手はすばやく伸びる
-        else if (dt >= 410 && dt < 420) ext = 1.0f - (dt - 410) / 10.0f;
-
-        // 本編の被弾円の中心: 足元から絵の高さの半分だけ上(ExactPlayerBattle::BodyDamageCenter と同じ)
-        float bodyCy = dpy;
-        {
-            const int idleTex = AssetEditor::Handle(AssetEditor::PlayerIdle);
-            if (idleTex >= 0) {
-                const AssetEditor::Slot slot = AssetEditor::PlayerSlotForHandle(idleTex);
-                const AssetEditor::FrameSource fs = AssetEditor::GetFrame(slot, 0);
-                bodyCy = dpy + kPlayerHalfH - fs.h * AssetEditor::Scale(slot) * 0.5f;
-            }
-        }
-
-        Vector2 dPath[kTentacleSeg + 1], fPath[kTentacleSeg + 1];
-        float dLen = 0.0f, fLen = 0.0f;
-        Vector2 dGate = { 0, 0 }, dDir = { 0, -1 }, fGate = { 0, 0 }, fDir = { 0, -1 };
-        MakeTentaclePath(0, base, gpPos, 1.0f, fPath, fLen, fGate, fDir);
-        const Vector2 fullTip = fPath[kTentacleSeg];
-        if (ext > 0.0f) MakeTentaclePath(0, base, gpPos, ext, dPath, dLen, dGate, dDir);
-        const Vector2 tipNow = ext > 0.0f ? dPath[kTentacleSeg] : fullTip;
-
-        const float enemyX = kDemoEnemyX, lowEy = dpy, upEy = fullTip.y - kDemoBarrelDy;
-        const float lowBulletY = lowEy + kDemoBarrelDy, upBulletY = fullTip.y;
-        const float muzzleX = enemyX - kDemoMuzzleDx;
-
-        for (int ti = -2; ti < 2; ++ti) {              // 足場
-            const int tx = RoundPx(dpx) + ti * kTileSize, ty = RoundPx(dpy + kPlayerHalfH);
-            GameViewport::DrawQuad(tx, ty, tx + kTileSize, ty, tx, ty + kTileSize, tx + kTileSize, ty + kTileSize, 0, 0, kTileSize, kTileSize, texBlock, 0xFFFFFFFF);
-        }
-        for (int e = 0; e < 2; ++e) {
-            const float ey = e == 0 ? lowEy : upEy;
-            for (int ti = -1; ti < 1; ++ti) {
-                const int tx = RoundPx(enemyX) + ti * kTileSize, ty = RoundPx(ey + kDemoEnemyH * 0.5f);
-                GameViewport::DrawQuad(tx, ty, tx + kTileSize, ty, tx, ty + kTileSize, tx + kTileSize, ty + kTileSize, 0, 0, kTileSize, kTileSize, texBlock, 0xFFFFFFFF);
-            }
-        }
-        const int fireA = 30, fireB = 230, fireC = 330;
-        const float damageRadius = PortalPlayer::DamageRadius();
-        const float bodyContactR = damageRadius + kBulletRadius;          // 弾が本体の円に触れる位置(円どうしの当たり)
-        const float bodyDy = lowBulletY - bodyCy;
-        const float bodyHitX = dpx + std::sqrt(bodyContactR * bodyContactR > bodyDy * bodyDy ? bodyContactR * bodyContactR - bodyDy * bodyDy : 0.0f);
-        const float tipHitX = fullTip.x + damageRadius + kBulletRadius;
-        const int hitA = fireA + static_cast<int>((muzzleX - bodyHitX) / kDemoBulletSpeed);
-        const int passB = fireB + static_cast<int>((muzzleX - dpx) / kDemoBulletSpeed);
-        const int hitC = fireC + static_cast<int>((muzzleX - tipHitX) / kDemoBulletSpeed);
-        const int fireT[3] = { fireA, fireB, fireC };
-        for (int e = 0; e < 2; ++e) {                  // ミニ敵
-            const float ey = e == 0 ? lowEy : upEy;
-            float recoil = 0.0f;
-            for (int bi = 0; bi < 3; ++bi) {
-                const bool fromLow = bi < 2;
-                if (fromLow == (e == 0) && dt >= fireT[bi] && dt < fireT[bi] + 5) recoil = 4.0f;
-            }
-            DrawSpr(texEnemy, enemyX + recoil, ey, kDemoEnemyW, kDemoEnemyH, 1.0f, 1.0f, 0xFFFFFFFF);
-        }
-        if (texStake >= 0) {                           // 杭
-            const int x = RoundPx(gpPos.x) - kTileSize / 2, y = RoundPx(gpPos.y) - kTileSize / 2;
-            GameViewport::DrawQuad(x, y, x + kTileSize, y, x, y + kTileSize, x + kTileSize, y + kTileSize, 0, 0, kTileSize, kTileSize, texStake, 0x9CB8FFFF);
-        }
-        if (ext > 0.0f) {                              // 触手
-            DrawGateAt(dGate, dDir, Clamp01(ext * 4.0f), kTentColor[0]);
-            DrawTentacleCurve(dPath, dLen, kTentColor[0]);
-        }
-        // 最後の念押し: ボス本体がゆっくり横切る(突進していないので当たらない)
-        const bool bossScene = dt >= kHitBossStart;
-        const float bossX = Lerpf(kHitBossFromX, kHitBossToX, Clamp01(float(dt - kHitBossStart) / kHitBossFrames));
-        if (bossScene) DrawDemoBoss(bossX, bodyCy);
-        float shake = 0.0f;
-        if (dt >= hitA && dt < hitA + 10) shake = dt % 2 == 0 ? 3.0f : -3.0f;
-        ExactPlayerBattle::DrawBattlePlayerAt({ dpx + shake, dpy }, true,
-            AssetEditor::Handle(AssetEditor::PlayerIdle), 0);
-        ExactPlayerBattle::SetDrawHidden(false);
-        if (bodyActive) {
-            ExactPlayerBattle::DrawPlayerHitbox({ dpx + shake, 720.0f - bodyCy }, damageRadius, 0xFF0000FF);
-        }
-        if (demoOut) {
-            ExactPlayerBattle::DrawPlayerHitbox({ tipNow.x, 720.0f - tipNow.y }, damageRadius, 0xFF0000FF, true);
-        }
-        auto DrawHitboxGlow = [&](Vector2 center) {
-            Novice::SetBlendMode(kBlendModeAdd);
-            for (int i = 3; i >= 1; --i) {
-                PortalDraw::Circle(center, damageRadius + i * 2.0f, 0xFF282830u);
-            }
-            PortalDraw::Circle(center, damageRadius, 0xFF3030FFu);
-            Novice::SetBlendMode(kBlendModeNormal);
-            };
-        if (bodyActive) DrawHitboxGlow({ dpx + shake, 720.0f - bodyCy });
-        if (demoOut) DrawHitboxGlow({ tipNow.x, 720.0f - tipNow.y });
-        ExactPlayerBattle::SetDrawHidden(true);
-        const float bulletY[3] = { lowBulletY, lowBulletY, upBulletY };
-        for (int bi = 0; bi < 3; ++bi) {               // 弾 A:本体 B:すり抜け C:先端
-            const float bx = muzzleX - kDemoBulletSpeed * (dt - fireT[bi]);
-            if (dt < fireT[bi] || bx < -20.0f) continue;
-            if (bi == 0 && dt >= hitA) continue;
-            if (bi == 2 && dt >= hitC) continue;
-            DrawSpr(texBullet, bx, bulletY[bi], kDemoBulletSprite, kDemoBulletSprite, 1.0f, 1.0f, 0xFFFFFFFF);
-        }
-        auto DrawBurst = [&](float cx, float cy, int since, unsigned int rgb) {
-            if (since < 0 || since >= 24) return;
-            const float size = 40.0f + since * 5.0f;
-            const unsigned int a = static_cast<unsigned int>(255.0f * (1.0f - since / 24.0f));
-            DrawRotSprite(texGripMark, cx, cy, size, since * 0.1f, 0, 0, kGripMarkSpriteSize, kGripMarkSpriteSize, (rgb << 8) | a);
-            };
-        auto DrawPop = [&](int tex, float cx, float cy, int since) {
-            if (since < 0 || since >= 56) return;
-            const float pop = EaseOutElastic(Clamp01(since / 22.0f));
-            const unsigned int a = static_cast<unsigned int>(255.0f * (since > 44 ? (1.0f - (since - 44) / 12.0f) : 1.0f));
-            DrawSpr(tex, cx, cy, 256, 88, 1.0f + 0.35f * (1.0f - pop), pop, 0xFFFFFF00u | a);
-            };
-        DrawBurst(dpx, dpy, dt - hitA, 0xFF5050u);
-        DrawBurst(dpx, dpy, dt - passB, 0x60C8FFu);
-        DrawBurst(tipNow.x, tipNow.y, dt - hitC, 0xFF5050u);
-        DrawPop(texPopHit, dpx + 190.0f, dpy - 110.0f, dt - hitA);
-        DrawPop(texPopThrough, dpx + 190.0f, dpy - 110.0f, dt - passB);
-        DrawPop(texPopHit, fullTip.x + 190.0f, fullTip.y + 50.0f, dt - hitC);
-        if (bossScene) {
-            const int passBoss = kHitBossStart + static_cast<int>(kHitBossFrames * (kHitBossFromX - dpx) / (kHitBossFromX - kHitBossToX));
-            DrawBurst(dpx, dpy, dt - passBoss, 0x60C8FFu);
-            DrawPop(texPopThrough, dpx + 190.0f, dpy - 170.0f, dt - passBoss);
-            const float capPop = EaseOutBack(Clamp01((dt - kHitBossStart) / 14.0f));
-            DrawSpr(texHitBossCap, 860.0f, 604.0f, 620, 72, capPop, capPop, 0xFFFFFFFF);
-        }
-        int capIdx = -1, capStart = 0;
-        if (dt < 170) { capIdx = 0; capStart = 0; }
-        else if (dt < 330) { capIdx = 1; capStart = 170; }
-        else if (dt < 470) { capIdx = 2; capStart = 330; }
-        if (capIdx >= 0) {
-            const float capPop = EaseOutBack(Clamp01((dt - capStart) / 14.0f));
-            DrawSpr(hitCapTex[capIdx], 860.0f, 604.0f, 620, 72, capPop, capPop, 0xFFFFFFFF);
-        }
-    }
-
     // ------------------------------------------------------------------
     // ステップ9: 引き剥がしの距離表示と案内
     // ------------------------------------------------------------------
     void DrawPeelHelp() {
-        if (!anchorOn[0] || !anchorOn[1]) return;
+        if (!anchorOn[0] || !anchorOn[1] || stakeFadeT[0] < kStakeFadeFrames || stakeFadeT[1] < kStakeFadeFrames) return;
         const Vector2 pa = ToScr(anchors[0]), pb = ToScr(anchors[1]);
         const bool holdA = heldIdx[0] == 0 || heldIdx[1] == 0;
         const bool holdB = heldIdx[0] == 1 || heldIdx[1] == 1;
@@ -1193,60 +1038,56 @@ namespace {
         DrawSpr(peelGuideTex[guideTexIdx], float(gcx), float(gy + 10), 460, 40, 1.0f, 1.0f, 0xFFFFFFFF);
     }
 
-    // ---- ネジを掴んだ時の円(本編の PeelOffGuide と同じ画像・色・広がり方) ----
-    // いまの耐久に合わせた円の半径
-    float PeelRadius(int stake) {
-        return ExactPlayerBattle::GetPeelNeedLen(stake);   // 本体の判定と同じ値
-    }
-
-    void UpdatePeelRings() {
-        for (int h = 0; h < 2; ++h) {
-            const int idx = heldIdx[h];
-            const bool on = (step == kStepPeel || step == kStepFree) && phase != kEnd && idx >= 0 && idx < kAnchorSlots;
-            if (on) { peelRingPos[h] = ToScr(anchors[idx]); peelRingStake[h] = idx; }
-            peelRingT[h] = Clamp01(peelRingT[h] + (on ? kPeelGuideEase : -kPeelGuideEase));
-        }
-    }
-
-    void DrawPeelRings() {
-        const Texture tex = GetTexture(TextureType::PeelOffGuide);
-        const unsigned int rgb[2] = { RED & 0xFFFFFF00u, GREEN & 0xFFFFFF00u };
-        for (int h = 0; h < 2; ++h) {
-            if (peelRingT[h] <= 0.0f) continue;
-            const float u = 1.0f - peelRingT[h];
-            const float r = PeelRadius(peelRingStake[h]) * (1.0f - u * u);
-            const int x = RoundPx(peelRingPos[h].x), y = RoundPx(peelRingPos[h].y), ir = RoundPx(r);
-            if (CanDrawTexture(tex)) {
-                GameViewport::DrawQuad(x - ir, y - ir, x + ir, y - ir, x - ir, y + ir, x + ir, y + ir,
-                    0, 0, tex.refSize.x, tex.refSize.y, tex.tHandle, rgb[h] | 50u);
-            }
-            // 境目をはっきり見せる縁取り(先に掴んだ手の円だけ濃く)
-            const bool first = heldIdx[1 - h] < 0 || grabOrder[h] < grabOrder[1 - h];
-            for (int k = 0; k < 3; ++k)
-                GameViewport::DrawEllipse(x, y, ir - k, ir - k, 0.0f, rgb[h] | (first ? 0xE0u : 0x50u), kFillModeWireFrame);
-        }
-    }
-
-    // 「円の外の杭に引っかけて引く」の強調
-    void DrawPeelOutsideHint() {
+    // 「遠い杭に引っかけて引く」の強調
+    void DrawPeelFarHint() {
         if (phase != kPractice || peelWait > 0) return;
-        const bool held0 = heldIdx[0] >= 0 && heldIdx[0] < kAnchorSlots;
-        const bool held1 = heldIdx[1] >= 0 && heldIdx[1] < kAnchorSlots;
-        const bool oneHeld = held0 != held1;
+        const bool holdA = heldIdx[0] == 0 || heldIdx[1] == 0;
+        const bool holdB = heldIdx[0] == 1 || heldIdx[1] == 1;
         const float wave = std::sin(frameCount * 0.2f);
         const float sc = 1.0f + 0.05f * wave;
-        // 引きはがし練習は常に、自由練習は1本掴んだ時だけ帯を出す
-        if (step == kStepPeel || oneHeld) DrawSpr(texPeelOutHint, 640.0f, 320.0f, 620, 56, sc, sc, 0xFFFFFFFF);
-        if (!oneHeld) return;                          // 1本だけ掴んでいる時に、円の外の杭を指す
-        const int center = heldIdx[held0 ? 0 : 1];
-        const Vector2 c = ToScr(anchors[center]);
-        for (int i = 0; i < kAnchorSlots; ++i) {
-            if (i == center || !anchorOn[i] || stakeRespawnT[i] >= 0) continue;
-            const Vector2 p = ToScr(anchors[i]);
-            const float dx = p.x - c.x, dy = p.y - c.y;
-            if (std::sqrt(dx * dx + dy * dy) < PeelRadius(center)) continue;
-            DrawSpr(texPeelOutMark, p.x, p.y + 68.0f + 4.0f * wave, 160, 40, 1.0f, 1.0f, 0xFFFFFFFF);
+        DrawSpr(texPeelFarHint, 640.0f, 320.0f, 620, 56, sc, sc, 0xFFFFFFFF);
+        if (holdA == holdB) return;                    // 1本だけ掴んでいる時に、もう片方の遠い杭を指す
+        if (stakeFadeT[holdA ? 1 : 0] < kStakeFadeFrames) return;
+        const Vector2 p = ToScr(anchors[holdA ? 1 : 0]);
+        DrawSpr(texPeelFarMark, p.x, p.y + 68.0f + 4.0f * wave, 160, 40, 1.0f, 1.0f, 0xFFFFFFFF);
+    }
+
+    // ボスの場面: ボス本体の位置(出ていない間は false)
+    bool BossSceneX(float& x) {
+        const int t = endT - kEndBossDelay;
+        if (t >= 0 && t < kHitBossFrames) {            // ゆっくり横切る(すり抜ける)
+            x = Lerpf(kHitBossFromX, kHitBossToX, Clamp01(float(t) / kHitBossFrames));
+            return true;
         }
+        return false;
+    }
+
+    // ボス本体(プレイヤーの後ろ側に描く)。少し上を横切る
+    void DrawEndBossPass() {
+        float bx;
+        if (BossSceneX(bx)) DrawDemoBoss(bx, (bossBaseCy > 0.0f ? bossBaseCy : endBodyCy) - kEndBossLift);   // ジャンプしても高さは変えない
+    }
+
+    // 「すり抜け」「ヒット」の演出と、念押しの文
+    void DrawEndBossNotice() {
+        if (endT < kEndBossDelay) return;
+        auto Burst = [&](float cx, float cy, int since, unsigned int rgb) {
+            if (since < 0 || since >= 24) return;
+            const float size = 40.0f + since * 5.0f;
+            const unsigned int a = static_cast<unsigned int>(255.0f * (1.0f - since / 24.0f));
+            DrawRotSprite(texGripMark, cx, cy, size, since * 0.1f, 0, 0, kGripMarkSpriteSize, kGripMarkSpriteSize, (rgb << 8) | a);
+        };
+        auto Pop = [&](int tex, float cx, float cy, int since) {
+            if (since < 0 || since >= 56) return;
+            const float pop = EaseOutElastic(Clamp01(since / 22.0f));
+            const unsigned int a = static_cast<unsigned int>(255.0f * (since > 44 ? (1.0f - (since - 44) / 12.0f) : 1.0f));
+            DrawSpr(tex, cx, cy, 256, 88, 1.0f + 0.35f * (1.0f - pop), pop, 0xFFFFFF00u | a);
+        };
+        Burst(endPlayerX, endBodyCy, endPassT, 0x60C8FFu);
+        Pop(texPopThrough, endPlayerX + 190.0f, endBodyCy - 170.0f, endPassT);
+        // 文: ゆっくり横切る時の説明
+        const float capPop = EaseOutBack(Clamp01((endT - kEndBossDelay) / 14.0f));
+        DrawSpr(texHitBossCap, 860.0f, 604.0f, 620, 72, capPop, capPop, 0xFFFFFFFF);
     }
 
     // 成功回数の印(1つずつ弾んで埋まる)
@@ -1258,24 +1099,6 @@ namespace {
             float s = 0.9f;
             if (on && i == count - 1 && popT >= 0) s = 0.9f * (0.4f + 0.6f * EaseOutElastic(Clamp01(popT / 22.0f)));
             DrawSpr(on ? texStampOn : texStampOff, x, y, 64, 64, s, s, 0xFFFFFFFF);
-        }
-    }
-
-    // 自由練習: 掴んだ順の表示(先/後)と、次にやることの案内
-    void DrawFreeHelp() {
-        int held = 0;
-        for (int h = 0; h < 2; ++h) if (heldIdx[h] >= 0 && heldIdx[h] < kAnchorSlots) ++held;
-        if (held == 2) {
-            const int newer = grabOrder[0] > grabOrder[1] ? 0 : 1, older = 1 - newer;
-            const Vector2 po = ToScr(anchors[heldIdx[older]]), pn = ToScr(anchors[heldIdx[newer]]);
-            DrawSpr(texBadgeFirst, po.x, po.y - 62.0f, 190, 40, 1.0f, 1.0f, 0xFFFFFFFF);
-            const float bob = 3.0f * std::sin(frameCount * 0.2f);
-            DrawSpr(texBadgeSecond, pn.x, pn.y - 62.0f + bob, 190, 40, 1.15f, 1.15f, 0xFFFFFFFF);
-        }
-        else if (held == 1) {
-            const int h = heldIdx[0] >= 0 ? 0 : 1;
-            const Vector2 p = ToScr(anchors[heldIdx[h]]);
-            DrawSpr(texBadgeFirst, p.x, p.y - 62.0f, 190, 40, 1.0f, 1.0f, 0xFFFFFFFF);
         }
     }
 
@@ -1498,7 +1321,7 @@ namespace Tutorial {
         inConfirm = true;                  // 最初に「はい/いいえ」
         cT = 0; cChoice = 0; cDecided = -1; cOutT = 0;
         cCursorX = kConfirmYesX; cPreStick = false; cPreDecide = true;
-        SetupStep(0);
+        SetupStep(0, true);
     }
 
     // ============================================================================
@@ -1519,24 +1342,29 @@ namespace Tutorial {
         // ---- 本編と同じプレイヤー・杭の処理 ----
         Vector2 points[kTotal];
         for (int i = 0; i < kTotal; ++i) points[i] = kHidden;
-        for (int i = 0; i < kAnchorSlots; ++i) if (anchorOn[i]) points[i] = anchors[i];
+        for (int i = 0; i < kAnchorSlots; ++i) {
+            if (anchorOn[i] && stakeFadeT[i] >= kStakeFadeFrames) points[i] = anchors[i];   // フェード中はまだ掴めない
+            if (anchorOn[i] && stakeFadeT[i] < kStakeFadeFrames) ++stakeFadeT[i];
+            if (stakeOutT[i] >= 0 && ++stakeOutT[i] >= kStakeOutFrames) stakeOutT[i] = -1;
+        }
         ExactPlayerBattle::SetMovingAnchorCount(0);
         ExactPlayerBattle::SetBossAnchorStart(kAnchorSlots);
         ExactPlayerBattle::Update(points, kTotal);
         const ExactPlayerBattle::Snapshot snap = ExactPlayerBattle::GetSnapshot();
+        { const float cy = 720.0f - snap.bodyDamageCenter.y; if (cy > bossBaseCy) bossBaseCy = cy; }   // 一番低い位置=立っている高さ
         LockTutorialCamera();
         UpdateCamera();
         for (int h = 0; h < 2; ++h) {                  // 取れた杭は3秒後に復活させる(練習を続けられるように)
             const int pi = snap.peeledBackground[h];
             if (pi < 0 || pi >= kAnchorSlots) continue;
             // 引っ張り合いで抜けた時だけ演出(耐久切れで手が離れた時は出さない)。同じ杭では1回だけ
-            if (stakeRespawnT[pi] < 0 && snap.releasedGrip[h] < 0 && (step == kStepPeel || step == kStepFree))
+            if (stakeRespawnT[pi] < 0 && snap.releasedGrip[h] < 0 && step == kStepPeel)
                 PlayPeelImpact(anchors[pi]);
             stakeRespawnT[pi] = kStakeRespawnWait;
         }
         for (int i = 0; i < kAnchorSlots; ++i)
-            if (stakeRespawnT[i] >= 0 && --stakeRespawnT[i] < 0) ExactPlayerBattle::RequestResetStake(i);
-        ExactPlayerBattle::SetDrawHidden(step == kStepHit || phase == kEnd);   // デモ・終了メッセージ中は本体を出さない
+            if (stakeRespawnT[i] >= 0 && --stakeRespawnT[i] < 0) { ExactPlayerBattle::RequestResetStake(i); stakeFadeT[i] = 0; }   // 復活した杭はフェードで現れる
+        ExactPlayerBattle::SetDrawHidden(false);
 
         // ---- 引きはがしの練習: 成功したら数え、少し待ってから最初の状態に戻して繰り返す ----
         if (step == kStepPeel && phase == kPractice && !goalDone) {
@@ -1554,12 +1382,6 @@ namespace Tutorial {
                 ResetPeelRound();
             }
         }
-        // 自由練習でも、引きはがせたら「お見事!」(回数は数えない)
-        if (step == kStepFree && phase == kPractice &&
-            ((snap.peeledBackground[0] >= 0 && snap.releasedGrip[0] < 0) ||
-                (snap.peeledBackground[1] >= 0 && snap.releasedGrip[1] < 0))) {
-            peelPopT = 0;
-        }
         if (peelPopT >= 0 && ++peelPopT > kPeelPopLen) peelPopT = -1;
 
         // ---- 目標の判定 ----
@@ -1567,43 +1389,29 @@ namespace Tutorial {
             curKeys[DIK_Q] || curKeys[DIK_J] || Novice::IsPressButton(0, kPadButton8) || Novice::IsPressButton(0, kPadButton14),
             curKeys[DIK_E] || curKeys[DIK_K] || Novice::IsPressButton(0, kPadButton9) || Novice::IsPressButton(0, kPadButton15) };
         EvaluateEvents(snap, tentHold);
-        UpdatePeelRings();
-        if (priPopT >= 0 && ++priPopT > kPeelPopLen) priPopT = -1;
 
         switch (step) {
         case 0: goalDone = evMoved && evJumped; break;
         case kStepReel: goalDone = evReeled; break;
         case kStepLaunch: goalDone = evReelLaunch; break;
-        case kStepFree: goalDone = tentMoveFrames >= kFreeTentMoveFrames; break;   // 触手で動けばOK(1本でよい)
         case kStepPeel: goalDone = peelCount >= kPeelRounds; break;
-        default: goalDone = false; break;                      // 当たり判定デモは「次へ」を押すまで進まない(達成なし・自動で進まない)
+        default: goalDone = false; break;
         }
         if (goalDone && okT < 0 && phase == kPractice) okT = 0;
 
         // ---- 進行(次へ・幕の転換) ----
         const bool nextHold = curKeys[DIK_RETURN] || curKeys[DIK_Z] || Novice::IsPressButton(0, kPadButton11);
-        const bool nextPress = nextHold && !preNextHold;
+        const bool bossLock = phase == kBoss && !endPassed;                    // ボスが通り過ぎて「すり抜け」が出るまで、スキップ・次へは無効
+        const bool nextPress = nextHold && !preNextHold && !bossLock && (phase != kPractice || practiceT >= kNextLockFrames || okT >= 0);   // 実践に入ってから数秒だけ次へ進めない(メッセージ中と、OK!が出た後はすぐ使える)
         preNextHold = nextHold;
 
-        // スキップ(幕が閉じたあとに終了メッセージへ)
+        // スキップ(そのまま終了メッセージへ)
         const bool skipHold = curKeys[kSkipKey] || Novice::IsPressButton(0, kPadSkip);
-        const bool skipPress = skipHold && !preSkipHold;
+        const bool skipPress = skipHold && !preSkipHold && !bossLock;
         preSkipHold = skipHold;
-        if (!finished && skipPress && transT < 0 && phase != kEnd) {
-            transT = 0; transNext = -1;
-        }
-        // 「OK!」から一定時間たったら自動で次へ
-        if (!finished && phase == kPractice && okT >= kAutoNextFrames && transT < 0) {
-            transT = 0;
-            transNext = (step + 1 < kStepNum) ? step + 1 : -1;
-        }
-
-        // 当たり判定デモは3周したら自動で終了(幕が閉じ切るのがちょうど3周目の終わりになるよう、幕の半分ぶん早く始める)
-        if (!finished && phase == kPractice && step == kStepHit && transT < 0 &&
-            practiceT >= kHitDemoLen * kHitDemoLoops - kTransHalf) {
-            transT = 0;
-            transNext = -1;                                        // -1=終了メッセージへ
-        }
+        if (!finished && skipPress && transT < 0 && phase != kEnd) EnterEnd();     // スキップ: そのまま終了メッセージへ
+        // 「OK!」から少したったら、幕なしでそのまま次の場面へ
+        if (!finished && phase == kPractice && okT >= kAutoNextFrames && transT < 0) GoNext();
 
         if (!finished && nextPress && transT < 0) {
             if (phase == kTalk) {
@@ -1616,17 +1424,16 @@ namespace Tutorial {
                     ++line; lineRevealT = 0;
                     if (line >= lineCount[step]) {
                         phase = kPractice; line = lineCount[step] - 1; practiceT = 0;
-                        if (step == kStepHit) timer = 0;   // デモは最初から見せる
                     }
                 }
             }
             else if (phase == kPractice) {
-                if (step != kStepHit || practiceT >= kHitNextT) {
-                    transT = 0;
-                    transNext = (step + 1 < kStepNum) ? step + 1 : -1; // -1=終了メッセージへ
-                }
+                GoNext();                                              // 幕なしで次の場面へ(最後は終了メッセージ)
             }
-            else {
+            else if (phase == kBoss) {
+                EnterEnd();                                            // ボスの場面を飛ばして終了メッセージへ
+            }
+            else if (phase == kEnd) {
                 Finish();                                              // 終了メッセージで決定 → 本編へ
             }
         }
@@ -1634,17 +1441,25 @@ namespace Tutorial {
             ++transT;
             if (transT == kTransHalf) {
                 if (transNext >= 0) SetupStep(transNext);
-                else {
-                    phase = kEnd; line = 0; msgOpenT = 0; lineRevealT = 0; practiceT = 0; okT = -1;
-                    ExactPlayerBattle::RequestReleaseAllGrips();
-                }
+                else EnterEnd();
             }
             if (transT >= kTransLen) transT = -1;
         }
         if (!finished && curKeys[DIK_R] && !preKeys[DIK_R] && phase != kEnd) SetupStep(step);                 // やり直し
-        if (!finished && curKeys[DIK_BACK] && !preKeys[DIK_BACK]) SetupStep(phase == kEnd ? kStepNum - 1 : (step > 0 ? step - 1 : 0));   // 1つ戻る
-        if (!finished && curKeys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) Finish();                                 // スキップ
+        if (!finished && curKeys[DIK_BACK] && !preKeys[DIK_BACK]) SetupStep((phase == kEnd || phase == kBoss) ? kStepNum - 1 : (step > 0 ? step - 1 : 0));   // 1つ戻る
+        if (!finished && !bossLock && curKeys[DIK_ESCAPE] && !preKeys[DIK_ESCAPE]) Finish();                                 // スキップ
 
+        if (phase == kBoss) {                          // ボス本体の場面の進行
+            ++endT;
+            endPlayerX = snap.position.x;
+            endBodyCy = 720.0f - snap.bodyDamageCenter.y;
+            float bx;
+            const bool bossOn = BossSceneX(bx);
+            if (bossOn && endBossPrevX > endPlayerX && bx <= endPlayerX) { endPassT = 0; endPassed = true; }   // プレイヤーの位置を通り抜けた瞬間
+            endBossPrevX = bossOn ? bx : kHitBossFromX;
+            if (endPassT >= 0 && ++endPassT >= 56) endPassT = -1;
+            if (endT >= kBossSceneLen) EnterEnd();
+        }
         ++timer; ++msgOpenT; ++lineRevealT;
         if (phase == kPractice) ++practiceT;
         if (okT >= 0) ++okT;
@@ -1659,16 +1474,28 @@ namespace Tutorial {
         GameViewport::DrawSprite(0, 0, texWall, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
         GameViewport::DrawSprite(0, 0, texCurtainBg, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
         GameViewport::DrawSprite(0, 656, texFloor, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+        if (finished) return;    
         DrawEffectAsBG();
-        if ((step == kStepPeel || step == kStepFree) && phase != kEnd) DrawPeelRings();
+        if (step == kStepPeel && phase == kPractice) { DrawPeelHelp(); DrawPeelFarHint(); }
 
-        if (step == kStepPeel && phase != kEnd) { DrawPeelHelp(); DrawPeelOutsideHint(); }
-        if (step == kStepFree && phase != kEnd) { DrawFreeHelp(); DrawPeelOutsideHint(); }
-
-        if (phase == kPractice && step < kStepHit) DrawGhost();            // お手本の残像
-        if (phase != kEnd && step == kStepHit) DrawHitDemo();              // 当たり判定デモ
+        if (phase == kPractice) DrawGhost();                               // お手本の残像
 
         DrawEffectAsObj();
+        if (phase == kBoss) DrawEndBossPass();                             // ボス本体(プレイヤーの後ろを通る)
+        for (int i = 0; i < kAnchorSlots; ++i) {                           // フェードで現れる杭(現れ切るまでは本物の代わりにこちらを描く)
+            if (!anchorOn[i] || stakeFadeT[i] >= kStakeFadeFrames) continue;
+            const Vector2 p = ToScr(anchors[i]);
+            const unsigned int a = static_cast<unsigned int>(255.0f * Clamp01(float(stakeFadeT[i]) / kStakeFadeFrames));
+            const int x = RoundPx(p.x) - kTileSize / 2, y = RoundPx(p.y) - kTileSize / 2;
+            GameViewport::DrawQuad(x, y, x + kTileSize, y, x, y + kTileSize, x + kTileSize, y + kTileSize, 0, 0, kTileSize, kTileSize, texStake, 0x9CB8FF00u | a);
+        }
+        for (int i = 0; i < kAnchorSlots; ++i) {                           // フェードアウト中の杭(本物は消してあるので、薄くなる絵を描く)
+            if (stakeOutT[i] < 0) continue;
+            const Vector2 p = ToScr(anchors[i]);
+            const unsigned int a = static_cast<unsigned int>(255.0f * stakeOutA[i] * (1.0f - float(stakeOutT[i]) / kStakeOutFrames));
+            const int x = RoundPx(p.x) - kTileSize / 2, y = RoundPx(p.y) - kTileSize / 2;
+            GameViewport::DrawQuad(x, y, x + kTileSize, y, x, y + kTileSize, x + kTileSize, y + kTileSize, 0, 0, kTileSize, kTileSize, texStake, 0x9CB8FF00u | a);
+        }
         ExactPlayerBattle::Draw();         // プレイヤー・触手・背景の杭(本編と同じ描画)
         DrawEffectAsUI();
 
@@ -1676,7 +1503,8 @@ namespace Tutorial {
         const int mode = isPadMode ? 1 : 0;
 
         // 操作ボード
-        if (phase == kPractice && step < kStepHit) { if (isPadMode) DrawBoardPad(); else DrawBoardKeyboard(); }
+        if (phase == kPractice) { if (isPadMode) DrawBoardPad(); else DrawBoardKeyboard(); }
+        if (phase == kBoss) DrawEndBossNotice();
 
         // ステップ見出し
         if (phase == kTalk && step < kStepNum) {
@@ -1686,7 +1514,7 @@ namespace Tutorial {
         }
         // 目標
         if (phase == kPractice && practiceT >= 8) {
-            DrawSpr(step == kStepFree ? texGoalFree : goalTex[step], 760.0f, 128.0f, 640, 52, 1.0f, 1.0f, goalDone ? 0xFFFFA0FFu : 0xFFFFFFFFu);
+            DrawSpr(goalTex[step], 760.0f, 128.0f, 640, 52, 1.0f, 1.0f, goalDone ? 0xFFFFA0FFu : 0xFFFFFFFFu);
             if (step == kStepPeel) DrawStamps(peelCount, kPeelRounds, peelPopT);
         }
 
@@ -1725,7 +1553,7 @@ namespace Tutorial {
         }
 
         // 達成(引きはがしは1回ごとにも「お見事!」)
-        if (phase == kPractice && (step == kStepPeel || step == kStepFree)) DrawPeelNice();
+        if (phase == kPractice && step == kStepPeel) DrawPeelNice();
         if (phase == kPractice && okT >= 0) DrawOkEffect(okT);
 
         // 案内
@@ -1735,11 +1563,10 @@ namespace Tutorial {
             DrawSpr(nextTex, float(kMsgBoxX + kMsgBoxW) - 210.0f, float(kMsgBoxY + kMsgBoxH) + 36.0f + floatY, 420, 50, 1.0f, 1.0f, 0xFFFFFFFF);
         }
         if (phase == kPractice && practiceT > 40) {
-            const bool showNext = (goalDone && okT >= 30) || (step == kStepHit && practiceT >= kHitNextT);
-            if (showNext) {
+            if (goalDone && okT >= 30) {
                 DrawSpr(nextTex, 1000.0f, 672.0f, 420, 50, 1.0f, 1.0f, 0xFFFFFFFF);   // 動かさない
                 // 自動で進むまでのゲージ(右下。だんだん埋まり、最後は点滅)
-                if (goalDone && okT >= kAutoNextGaugeStart) {
+                if (okT >= kAutoNextGaugeStart) {
                     const float autoRate = Clamp01(float(okT - kAutoNextGaugeStart) / float(kAutoNextFrames - kAutoNextGaugeStart));
                     const int gaugeW = 360, gaugeH = 14;
                     const int gaugeX = 1000 - gaugeW / 2, gaugeY = 632;
@@ -1749,7 +1576,7 @@ namespace Tutorial {
                     GameViewport::FillRect(gaugeX, gaugeY, int(gaugeW * autoRate), gaugeH, gaugeBlink ? 0xFF8060FF : 0xFFC040FF);   // 中身
                 }
             }
-            else if (step != kStepHit) {
+            else {
                 DrawSpr(texTry, 1060.0f, 672.0f, 360, 50, 1.0f, 1.0f, 0xFFFFFFFF);
             }
         }

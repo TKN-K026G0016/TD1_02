@@ -152,7 +152,7 @@ namespace {
 
 	constexpr int NapalmBlast = 18, NapalmEnd = 80;
 	constexpr float NapalmHalfWidth = 122.5f, FlameHeight = 80.0f;
-	constexpr int kBossMaxHp = 300;
+	constexpr int kBossMaxHp = 200;
 	constexpr Vector2 kInitialBody = { 700.0f, Floor + 438.0f };
 	constexpr Vector2 kEyeOffset = { 204.0f, -104.0f };
 	constexpr float kPatrolLeft = 800.0f, kPatrolRight = 1840.0f;
