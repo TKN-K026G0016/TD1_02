@@ -38,7 +38,6 @@ void PortalPlayer::Initialize(Vector2 position) {
     position_ = position;
     damageBodyCenter_ = position;
     sampleGripping_ = samplePulling_ = false;
-    damageTipCount_ = 0;
     nextArmorPeelRequest_ = -1;
     payoutFrames_ = 0; activeTentacleSlot_ = -1;
     velocity_ = {}; aim_ = { 1,0 }; facing_ = 1;
@@ -272,15 +271,8 @@ void PortalPlayer::ApplyWakeBlast(Vector2 bossPosition, float pushX, float downS
 }
 
 
-Vector2 PortalPlayer::DamageTargetNearest(Vector2 origin) const {
-    const auto centers = DamageCenters();
-    // 2本出ているときは近い方。同距離なら先に並んでいる手を選ぶ。
-    if (centers.size() == 2) {
-        const Vector2 first = Sub(centers[0], origin);
-        const Vector2 second = Sub(centers[1], origin);
-        if (PortalMath::Dot(second, second) < PortalMath::Dot(first, first)) return centers[1];
-    }
-    return centers.front();
+Vector2 PortalPlayer::DamageTargetNearest(Vector2 /*origin*/) const {
+    return damageBodyCenter_;
 }
 
 void PortalPlayer::DrawDamageHitboxes(bool enabled) const {
@@ -315,10 +307,7 @@ void PortalPlayer::SyncSamplePose(const ExactPlayerBattle::Snapshot& sample) {
     velocity_ = sample.velocity;
     sampleGripping_ = sample.gripping;
     samplePulling_ = sample.pulling;
-    damageTipCount_ = 0;
-    for (int hand = 0; hand < 2; ++hand) {
-        if (sample.handTipActive[hand]) damageTips_[damageTipCount_++] = sample.handTip[hand];
-    }
+    // 被弾判定は本体の画像中心だけを使用する。
     grounded_ = (position_.y <= 128.1f);
     if (hurtFrames_ > 0)--hurtFrames_;
 }
