@@ -37,12 +37,13 @@ public:
     static float DamageRadius();
     int HurtFramesLeft() const { return hurtFrames_; }
     bool CanTakeDamage() const { return hurtFrames_ <= 0 && hp_ > 0; }
-    bool UsesTentacleDamageHitboxes() const { return damageTipCount_ > 0; }
+    // 触手を伸ばしても、被弾判定はプレイヤー本体に固定する。
+    // ボスAI・描画・エディターとの互換性のため関数は残す。
+    bool UsesTentacleDamageHitboxes() const { return false; }
     std::span<const Vector2> DamageCenters() const {
-        if (UsesTentacleDamageHitboxes()) return { damageTips_.data(),damageTipCount_ };
         return { &damageBodyCenter_,1 };
     }
-    // 攻撃の発生元に最も近い、現在の被弾判定の中心を返す。
+    // ボスの攻撃対象もプレイヤー本体の中心に固定する。
     Vector2 DamageTargetNearest(Vector2 origin) const;
     void DrawDamageHitboxes(bool enabled) const;
     void DrawDamageHitboxGlow(bool visible) const;
@@ -81,8 +82,6 @@ private:
     bool sampleGripping_ = false;
     bool samplePulling_ = false;
     Vector2 damageBodyCenter_{};
-    std::array<Vector2, 2> damageTips_{};
-    std::size_t damageTipCount_ = 0;
     int maxHp_ = kMaxHp;
     int grappleMode_ = 0;
     int requestedTentacleSlot_ = 0;
