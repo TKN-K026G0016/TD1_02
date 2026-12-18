@@ -84,7 +84,7 @@ namespace CloudStageSettings {
 	inline const int kStakeFullReels = 4;                   // 通常の杭(sankou.cpp)が抜けるまでの巻き取り回数。このゲームの杭は下の kFallStakeFullReels を使う
 	inline const int kFallStakeFullReels = 1;               // 上から落ちてくる杭が抜けるまでの巻き取り回数(このゲームだけの特別処理。1なら、巻き切る1回で壊れる)
 	inline float kPeelNeedLen = 400.0f;               // 引きはがしに必要な、掴んでいる2つの先どうしの距離(px)
-	inline float kCloudReelChip = 0.25f;              // 雲を1回巻き切った時に削れる体力(かたまり何個分か。1.0で1個剥がれる。0.25なら4回巻き切ると1個剥がれる)
+	inline float kCloudReelChip = 0.05f;              // 雲を1回巻き切った時に削れる体力(かたまり何個分か。1.0で1個剥がれる。0.25なら4回巻き切ると1個剥がれる)
 	inline const float kCloudShedAt = 0.5f;                 // 巻きで削れた体力がこの値を超えるたび、周りの雲のかたまりが1つ自動で外れる(0.5=体力の割合を四捨五入した数だけ雲が残る。1.0なら削れ分が丸ごと1個たまってから)
 	inline const int kCloudChipShakeFrames = 3;             // 巻いて雲が削れている間の、雲の揺れフレーム数
 	inline const int kSunSlot = kStakeMax;                  // 太陽は、杭と同じ配列の最後の番号を使う(杭と同じように掴んで・巻いて・引きはがせる)
